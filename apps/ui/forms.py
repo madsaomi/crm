@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
 from django import forms
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
 
 _CHECKABLE = (forms.CheckboxInput, forms.CheckboxSelectMultiple, forms.RadioSelect)
 
@@ -35,3 +36,21 @@ class StyledFormMixin:
             if not isinstance(field.widget, _CHECKABLE):
                 css = field.widget.attrs.get("class", "")
                 field.widget.attrs["class"] = f"{css} input".strip()
+
+
+class ArchivingInlineFormSet(forms.BaseInlineFormSet):
+    """Inline formset over archivable child rows (``AuditedModel``).
+
+    A row the user removes is archived on behalf of ``actor`` instead of being
+    deleted (``AuditedModel.delete()`` refuses), so it stays in the history
+    and can be restored. Archived rows are not shown: the formset reads the
+    default manager, which hides them.
+    """
+
+    def __init__(self, *args: Any, actor, **kwargs: Any) -> None:
+        self.actor = actor
+        super().__init__(*args, **kwargs)
+
+    def delete_existing(self, obj: Model, commit: bool = True) -> None:
+        if commit:
+            obj.archive(by=self.actor)

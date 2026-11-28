@@ -1,0 +1,125 @@
+"""Student screens: list with search, card, add / edit with contacts.
+
+A top-level section ("Students" in the header) without a sidebar. Managers
+and administrators change and comment on students; supporters read them;
+teachers get no access yet (they will see their own groups' students, step 4).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.db.models import Model, Q, QuerySet
+from django.utils.translation import gettext_lazy as _
+
+from apps.accounts.roles import Role
+from apps.comments.host import CommentFeedMixin
+from apps.ui.listing import Column, ListFilter
+from apps.ui.views import (
+    ArchivableDetailView,
+    ArchivableListView,
+    InlineFormsetMixin,
+    ScreenMixin,
+    SectionAccessMixin,
+    WriteCreateView,
+    WriteUpdateView,
+)
+
+from .forms import ContactFormSet
+from .models import MAX_GRADE, Contact, OccupationType, Student
+from .search import student_search_condition
+
+LIST_CONTACTS = 2  # phones shown per row of the list
+
+
+class StudentSection(SectionAccessMixin, ScreenMixin):
+    """Shared by every student screen; ``archivable_urls`` checks the views agree."""
+
+    model = Student
+    section_key = "students"
+    url_prefix = "students:student"
+    read_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
+    write_roles = (Role.ADMIN, Role.MANAGER)
+
+
+def _contacts_summary(student: Student) -> str:
+    contacts = list(student.contacts.all())  # prefetched; archived contacts excluded
+    return ", ".join(str(contact) for contact in contacts[:LIST_CONTACTS]) or "—"
+
+
+def _grade_choices():
+    return [(grade, str(grade)) for grade in range(1, MAX_GRADE + 1)]
+
+
+def _yes_no_choices():
+    return [("1", _("Yes")), ("0", _("No"))]
+
+
+class StudentListView(StudentSection, ArchivableListView):
+    select_related = ("family",)
+    prefetch_related = ("contacts",)
+    filters = (
+        ListFilter(
+            param="occupation",
+            label=_("Occupation"),
+            lookup="occupation_type",
+            choices=lambda: OccupationType.choices,
+        ),
+        ListFilter(param="grade", label=_("Grade / year"), lookup="grade", choices=_grade_choices),
+        ListFilter(
+            param="studied_before",
+            label=_("Studied at the centre before"),
+            lookup="studied_before",
+            choices=_yes_no_choices,
+        ),
+    )
+    columns = (
+        Column(label=_("Full name"), value="full_name", link=Student.get_absolute_url),
+        Column(
+            label=_("School or university, grade / year"),
+            value=lambda s: s.study_summary or "—",
+        ),
+        Column(label=_("Contacts"), value=_contacts_summary),
+        Column(label=_("Family"), value=lambda s: s.family or "—"),
+    )
+    empty_text = _("No students yet.")
+
+    def get_search_condition(self, term: str) -> Q:
+        return student_search_condition(term)
+
+
+class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
+    """The student card; managers and administrators comment (``comment_roles`` default)."""
+
+    template_name = "students/student_detail.html"
+
+    def get_queryset(self) -> QuerySet:
+        return super().get_queryset().select_related("family")
+
+    def get_history_records(self) -> list[Model]:
+        return [
+            *super().get_history_records(),
+            *Contact.all_objects.filter(student=self.object),
+        ]
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context.update(contacts=self.object.contacts.all(), siblings=self.object.siblings())
+        return context
+
+
+class StudentFormMixin(InlineFormsetMixin):
+    template_name = "students/student_form.html"
+    formset_class = ContactFormSet
+
+    def get_success_url(self) -> str:
+        return self.object.get_absolute_url()
+
+
+class StudentCreateView(StudentSection, StudentFormMixin, WriteCreateView):
+    pass
+
+
+class StudentUpdateView(StudentSection, StudentFormMixin, WriteUpdateView):
+    def get_cancel_url(self) -> str:
+        return self.object.get_absolute_url()

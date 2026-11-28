@@ -1,0 +1,19 @@
+{% load i18n %}
+{# One row of components/formset.html. Param: form (a form of the formset). #}
+<div class="rounded-lg border border-line p-4" x-data="{ removed: {% if form.DELETE.value %}true{% else %}false{% endif %} }"
+     :class="removed && 'opacity-50'">
+  {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+  {% for error in form.non_field_errors %}<p class="text-sm text-danger" role="alert">{{ error }}</p>{% endfor %}
+  <div class="grid gap-4 sm:grid-cols-3">
+    {% for field in form.visible_fields %}
+      {% if field.name != "DELETE" %}{% include "components/form_field.html" %}{% endif %}
+    {% endfor %}
+  </div>
+  {% if form.DELETE %}
+    <label class="mt-2 flex items-center gap-2" for="{{ form.DELETE.auto_id }}">
+      <input type="checkbox" name="{{ form.DELETE.html_name }}" id="{{ form.DELETE.auto_id }}"
+             x-model="removed" {% if form.DELETE.value %}checked{% endif %}>
+      {% translate "Archive" %}
+    </label>
+  {% endif %}
+</div>

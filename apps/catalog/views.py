@@ -13,6 +13,7 @@ REFERENCES_NAV = "components/references_nav.html"
 class ReferenceSection(ScreenMixin):
     """Shared by every screen of the "Reference data" section."""
 
+    section_key = "references"
     nav_template = REFERENCES_NAV
 
 

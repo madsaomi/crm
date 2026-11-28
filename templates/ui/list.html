@@ -48,7 +48,7 @@
       {% for row in rows %}
         <tr class="{% if row.muted %}text-muted{% endif %}">
           {% for cell in row.cells %}
-            <td class="px-4 py-2">{{ cell }}{% if forloop.first and row.badge %} <span class="ml-2 rounded bg-hover px-2 py-1 text-xs">{{ row.badge }}</span>{% endif %}</td>
+            <td class="px-4 py-2">{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
             <td class="px-4 py-2">

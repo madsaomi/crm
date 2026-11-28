@@ -1,0 +1,554 @@
+"""Students, contacts, families: models, access, list search, form with contacts."""
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from apps.accounts.roles import Role
+from apps.students.models import Contact, ContactKind, Family, OccupationType, Student
+from apps.students.phones import format_phone, normalize_phone, phone_uri
+
+# --- phone numbers -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "934856080",
+        "93 485 60 80",
+        "93-485-60-80",
+        "+998 93 485 60 80",
+        "998934856080",
+        "+998(93)485-60-80",
+    ],
+)
+def test_uzbek_numbers_are_stored_as_nine_digits(typed):
+    assert normalize_phone(typed) == "934856080"
+
+
+def test_other_lengths_keep_all_digits():
+    assert normalize_phone("+7 916 123-45-67") == "79161234567"
+    assert normalize_phone("71 234 56") == "7123456"
+
+
+def test_phone_display_and_link():
+    assert format_phone("934856080") == "93 485 60 80"
+    assert phone_uri("934856080") == "tel:+998934856080"
+    assert format_phone("79161234567") == "79161234567"
+    assert phone_uri("79161234567") == "tel:+79161234567"
+
+
+# --- models -----------------------------------------------------------------
+
+
+def make_student(last_name="Иванов", first_name="Иван", **extra) -> Student:
+    return Student.objects.create(last_name=last_name, first_name=first_name, **extra)
+
+
+def add_contact(student, phone, kind=ContactKind.MOTHER, **extra) -> Contact:
+    return Contact.objects.create(student=student, phone=phone, kind=kind, **extra)
+
+
+@pytest.mark.django_db
+def test_contact_save_normalizes_phone():
+    contact = add_contact(make_student(), "+998 93 485-60-80")
+
+    contact.refresh_from_db()
+    assert contact.phone == "934856080"
+    assert contact.phone_display == "93 485 60 80"
+
+
+@pytest.mark.django_db
+def test_invalid_phone_is_rejected():
+    contact = Contact(student=make_student(), phone="12", kind=ContactKind.OWN)
+
+    with pytest.raises(ValidationError) as error:
+        contact.full_clean()
+    assert "phone" in error.value.message_dict
+
+
+@pytest.mark.django_db
+def test_kind_label_required_for_other():
+    contact = Contact(student=make_student(), phone="934856080", kind=ContactKind.OTHER)
+
+    with pytest.raises(ValidationError) as error:
+        contact.full_clean()
+    assert "kind_label" in error.value.message_dict
+
+    contact.kind_label = "бабушка"
+    contact.full_clean()
+    assert contact.who == "бабушка"
+
+
+@pytest.mark.django_db
+def test_kind_label_is_dropped_for_named_kinds():
+    contact = Contact(
+        student=make_student(), phone="934856080", kind=ContactKind.MOTHER, kind_label="x"
+    )
+    contact.full_clean()
+
+    assert contact.kind_label == ""
+
+
+@pytest.mark.django_db
+def test_siblings_share_a_mothers_number():
+    family = Family.objects.create(name="Ивановы")
+    ivan = make_student(family=family)
+    petr = make_student(first_name="Пётр", family=family)
+    make_student(first_name="Чужой")
+    add_contact(ivan, "934856080")
+    add_contact(petr, "934856080")  # no unique constraint on phone
+
+    assert list(ivan.siblings()) == [petr]
+    assert list(make_student(first_name="Один").siblings()) == []
+
+
+@pytest.mark.django_db
+def test_archived_sibling_is_not_listed(make_user):
+    family = Family.objects.create(name="Ивановы")
+    ivan = make_student(family=family)
+    petr = make_student(first_name="Пётр", family=family)
+    petr.archive(by=make_user("mgr", Role.MANAGER))
+
+    assert list(ivan.siblings()) == []
+
+
+@pytest.mark.django_db
+def test_unnamed_family_has_a_readable_label():
+    family = Family.objects.create()
+
+    assert str(family.pk) in str(family)
+
+
+@pytest.mark.django_db
+def test_study_summary():
+    pupil = make_student(grade=8, institution="37 шк")
+    worker = make_student(occupation_type=OccupationType.WORK)
+
+    assert pupil.study_summary.startswith("37 шк, ")
+    assert "8" in pupil.study_summary
+    assert worker.study_summary == worker.get_occupation_type_display()
+
+
+# --- access -----------------------------------------------------------------
+
+
+@pytest.fixture
+def student():
+    s = make_student(grade=8, institution="37 шк")
+    add_contact(s, "934856080")
+    return s
+
+
+@pytest.fixture
+def login(client, make_user):
+    def _login(role: Role):
+        client.force_login(make_user(f"user-{role}", role))
+        return client
+
+    return _login
+
+
+def student_urls(student):
+    return {
+        "list": reverse("students:student_list"),
+        "card": reverse("students:student_detail", args=[student.pk]),
+        "create": reverse("students:student_create"),
+        "update": reverse("students:student_update", args=[student.pk]),
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("screen", ["list", "card", "create", "update"])
+def test_teacher_is_refused(login, student, screen):
+    client = login(Role.TEACHER)
+
+    assert client.get(student_urls(student)[screen]).status_code == 403
+
+
+@pytest.mark.django_db
+def test_teacher_cannot_archive(login, student):
+    client = login(Role.TEACHER)
+
+    response = client.post(reverse("students:student_archive", args=[student.pk]))
+
+    assert response.status_code == 403
+    student.refresh_from_db()
+    assert not student.is_archived
+
+
+@pytest.mark.django_db
+def test_supporter_reads_but_cannot_write(login, student):
+    client = login(Role.SUPPORTER)
+    urls = student_urls(student)
+
+    assert client.get(urls["list"]).status_code == 200
+    card = client.get(urls["card"])
+    assert card.status_code == 200
+    assert card.context["edit_url"] is None
+    assert card.context["archive_url"] is None
+    content = card.content.decode()
+    assert urls["update"] not in content
+    assert client.get(urls["create"]).status_code == 403
+    assert client.get(urls["update"]).status_code == 403
+    assert client.post(reverse("students:student_archive", args=[student.pk])).status_code == 403
+    listing = client.get(urls["list"]).content.decode()
+    assert urls["update"] not in listing
+    assert urls["card"] in listing
+
+
+@pytest.mark.django_db
+def test_manager_sees_write_controls(login, student):
+    client = login(Role.MANAGER)
+    urls = student_urls(student)
+
+    card = client.get(urls["card"])
+    assert card.context["edit_url"] == urls["update"]
+    assert card.context["archive_url"] == reverse("students:student_archive", args=[student.pk])
+    assert client.get(urls["create"]).status_code == 200
+    assert client.get(urls["update"]).status_code == 200
+
+
+@pytest.mark.django_db
+def test_archived_student_card_opens_with_restore(login, student, make_user):
+    student.archive(by=make_user("boss", Role.ADMIN))
+    client = login(Role.MANAGER)
+
+    card = client.get(reverse("students:student_detail", args=[student.pk]))
+
+    assert card.status_code == 200
+    assert card.context["edit_url"] is None
+    assert card.context["restore_url"] == reverse("students:student_restore", args=[student.pk])
+
+
+# --- list and search --------------------------------------------------------
+
+
+def listed(client, **params) -> list[Student]:
+    response = client.get(reverse("students:student_list"), params)
+    assert response.status_code == 200
+    return [row["object"] for row in response.context["rows"]]
+
+
+@pytest.mark.django_db
+def test_search_by_name_words(login):
+    ivan = make_student("Иванов", "Иван")
+    make_student("Петров", "Пётр")
+    client = login(Role.MANAGER)
+
+    # Case kept as stored: SQLite's LIKE folds only ASCII case.
+    assert listed(client, q="Иванов Иван") == [ivan]
+    assert listed(client, q="Иван") == [ivan]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "typed",
+    ["934856080", "93 485 60 80", "+998 93 485-60-80", "998934856080", "485 60", "+998 93 485"],
+)
+def test_search_by_phone_in_any_format(login, typed):
+    ivan = make_student()
+    add_contact(ivan, "934856080")
+    add_contact(ivan, "934856080", kind=ContactKind.FATHER)  # two matching contacts
+    other = make_student("Петров", "Пётр")
+    add_contact(other, "901112233")
+    client = login(Role.MANAGER)
+
+    assert listed(client, q=typed) == [ivan]
+
+
+@pytest.mark.django_db
+def test_archived_contact_does_not_match(login, make_user):
+    ivan = make_student()
+    contact = add_contact(ivan, "934856080")
+    contact.archive(by=make_user("boss", Role.ADMIN))
+    client = login(Role.MANAGER)
+
+    assert listed(client, q="934856080") == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("typed", ["934856080", "+998 93 485"])
+def test_archived_contact_does_not_match_through_another_contact(login, make_user, typed):
+    """The phone and "not archived" conditions apply to the same contact row."""
+    ivan = make_student()
+    add_contact(ivan, "934856080").archive(by=make_user("boss", Role.ADMIN))
+    add_contact(ivan, "901112233", kind=ContactKind.FATHER)
+    client = login(Role.MANAGER)
+
+    assert listed(client, q=typed) == []
+
+
+@pytest.mark.django_db
+def test_phone_search_paginates_without_duplicates(login):
+    """30 siblings share both parents' numbers: every student once, counts right."""
+    for index in range(30):
+        s = make_student("Иванов", f"Ребёнок {index:02d}")
+        add_contact(s, "934856080")
+        add_contact(s, "+998 93 485 60 80", kind=ContactKind.FATHER)
+    client = login(Role.MANAGER)
+
+    first = client.get(reverse("students:student_list"), {"q": "93 485 60 80"})
+    second = client.get(reverse("students:student_list"), {"q": "93 485 60 80", "page": 2})
+
+    assert first.context["paginator"].count == 30
+    ids = [row["object"].pk for row in first.context["rows"]] + [
+        row["object"].pk for row in second.context["rows"]
+    ]
+    assert len(ids) == 30
+    assert len(set(ids)) == 30
+
+
+@pytest.mark.django_db
+def test_list_filters(login):
+    pupil = make_student(grade=8, studied_before=True)
+    make_student("Петров", "Пётр", occupation_type=OccupationType.WORK)
+    client = login(Role.MANAGER)
+
+    assert listed(client, grade="8") == [pupil]
+    assert listed(client, studied_before="1") == [pupil]
+    assert pupil not in listed(client, occupation="work")
+
+
+@pytest.mark.django_db
+def test_list_shows_contacts_and_links_name_to_card(login, student):
+    client = login(Role.SUPPORTER)
+
+    content = client.get(reverse("students:student_list")).content.decode()
+
+    assert "93 485 60 80" in content
+    assert f'href="{student.get_absolute_url()}"' in content
+
+
+@pytest.mark.django_db
+def test_list_hides_archived_contacts(login, student, make_user):
+    student.contacts.get().archive(by=make_user("boss", Role.ADMIN))
+    client = login(Role.MANAGER)
+
+    content = client.get(reverse("students:student_list")).content.decode()
+
+    assert "93 485 60 80" not in content
+
+
+# --- form with contacts -----------------------------------------------------
+
+
+def management(prefix="contacts", total=1, initial=0) -> dict[str, str]:
+    return {
+        f"{prefix}-TOTAL_FORMS": str(total),
+        f"{prefix}-INITIAL_FORMS": str(initial),
+        f"{prefix}-MIN_NUM_FORMS": "0",
+        f"{prefix}-MAX_NUM_FORMS": "1000",
+    }
+
+
+STUDENT_FIELDS = {
+    "last_name": "Иванов",
+    "first_name": "Иван",
+    "occupation_type": "school",
+    "institution": "37 шк",
+    "grade": "8",
+}
+
+
+@pytest.mark.django_db
+def test_create_student_with_contacts(login):
+    client = login(Role.MANAGER)
+    data = {
+        **STUDENT_FIELDS,
+        **management(total=2),
+        "contacts-0-kind": "mother",
+        "contacts-0-phone": "+998 93 485 60 80",
+        "contacts-1-kind": "other",
+        "contacts-1-kind_label": "бабушка",
+        "contacts-1-phone": "90 111 22 33",
+    }
+
+    response = client.post(reverse("students:student_create"), data)
+
+    student = Student.objects.get()
+    assert response.status_code == 302
+    assert response.url == student.get_absolute_url()
+    assert [(c.kind, c.kind_label, c.phone) for c in student.contacts.all()] == [
+        ("mother", "", "934856080"),
+        ("other", "бабушка", "901112233"),
+    ]
+
+
+@pytest.mark.django_db
+def test_invalid_contact_keeps_student_unsaved(login):
+    client = login(Role.MANAGER)
+    data = {
+        **STUDENT_FIELDS,
+        **management(total=1),
+        "contacts-0-kind": "other",
+        "contacts-0-phone": "934856080",
+    }
+
+    response = client.post(reverse("students:student_create"), data)
+
+    assert response.status_code == 200
+    assert not Student.objects.exists()
+    assert response.context["formset"].errors[0]["kind_label"]
+
+
+@pytest.mark.django_db
+def test_empty_extra_contact_row_is_ignored(login):
+    client = login(Role.MANAGER)
+    data = {**STUDENT_FIELDS, **management(total=1), "contacts-0-kind": "own"}
+
+    client.post(reverse("students:student_create"), data)
+
+    assert Student.objects.get().contacts.count() == 0
+
+
+@pytest.mark.django_db
+def test_edit_removing_a_contact_archives_it_and_records_the_actor(client, make_user):
+    manager = make_user("mgr", Role.MANAGER)
+    client.force_login(manager)
+    student = make_student()
+    keep = add_contact(student, "934856080")
+    remove = add_contact(student, "901112233", kind=ContactKind.FATHER)
+    data = {
+        **STUDENT_FIELDS,
+        **management(total=3, initial=2),
+        "contacts-0-id": str(keep.pk),
+        "contacts-0-kind": "mother",
+        "contacts-0-phone": "93 485 60 80",
+        "contacts-1-id": str(remove.pk),
+        "contacts-1-kind": "father",
+        "contacts-1-phone": "90 111 22 33",
+        "contacts-1-DELETE": "on",
+        "contacts-2-kind": "own",
+        "contacts-2-phone": "",
+    }
+
+    response = client.post(reverse("students:student_update", args=[student.pk]), data)
+
+    assert response.status_code == 302
+    assert list(student.contacts.all()) == [keep]
+    remove = Contact.all_objects.get(pk=remove.pk)
+    assert remove.is_archived
+    assert remove.archived_by == manager
+    assert remove.history.first().history_user == manager
+    student.refresh_from_db()
+    assert student.history.first().history_user == manager
+    assert student.institution == "37 шк"
+
+
+@pytest.mark.django_db
+def test_new_family_is_created_from_the_form(login):
+    client = login(Role.MANAGER)
+    data = {**STUDENT_FIELDS, **management(total=0), "new_family_name": "Ивановы"}
+
+    client.post(reverse("students:student_create"), data)
+
+    assert Student.objects.get().family.name == "Ивановы"
+
+
+@pytest.mark.django_db
+def test_family_and_new_family_are_exclusive(login):
+    family = Family.objects.create(name="Петровы")
+    client = login(Role.MANAGER)
+    data = {
+        **STUDENT_FIELDS,
+        **management(total=0),
+        "family": str(family.pk),
+        "new_family_name": "Ивановы",
+    }
+
+    response = client.post(reverse("students:student_create"), data)
+
+    assert response.status_code == 200
+    assert "new_family_name" in response.context["form"].errors
+    assert not Student.objects.exists()
+
+
+@pytest.mark.django_db
+def test_archived_family_stays_selectable_for_its_students(login, make_user):
+    family = Family.objects.create(name="Ивановы")
+    student = make_student(family=family)
+    family.archive(by=make_user("boss", Role.ADMIN))
+    client = login(Role.MANAGER)
+
+    form = client.get(reverse("students:student_update", args=[student.pk])).context["form"]
+
+    assert family in form.fields["family"].queryset
+    new_form = client.get(reverse("students:student_create")).context["form"]
+    assert family not in new_form.fields["family"].queryset
+
+
+@pytest.mark.django_db
+def test_card_shows_contacts_siblings_and_history(login, make_user):
+    family = Family.objects.create(name="Ивановы")
+    ivan = make_student(family=family)
+    petr = make_student(first_name="Пётр", family=family)
+    add_contact(ivan, "934856080")
+    client = login(Role.SUPPORTER)
+
+    response = client.get(ivan.get_absolute_url())
+    content = response.content.decode()
+
+    assert 'href="tel:+998934856080"' in content
+    assert "93 485 60 80" in content
+    assert f'href="{petr.get_absolute_url()}"' in content
+    assert response.context["history"]  # creation of the student and its contact
+
+
+@pytest.mark.django_db
+def test_archive_and_restore_from_the_card_come_back_to_it(login, student):  # API-029
+    client = login(Role.MANAGER)
+    card = student.get_absolute_url()
+
+    response = client.post(reverse("students:student_archive", args=[student.pk]), {"next": card})
+    assert response.status_code == 302
+    assert response.url == card
+    archived_card = client.get(card)
+    assert archived_card.context["restore_url"]
+    assert 'class="badge"' in archived_card.content.decode()
+
+    response = client.post(reverse("students:student_restore", args=[student.pk]), {"next": card})
+    assert response.url == card
+    student.refresh_from_db()
+    assert not student.is_archived
+
+
+@pytest.mark.django_db
+def test_archive_ignores_an_outside_next(login, student):  # API-029
+    client = login(Role.MANAGER)
+
+    response = client.post(
+        reverse("students:student_archive", args=[student.pk]), {"next": "https://evil.example/"}
+    )
+
+    assert response.url == reverse("students:student_list")
+
+
+@pytest.mark.django_db
+def test_card_buttons_post_next(login, student):  # API-029
+    content = login(Role.MANAGER).get(student.get_absolute_url()).content.decode()
+
+    assert f'name="next" value="{student.get_absolute_url()}"' in content
+
+
+@pytest.mark.django_db
+def test_list_rows_have_no_separate_open_button(login, student):
+    response = login(Role.MANAGER).get(reverse("students:student_list"))
+
+    [row] = response.context["rows"]
+    assert [action.url_name for action, _ in row["actions"]] == [
+        "students:student_update",
+        "students:student_archive",
+    ]
+
+
+@pytest.mark.django_db
+def test_new_family_is_not_created_without_commit():  # OO-019
+    from apps.students.forms import StudentForm
+
+    form = StudentForm(data={**STUDENT_FIELDS, "new_family_name": "Ивановы"})
+    assert form.is_valid(), form.errors
+
+    form.save(commit=False)
+
+    assert not Family.objects.exists()

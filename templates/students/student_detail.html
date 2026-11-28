@@ -1,0 +1,57 @@
+{% extends "ui/detail.html" %}
+{% load i18n %}
+{% block card_main %}
+<section class="card p-6" aria-labelledby="details-title">
+  <h2 id="details-title" class="text-lg font-semibold">{% translate "Details" %}</h2>
+  <dl class="mt-4 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+    <dt class="text-muted">{% translate "Occupation" %}</dt>
+    <dd class="sm:col-span-2">{{ student.get_occupation_type_display }}</dd>
+    <dt class="text-muted">{% translate "School or university" %}</dt>
+    <dd class="sm:col-span-2">{{ student.institution|default:"—" }}</dd>
+    <dt class="text-muted">{% translate "Grade / year" %}</dt>
+    <dd class="sm:col-span-2">{{ student.grade_label|default:"—" }}</dd>
+    <dt class="text-muted">{% translate "Date of birth" %}</dt>
+    <dd class="sm:col-span-2">{{ student.birth_date|date:"d.m.Y"|default:"—" }}</dd>
+    <dt class="text-muted">{% translate "Studied at the centre before" %}</dt>
+    <dd class="sm:col-span-2">{% if student.studied_before %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</dd>
+    <dt class="text-muted">{% translate "How they found us" %}</dt>
+    <dd class="sm:col-span-2">{{ student.get_source_display|default:"—" }}</dd>
+    <dt class="text-muted">{% translate "Family" %}</dt>
+    <dd class="sm:col-span-2">
+      {% if student.family %}
+        {{ student.family }}
+        {% if siblings %}
+          <ul class="mt-1 space-y-1">
+            {% for sibling in siblings %}
+              <li><a href="{{ sibling.get_absolute_url }}" class="link">{{ sibling.full_name }}</a></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="mt-1 text-muted">{% translate "No brothers or sisters yet." %}</p>
+        {% endif %}
+      {% else %}—{% endif %}
+    </dd>
+    <dt class="text-muted">{% translate "Note" %}</dt>
+    <dd class="whitespace-pre-line sm:col-span-2">{{ student.note|default:"—" }}</dd>
+  </dl>
+</section>
+
+<section class="card p-6" aria-labelledby="contacts-title">
+  <h2 id="contacts-title" class="text-lg font-semibold">{% translate "Contacts" %}</h2>
+  {% if contacts %}
+    <ul class="mt-4 space-y-2 text-sm">
+      {% for contact in contacts %}
+        <li class="flex flex-wrap items-baseline gap-x-2">
+          <a href="{{ contact.phone_uri }}" class="link">{{ contact.phone_display }}</a>
+          <span class="text-muted">{{ contact.who }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="mt-4 text-sm text-muted">{% translate "No phone numbers yet." %}</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block card_aside %}
+  {% include "components/comments.html" with feed=comment_feed %}
+{% endblock %}

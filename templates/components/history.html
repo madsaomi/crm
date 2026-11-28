@@ -1,0 +1,30 @@
+{% load i18n %}
+{# Param: entries — from apps.ui.history.history_entries (newest first). #}
+<section class="card p-6" aria-labelledby="history-title">
+  <h2 id="history-title" class="text-lg font-semibold">{% translate "Change history" %}</h2>
+  {% if entries %}
+    <ol class="mt-4 divide-y divide-line">
+      {% for entry in entries %}
+        <li class="py-3 text-sm">
+          <p class="text-muted">
+            <time datetime="{{ entry.at|date:'c' }}">{{ entry.at|date:"d.m.Y H:i" }}</time>
+            · {% if entry.actor %}{{ entry.actor }}{% else %}{% translate "System" %}{% endif %}
+          </p>
+          <p class="mt-1"><span class="font-medium">{{ entry.action_label }}</span> · {{ entry.subject }}</p>
+          {% if entry.changes %}
+            <ul class="mt-1 space-y-1">
+              {% for change in entry.changes %}
+                <li>
+                  <span class="text-muted">{{ change.label }}:</span>
+                  {% if entry.is_creation %}{{ change.new }}{% else %}{{ change.old }} → {{ change.new }}{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="mt-4 text-sm text-muted">{% translate "No changes recorded yet." %}</p>
+  {% endif %}
+</section>

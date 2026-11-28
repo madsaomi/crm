@@ -21,15 +21,24 @@ def _always(obj: Model, user: AbstractBaseUser) -> bool:
 
 @dataclass(frozen=True, kw_only=True)
 class Column:
-    """A table column. ``value`` is an attribute name or a callable taking the row object."""
+    """A table column. ``value`` is an attribute name or a callable taking the row object.
+
+    ``link``, when given, takes the row object and returns the URL the cell
+    links to (the list template renders the ``<a>``, so the value stays
+    escaped). Return ``None`` for rows without a link.
+    """
 
     label: Label
     value: str | Callable[[Any], Any]
+    link: Callable[[Any], str | None] | None = None
 
     def render(self, obj: Model) -> Any:
         if callable(self.value):
             return self.value(obj)
         return getattr(obj, self.value)
+
+    def url(self, obj: Model) -> str | None:
+        return self.link(obj) if self.link else None
 
 
 @dataclass(frozen=True, kw_only=True)

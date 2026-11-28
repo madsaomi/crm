@@ -1,0 +1,20 @@
+{% load i18n %}
+{# Inline formset rows (apps.ui.views.InlineFormsetMixin). Params: formset, title, add_label. #}
+{# Each row is components/formset_row.html; its "Archive" box moves the row to the archive on save. #}
+{# "Add" clones formset.empty_form with Alpine; without JavaScript the formset's extra empty row still works. #}
+<fieldset class="space-y-4" x-data="{ total: {{ formset.total_form_count }} }">
+  <legend class="field-label">{{ title }}</legend>
+  {{ formset.management_form.INITIAL_FORMS }}
+  {{ formset.management_form.MIN_NUM_FORMS }}
+  {{ formset.management_form.MAX_NUM_FORMS }}
+  <input type="hidden" name="{{ formset.management_form.TOTAL_FORMS.html_name }}"
+         id="{{ formset.management_form.TOTAL_FORMS.auto_id }}"
+         value="{{ formset.total_form_count }}" :value="total">
+  {% for error in formset.non_form_errors %}<p class="text-sm text-danger" role="alert">{{ error }}</p>{% endfor %}
+  <div class="space-y-4" x-ref="rows">
+    {% for form in formset %}{% include "components/formset_row.html" %}{% endfor %}
+  </div>
+  <template x-ref="emptyRow">{% include "components/formset_row.html" with form=formset.empty_form %}</template>
+  <button type="button" class="btn"
+          @click="$refs.rows.insertAdjacentHTML('beforeend', $refs.emptyRow.innerHTML.replaceAll('__prefix__', total)); total++">{{ add_label }}</button>
+</fieldset>

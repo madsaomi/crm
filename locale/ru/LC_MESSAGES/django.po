@@ -377,3 +377,241 @@ msgstr "«%(obj)s» нельзя восстановить: %(reason)s"
 
 msgid "You cannot change your own role."
 msgstr "Нельзя изменить свою собственную роль."
+
+# --- Students, contacts, families, comments, history (step 3) ---
+
+msgid "Students"
+msgstr "Ученики"
+
+msgid "Comments"
+msgstr "Комментарии"
+
+msgid "student"
+msgstr "ученик"
+
+msgid "students"
+msgstr "ученики"
+
+msgid "family"
+msgstr "семья"
+
+msgid "families"
+msgstr "семьи"
+
+msgid "contact"
+msgstr "контакт"
+
+msgid "contacts"
+msgstr "контакты"
+
+msgid "comment"
+msgstr "комментарий"
+
+msgid "comments"
+msgstr "комментарии"
+
+msgid "author"
+msgstr "автор"
+
+msgid "last name"
+msgstr "фамилия"
+
+msgid "first name"
+msgstr "имя"
+
+msgid "middle name"
+msgstr "отчество"
+
+msgid "date of birth"
+msgstr "дата рождения"
+
+msgid "occupation"
+msgstr "занятость"
+
+msgid "school or university"
+msgstr "школа или вуз"
+
+msgid "As people say it, e.g. “37 school”, “KSU”."
+msgstr "Как говорят, например «37 шк», «КГУ»."
+
+msgid "grade / year"
+msgstr "класс / курс"
+
+msgid "School grade or university year."
+msgstr "Класс в школе или курс в вузе."
+
+msgid "Studied at the centre before"
+msgstr "Раньше занимался в центре"
+
+msgid "A returning student does not need a trial lesson."
+msgstr "Вернувшемуся ученику пробное занятие не нужно."
+
+msgid "how they found us"
+msgstr "откуда узнал"
+
+msgid "note"
+msgstr "заметка"
+
+msgid "E.g. the parents' surname."
+msgstr "Например, фамилия родителей."
+
+msgid "Family #%(pk)s"
+msgstr "Семья №%(pk)s"
+
+msgid "grade %(grade)s"
+msgstr "%(grade)s класс"
+
+msgid "year %(grade)s"
+msgstr "%(grade)s курс"
+
+msgid "whose"
+msgstr "чей номер"
+
+msgid "who exactly"
+msgstr "кто именно"
+
+msgid "For “other”: grandmother, aunt, wife…"
+msgstr "Для «другое»: бабушка, тётя, жена…"
+
+msgid "Say whose number this is."
+msgstr "Укажите, чей это номер."
+
+msgid "Enter a phone number, e.g. 93 485 60 80 or +998 93 485 60 80."
+msgstr "Введите номер телефона, например 93 485 60 80 или +998 93 485 60 80."
+
+msgid "School pupil"
+msgstr "Школьник"
+
+msgid "University student"
+msgstr "Студент"
+
+msgid "Works"
+msgstr "Работает"
+
+msgid "Other"
+msgstr "Другое"
+
+msgid "Friends or relatives"
+msgstr "Друзья или родственники"
+
+msgid "Walked in"
+msgstr "Пришёл сам"
+
+msgid "Own"
+msgstr "Свой"
+
+msgid "Mother"
+msgstr "Мама"
+
+msgid "Father"
+msgstr "Папа"
+
+msgid "Brother"
+msgstr "Брат"
+
+msgid "Sister"
+msgstr "Сестра"
+
+msgid "Or start a new family"
+msgstr "Или создать новую семью"
+
+msgid "Type a name, e.g. the parents' surname, to create a family with this student. Add brothers and sisters to it from their own forms."
+msgstr "Введите название, например фамилию родителей, чтобы создать семью с этим учеником. Братьев и сестёр добавьте в неё из их карточек."
+
+msgid "Choose an existing family or start a new one, not both."
+msgstr "Выберите существующую семью или создайте новую, но не то и другое сразу."
+
+msgid "Yes"
+msgstr "Да"
+
+msgid "No"
+msgstr "Нет"
+
+msgid "Occupation"
+msgstr "Занятость"
+
+msgid "Grade / year"
+msgstr "Класс / курс"
+
+msgid "Full name"
+msgstr "ФИО"
+
+msgid "School or university, grade / year"
+msgstr "Школа или вуз, класс / курс"
+
+msgid "Contacts"
+msgstr "Контакты"
+
+msgid "Family"
+msgstr "Семья"
+
+msgid "No students yet."
+msgstr "Учеников пока нет."
+
+msgid "Details"
+msgstr "Сведения"
+
+msgid "School or university"
+msgstr "Школа или вуз"
+
+msgid "Date of birth"
+msgstr "Дата рождения"
+
+msgid "How they found us"
+msgstr "Откуда узнал"
+
+msgid "No brothers or sisters yet."
+msgstr "Братьев и сестёр пока нет."
+
+msgid "Note"
+msgstr "Заметка"
+
+msgid "No phone numbers yet."
+msgstr "Телефонов пока нет."
+
+msgid "Add a phone"
+msgstr "Добавить телефон"
+
+msgid "Change history"
+msgstr "История изменений"
+
+msgid "System"
+msgstr "Система"
+
+msgid "No changes recorded yet."
+msgstr "Изменений пока нет."
+
+msgctxt "history action"
+msgid "Archived"
+msgstr "Перенесено в архив"
+
+msgctxt "history action"
+msgid "Created"
+msgstr "Создано"
+
+msgctxt "history action"
+msgid "Changed"
+msgstr "Изменено"
+
+msgctxt "history action"
+msgid "Restored"
+msgstr "Восстановлено"
+
+msgctxt "history action"
+msgid "Deleted"
+msgstr "Удалено"
+
+msgid "Add comment"
+msgstr "Добавить комментарий"
+
+msgid "No comments yet."
+msgstr "Комментариев пока нет."
+
+msgid "Move this comment to the archive?"
+msgstr "Перенести комментарий в архив?"
+
+msgid "Comment added."
+msgstr "Комментарий добавлен."
+
+msgid "Comment moved to the archive."
+msgstr "Комментарий перенесён в архив."

@@ -1,0 +1,15 @@
+{% extends "ui/section.html" %}
+{% load i18n %}
+{# Record card (ArchivableDetailView): header with write buttons, two columns, history below. #}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title actions="ui/detail_actions.html" %}
+{% include "components/messages.html" %}
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="min-w-0 space-y-6">{% block card_main %}{% endblock %}</div>
+  <div class="min-w-0 space-y-6">{% block card_aside %}{% endblock %}</div>
+</div>
+<div class="mt-6">
+  {% include "components/history.html" with entries=history %}
+</div>
+{% endblock %}

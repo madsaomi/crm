@@ -1,0 +1,7 @@
+{% extends "ui/form.html" %}
+{% load i18n %}
+{% block form_width %}max-w-3xl{% endblock %}
+{% block form_extra %}
+  {% translate "Contacts" as contacts_title %}{% translate "Add a phone" as add_phone %}
+  {% include "components/formset.html" with formset=formset title=contacts_title add_label=add_phone %}
+{% endblock %}

@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.ui",
     "apps.staff",
+    "apps.comments",
+    "apps.students",
     "apps.dashboard",
 ]
 
@@ -61,6 +63,7 @@ TEMPLATES = [
                 "django.template.context_processors.i18n",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.ui.context_processors.header_links",
             ],
         },
     },

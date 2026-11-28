@@ -45,4 +45,12 @@
   .card {
     @apply rounded-lg border border-line bg-surface;
   }
+  /* Pill marking a record that is out of use (archived, deactivated). */
+  .badge {
+    @apply rounded bg-hover px-2 py-1 text-xs text-muted;
+  }
+  /* Text link to a record or a phone number. */
+  .link {
+    @apply font-medium underline-offset-2 hover:underline;
+  }
 }
