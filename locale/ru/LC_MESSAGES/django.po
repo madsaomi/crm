@@ -1,0 +1,113 @@
+# Russian translations for the Learning Center CRM.
+# Compile with: python manage.py compilemessages  (runs automatically in Docker)
+msgid ""
+msgstr ""
+"Project-Id-Version: learning-center-crm 0.1\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Russian"
+msgstr "Русский"
+
+msgid "English"
+msgstr "English"
+
+msgid "Core"
+msgstr "Основное"
+
+msgid "Accounts"
+msgstr "Сотрудники"
+
+msgid "Dashboard"
+msgstr "Главная"
+
+msgid "archived"
+msgstr "в архиве"
+
+msgid "Archive selected"
+msgstr "Перенести в архив"
+
+msgid "Restore selected"
+msgstr "Восстановить из архива"
+
+msgid "%d row archived."
+msgid_plural "%d rows archived."
+msgstr[0] "%d запись перенесена в архив."
+msgstr[1] "%d записи перенесены в архив."
+msgstr[2] "%d записей перенесено в архив."
+
+msgid "%d row restored."
+msgid_plural "%d rows restored."
+msgstr[0] "%d запись восстановлена."
+msgstr[1] "%d записи восстановлены."
+msgstr[2] "%d записей восстановлено."
+
+msgid "created at"
+msgstr "создано"
+
+msgid "updated at"
+msgstr "изменено"
+
+msgid "archived at"
+msgstr "в архиве с"
+
+msgid "archived by"
+msgstr "перенёс в архив"
+
+msgid "Administrator"
+msgstr "Администратор"
+
+msgid "Manager"
+msgstr "Менеджер"
+
+msgid "Teacher"
+msgstr "Преподаватель"
+
+msgid "Supporter"
+msgstr "Саппорт"
+
+msgid "role"
+msgstr "роль"
+
+msgid "phone"
+msgstr "телефон"
+
+msgid "staff member"
+msgstr "сотрудник"
+
+msgid "staff"
+msgstr "сотрудники"
+
+msgid "CRM"
+msgstr "CRM"
+
+msgid "Learning Center CRM"
+msgstr "CRM учебного центра"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Sign out"
+msgstr "Выйти"
+
+msgid "Sign in"
+msgstr "Вход"
+
+msgid "Wrong username or password."
+msgstr "Неверный логин или пароль."
+
+msgid "Username"
+msgstr "Логин"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "Welcome"
+msgstr "Добро пожаловать"
+
+msgid "Groups, students and payments will appear here."
+msgstr "Здесь появятся группы, ученики и оплаты."

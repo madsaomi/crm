@@ -1,0 +1,61 @@
+"""Staff roles and the single place where role decisions are made.
+
+Access model:
+
+* Every CRM screen is guarded by the predicates in this module —
+  ``can_act_as(user, Role.MANAGER)`` — usually through the view guards in
+  ``apps.accounts.access`` (``@role_required``, ``RoleRequiredMixin``).
+  Nothing else compares role strings.
+* Administrators (``Role.ADMIN``) and Django superusers pass every role gate.
+* The Django admin (``/admin/``) is a separate maintenance tool open to
+  superusers only (``apps.core.admin_site``); CRM roles do not grant it.
+
+Use ``can_act_as`` to decide *whether* a user may do something, and
+``user_role`` / ``is_admin`` when you need the exact role (e.g. to scope a
+teacher to their own groups).
+
+This module must stay import-light: ``accounts.models`` imports it.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
+
+    from .models import User
+
+    AnyUser = User | AnonymousUser
+
+
+class Role(models.TextChoices):
+    ADMIN = "admin", _("Administrator")
+    MANAGER = "manager", _("Manager")
+    TEACHER = "teacher", _("Teacher")
+    SUPPORTER = "supporter", _("Supporter")
+
+
+def user_role(user: AnyUser) -> Role | None:
+    """The user's exact role, or ``None`` for anonymous users."""
+    if not user.is_authenticated:
+        return None
+    return Role(user.role)
+
+
+def is_admin(user: AnyUser) -> bool:
+    """True for CRM administrators and Django superusers."""
+    return user.is_authenticated and (user.is_superuser or user.role == Role.ADMIN)
+
+
+def can_act_as(user: AnyUser, role: Role, *more_roles: Role) -> bool:
+    """Access gate: may ``user`` act in any of the given roles?
+
+    Administrators pass every gate.
+    """
+    if not user.is_authenticated:
+        return False
+    return is_admin(user) or user.role in (role, *more_roles)

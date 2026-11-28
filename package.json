@@ -1,0 +1,17 @@
+{
+  "name": "learning-center-crm-frontend",
+  "private": true,
+  "description": "Front-end build tooling only. Built files in static/ are committed, so the server needs no Node.js.",
+  "scripts": {
+    "vendor": "node scripts/copy-vendor.mjs",
+    "build:css": "tailwindcss -i static/src/input.css -o static/css/app.css --minify",
+    "watch:css": "tailwindcss -i static/src/input.css -o static/css/app.css --watch",
+    "build": "npm run vendor && npm run build:css"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "alpinejs": "3.17.5",
+    "htmx.org": "2.0.11",
+    "tailwindcss": "4.3.5"
+  }
+}
