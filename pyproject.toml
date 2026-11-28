@@ -25,7 +25,8 @@ package = false
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
-addopts = "-ra"
+# --ds wins over a DJANGO_SETTINGS_MODULE env var (docker-compose sets it to dev).
+addopts = "-ra --ds=config.settings.test"
 
 [tool.ruff]
 line-length = 100

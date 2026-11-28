@@ -1,0 +1,18 @@
+{% load i18n %}
+{# Sidebar of the "Reference data" section. Param: nav_key — the current item. #}
+<nav aria-label="{% translate 'Reference data' %}">
+  <ul class="space-y-1 text-sm">
+    {% url 'catalog:branch_list' as url %}{% translate "Branches" as label %}
+    {% include "components/nav_item.html" with key="branches" %}
+    {% url 'catalog:room_list' as url %}{% translate "Rooms" as label %}
+    {% include "components/nav_item.html" with key="rooms" %}
+    {% url 'catalog:direction_list' as url %}{% translate "Directions" as label %}
+    {% include "components/nav_item.html" with key="directions" %}
+    {% url 'catalog:level_list' as url %}{% translate "Levels" as label %}
+    {% include "components/nav_item.html" with key="levels" %}
+    {% url 'catalog:textbook_list' as url %}{% translate "Textbooks" as label %}
+    {% include "components/nav_item.html" with key="textbooks" %}
+    {% url 'staff:list' as url %}{% translate "Staff" as label %}
+    {% include "components/nav_item.html" with key="staff" %}
+  </ul>
+</nav>

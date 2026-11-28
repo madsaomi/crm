@@ -16,11 +16,15 @@ class User(AbstractUser):
     """A staff member who signs in to the CRM.
 
     New accounts default to the least-privileged role (teacher); an
-    administrator raises it explicitly.
+    administrator raises it explicitly. Staff who leave are deactivated
+    (``is_active = False``), never deleted, so their names stay on the history
+    rows they wrote.
     """
 
     role = models.CharField(_("role"), max_length=20, choices=Role.choices, default=Role.TEACHER)
     phone = models.CharField(_("phone"), max_length=32, blank=True)
+    # The branches a person works at are ``user.branches``, declared on
+    # ``catalog.Branch.staff`` so accounts does not depend on catalog.
 
     # Never copy password hashes into history; last_login would flood it.
     history = HistoricalRecords(excluded_fields=["password", "last_login"])

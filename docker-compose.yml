@@ -20,11 +20,13 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.dev
     command: >
-      sh -c "python manage.py compilemessages --ignore=node_modules &&
+      sh -c "python manage.py compilemessages --ignore=node_modules --ignore=.venv &&
              python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"
     volumes:
       - .:/app
+      # Hide the host's (Windows) virtualenv; the container uses /opt/venv.
+      - /app/.venv
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

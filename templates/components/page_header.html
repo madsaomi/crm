@@ -1,0 +1,6 @@
+{% load i18n %}
+{# Params: title, add_url (optional, shown only when given) #}
+<div class="mb-4 flex items-center justify-between gap-4">
+  <h1 class="text-2xl font-semibold">{{ title }}</h1>
+  {% if add_url %}<a href="{{ add_url }}" class="btn btn-primary">{% translate "Add" %}</a>{% endif %}
+</div>

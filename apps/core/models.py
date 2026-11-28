@@ -13,11 +13,13 @@ and get, without extra code:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from django.conf import settings
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
@@ -35,6 +37,18 @@ class ArchiveInsteadOfDeleteError(Exception):
         )
 
 
+def unique_among_not_archived(
+    *fields: str, name: str, message: str | Promise
+) -> models.UniqueConstraint:
+    """A unique constraint that ignores archived rows (see ``AuditedModel``)."""
+    return models.UniqueConstraint(
+        fields=list(fields),
+        condition=models.Q(archived_at__isnull=True),
+        name=name,
+        violation_error_message=message,
+    )
+
+
 class TimeStampedModel(models.Model):
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
@@ -46,7 +60,7 @@ class TimeStampedModel(models.Model):
 class DeleteGuardedQuerySet(models.QuerySet):
     """Bulk ``delete()`` is refused; ``hard_delete()`` is the explicit escape hatch."""
 
-    def delete(self) -> tuple[int, dict[str, int]]:
+    def delete(self) -> NoReturn:
         raise ArchiveInsteadOfDeleteError(self.model)
 
     def hard_delete(self) -> tuple[int, dict[str, int]]:
@@ -80,6 +94,9 @@ class ArchivableModel(models.Model):
       ``all_objects`` sees everything and offers ``archived()`` / ``not_archived()``.
     * ``archive(by=user)`` / ``restore(by=user)`` return ``True`` if they changed
       anything.
+    * ``restore()`` raises ``ValidationError`` and leaves the row archived when
+      bringing it back would break a constraint (e.g. its name was reused by a
+      newer row in the meantime).
     * ``delete()`` raises ``ArchiveInsteadOfDeleteError``; ``hard_delete()``
       removes the row physically and is for deliberate maintenance only.
     """
@@ -118,16 +135,30 @@ class ArchivableModel(models.Model):
     def restore(self, *, by: AbstractBaseUser) -> bool:
         if not self.is_archived:
             return False
+        previous = (self.archived_at, self.archived_by_id)
         self.archived_at = None
         self.archived_by = None
-        self._persist_archive_state(by)
+        try:
+            self.validate_constraints()
+            self._persist_archive_state(by)
+        except ValidationError:
+            self.archived_at, self.archived_by_id = previous
+            raise
         return True
 
-    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise ArchiveInsteadOfDeleteError(type(self))
 
     def hard_delete(self, using: str | None = None, keep_parents: bool = False):
         return super().delete(using=using, keep_parents=keep_parents)
+
+    def validate_constraints(self, exclude: set[str] | None = None) -> None:
+        # Forms exclude the non-editable ``archived_at``; without it Django
+        # silently skips conditional (``archived_at IS NULL``) unique
+        # constraints, and a duplicate would surface as a database error.
+        if exclude:
+            exclude = set(exclude) - {"archived_at"}
+        super().validate_constraints(exclude=exclude)
 
     # --- extension hooks -------------------------------------------------
 
@@ -135,6 +166,20 @@ class ArchivableModel(models.Model):
         return ["archived_at", "archived_by"]
 
     def _persist_archive_state(self, by: AbstractBaseUser) -> None:
+        """Save the archive fields; a constraint clash becomes a ``ValidationError``.
+
+        ``restore()`` validates constraints first; this also covers a row
+        inserted concurrently between that check and the save.
+        """
+        try:
+            with transaction.atomic():
+                self._save_archive_state(by)
+        except IntegrityError as exc:
+            raise ValidationError(
+                _("This record clashes with an existing one."), code="integrity"
+            ) from exc
+
+    def _save_archive_state(self, by: AbstractBaseUser) -> None:
         self.save(update_fields=self._archive_update_fields())
 
 
@@ -149,15 +194,18 @@ class AuditedModel(TimeStampedModel, ArchivableModel):
       ``class Meta``, and the ``core.E001`` system check fails if a subclass
       overrides it.
     * Uniqueness must ignore archived rows, otherwise an archived record blocks
-      re-creating it::
+      re-creating it. Use ``unique_among_not_archived``::
 
           constraints = [
-              models.UniqueConstraint(
-                  fields=["contract_number"],
-                  condition=models.Q(archived_at__isnull=True),
+              unique_among_not_archived(
+                  "contract_number",
                   name="uniq_contract_number_not_archived",
+                  message=_("A contract with this number already exists."),
               ),
           ]
+
+    * Foreign keys to or from archivable models use ``on_delete=PROTECT``:
+      rows are archived, so a physical delete that would cascade is a bug.
 
     * Save on behalf of a user with ``save_as(user, reason=...)`` when the
       change does not happen inside a web request.
@@ -188,5 +236,5 @@ class AuditedModel(TimeStampedModel, ArchivableModel):
     def _archive_update_fields(self) -> list[str]:
         return [*super()._archive_update_fields(), "updated_at"]
 
-    def _persist_archive_state(self, by: AbstractBaseUser) -> None:
+    def _save_archive_state(self, by: AbstractBaseUser) -> None:
         self.save_as(by, update_fields=self._archive_update_fields())

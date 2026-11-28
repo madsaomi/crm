@@ -29,6 +29,9 @@ INSTALLED_APPS = [
     "simple_history",
     "apps.core",
     "apps.accounts",
+    "apps.catalog",
+    "apps.ui",
+    "apps.staff",
     "apps.dashboard",
 ]
 

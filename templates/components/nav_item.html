@@ -1,0 +1,6 @@
+{# Params: url, label, key; compares key with nav_key to mark the current page. #}
+<li>
+  <a href="{{ url }}"
+     class="block rounded px-3 py-2 {% if key == nav_key %}bg-ink text-white{% else %}hover:bg-hover{% endif %}"
+     {% if key == nav_key %}aria-current="page"{% endif %}>{{ label }}</a>
+</li>

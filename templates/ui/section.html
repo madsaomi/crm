@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{# Two-column section layout: sidebar (nav_template) + content. #}
+{% block content %}
+<div class="flex flex-col gap-6 md:flex-row">
+  {% if nav_template %}
+    <aside class="md:w-56 md:shrink-0">{% include nav_template %}</aside>
+  {% endif %}
+  <div class="min-w-0 flex-1">
+    {% block section_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

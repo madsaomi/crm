@@ -56,6 +56,24 @@ def test_archive_and_restore_report_no_change(make_user):  # API-007
     assert note.history.count() == 2  # created + one archive
 
 
+def test_restore_refused_when_constraint_would_break(make_user):  # OO-009
+    from django.core.exceptions import ValidationError
+
+    from apps.catalog.models import Branch
+
+    user = make_user()
+    old = Branch.objects.create(name="A")
+    old.archive(by=user)
+    Branch.objects.create(name="A")
+
+    with pytest.raises(ValidationError):
+        old.restore(by=user)
+
+    assert old.is_archived and old.archived_by == user  # in-memory state reverted
+    assert Branch.all_objects.get(pk=old.pk).is_archived
+    assert old.history.count() == 2  # created + archived, no restore row
+
+
 def test_archive_updates_updated_at(make_user):  # OO-003
     long_ago = datetime(2020, 1, 1, tzinfo=UTC)
     note = Note.objects.create(text="hello")

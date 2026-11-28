@@ -111,3 +111,269 @@ msgstr "Добро пожаловать"
 
 msgid "Groups, students and payments will appear here."
 msgstr "Здесь появятся группы, ученики и оплаты."
+
+# --- Step 2: reference data, staff, shared UI ---
+
+msgid "Reference data"
+msgstr "Справочники"
+
+msgid "Interface"
+msgstr "Интерфейс"
+
+msgid "Staff"
+msgstr "Сотрудники"
+
+msgid "name"
+msgstr "название"
+
+msgid "address"
+msgstr "адрес"
+
+msgid "branch"
+msgstr "филиал"
+
+msgid "branches"
+msgstr "филиалы"
+
+msgid "room"
+msgstr "кабинет"
+
+msgid "rooms"
+msgstr "кабинеты"
+
+msgid "capacity"
+msgstr "вместимость"
+
+msgid "Number of seats."
+msgstr "Количество мест."
+
+msgid "direction"
+msgstr "направление"
+
+msgid "directions"
+msgstr "направления"
+
+msgid "level"
+msgstr "уровень"
+
+msgid "levels"
+msgstr "уровни"
+
+msgid "order"
+msgstr "порядок"
+
+msgid "Lower numbers come first."
+msgstr "Меньшие числа идут первыми."
+
+msgid "textbook"
+msgstr "учебник"
+
+msgid "textbooks"
+msgstr "учебники"
+
+msgid "A branch with this name already exists."
+msgstr "Филиал с таким названием уже есть."
+
+msgid "This branch already has a room with this name."
+msgstr "В этом филиале уже есть кабинет с таким названием."
+
+msgid "A direction with this name already exists."
+msgstr "Направление с таким названием уже есть."
+
+msgid "This direction already has a level with this name."
+msgstr "В этом направлении уже есть уровень с таким названием."
+
+msgid "A textbook with this name already exists."
+msgstr "Учебник с таким названием уже есть."
+
+msgid "Branches this person works at."
+msgstr "Филиалы, в которых работает сотрудник."
+
+msgid "Name"
+msgstr "Название"
+
+msgid "Address"
+msgstr "Адрес"
+
+msgid "Branch"
+msgstr "Филиал"
+
+msgid "Branches"
+msgstr "Филиалы"
+
+msgid "Rooms"
+msgstr "Кабинеты"
+
+msgid "Capacity"
+msgstr "Мест"
+
+msgid "Direction"
+msgstr "Направление"
+
+msgid "Directions"
+msgstr "Направления"
+
+msgid "Levels"
+msgstr "Уровни"
+
+msgid "Textbooks"
+msgstr "Учебники"
+
+msgid "Order"
+msgstr "Порядок"
+
+msgid "No branches yet."
+msgstr "Пока нет филиалов."
+
+msgid "No rooms yet."
+msgstr "Пока нет кабинетов."
+
+msgid "No directions yet."
+msgstr "Пока нет направлений."
+
+msgid "No levels yet."
+msgstr "Пока нет уровней."
+
+msgid "No textbooks yet."
+msgstr "Пока нет учебников."
+
+msgid "No staff yet."
+msgstr "Пока нет сотрудников."
+
+msgid "Nothing here yet."
+msgstr "Пока ничего нет."
+
+msgid "Nothing matches these filters."
+msgstr "По этим фильтрам ничего не найдено."
+
+msgid "Add"
+msgstr "Добавить"
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Archive"
+msgstr "В архив"
+
+msgid "Restore"
+msgstr "Восстановить"
+
+msgid "Archived"
+msgstr "В архиве"
+
+msgid "Move this record to the archive?"
+msgstr "Перенести запись в архив?"
+
+msgid "Saved."
+msgstr "Сохранено."
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+#, python-format
+msgid "Add: %(what)s"
+msgstr "Добавить: %(what)s"
+
+#, python-format
+msgid "Edit: %(what)s"
+msgstr "Изменить: %(what)s"
+
+#, python-format
+msgid "“%(obj)s” moved to the archive."
+msgstr "«%(obj)s» перенесено в архив."
+
+#, python-format
+msgid "“%(obj)s” restored."
+msgstr "«%(obj)s» восстановлено."
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Show archive"
+msgstr "Показать архив"
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Reset"
+msgstr "Сбросить"
+
+msgid "Actions"
+msgstr "Действия"
+
+msgid "Pages"
+msgstr "Страницы"
+
+#, python-format
+msgid "Page %(number)s of %(total)s"
+msgstr "Страница %(number)s из %(total)s"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "Role"
+msgstr "Роль"
+
+msgid "Status"
+msgstr "Статус"
+
+msgid "Phone"
+msgstr "Телефон"
+
+msgid "Active"
+msgstr "Работает"
+
+msgid "Deactivated"
+msgstr "Отключён"
+
+msgid "Set password"
+msgstr "Сменить пароль"
+
+msgid "Deactivate"
+msgstr "Отключить"
+
+msgid "Activate"
+msgstr "Включить"
+
+msgid "Deactivate this account? The person will not be able to sign in."
+msgstr "Отключить учётную запись? Сотрудник не сможет войти."
+
+#, python-format
+msgid "Set password: %(who)s"
+msgstr "Сменить пароль: %(who)s"
+
+#, python-format
+msgid "Password changed for %(who)s."
+msgstr "Пароль для %(who)s изменён."
+
+msgid "You cannot deactivate your own account."
+msgstr "Нельзя отключить свою учётную запись."
+
+#, python-format
+msgid "%(who)s activated."
+msgstr "%(who)s: учётная запись включена."
+
+#, python-format
+msgid "%(who)s deactivated."
+msgstr "%(who)s: учётная запись отключена."
+msgid "Staff who work at this branch."
+msgstr "Сотрудники, которые работают в этом филиале."
+
+msgid "This record clashes with an existing one."
+msgstr "Запись конфликтует с уже существующей."
+
+#, python-format
+msgid "“%(obj)s” cannot be restored: %(reason)s"
+msgstr "«%(obj)s» нельзя восстановить: %(reason)s"
+
+msgid "You cannot change your own role."
+msgstr "Нельзя изменить свою собственную роль."
