@@ -67,22 +67,24 @@ def test_empty_comment_is_rejected(client, make_user, student):
     assert 'class="field-error"' in response.content.decode()
 
 
-@pytest.mark.parametrize("role", [Role.TEACHER, Role.SUPPORTER])
-def test_roles_without_comment_access_are_refused(client, make_user, student, role):
-    client.force_login(make_user("someone", role))
+def test_teacher_cannot_comment(client, make_user, student):
+    client.force_login(make_user("someone", Role.TEACHER))
 
     assert client.post(add_url(student), {"comment-text": "x"}).status_code == 403
     assert not comments_for(student).exists()
 
 
-def test_supporter_sees_feed_without_form(client, make_user, student):
+def test_supporter_sees_feed_and_can_comment(client, make_user, student):
     post_comment(student, make_user("mgr", Role.MANAGER), text="Видно всем")
-    client.force_login(make_user("sup", Role.SUPPORTER))
+    supporter = make_user("sup", Role.SUPPORTER)
+    client.force_login(supporter)
 
     response = client.get(student.get_absolute_url())
-
-    assert response.context["comment_feed"].add_url is None
+    assert response.context["comment_feed"].add_url is not None
     assert "Видно всем" in response.content.decode()
+
+    client.post(add_url(student), {"comment-text": "Отработал пропуск"})
+    assert comments_for(student).filter(author=supporter, text="Отработал пропуск").exists()
 
 
 def test_feed_is_newest_first(make_user, student):
@@ -174,9 +176,10 @@ def test_author_cannot_be_posted(client, make_user, student):
 def test_comment_access_comes_from_the_card_view(make_user, student):  # API-026
     from apps.students.views import StudentDetailView
 
-    assert StudentDetailView.get_comment_roles() == StudentDetailView.write_roles
+    assert StudentDetailView.get_comment_roles() == (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
     assert StudentDetailView.can_comment(make_user("mgr", Role.MANAGER), student)
-    assert not StudentDetailView.can_comment(make_user("sup", Role.SUPPORTER), student)
+    assert StudentDetailView.can_comment(make_user("sup", Role.SUPPORTER), student)
+    assert not StudentDetailView.can_comment(make_user("t", Role.TEACHER), student)
 
 
 def test_htmx_feed_uses_the_same_rule_as_the_card(client, make_user, student, monkeypatch):

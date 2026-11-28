@@ -89,9 +89,10 @@ class StudentListView(StudentSection, ArchivableListView):
 
 
 class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
-    """The student card; managers and administrators comment (``comment_roles`` default)."""
+    """The student card. Supporters comment too: they work with students who miss lessons."""
 
     template_name = "students/student_detail.html"
+    comment_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
 
     def get_queryset(self) -> QuerySet:
         return super().get_queryset().select_related("family")
