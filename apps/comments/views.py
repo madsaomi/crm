@@ -50,10 +50,13 @@ class CommentFeedView(RoleRequiredMixin, View):
     @cached_property
     def target(self) -> Model:
         # The base manager reaches archived records: their feed stays usable.
-        model = self.get_host_view().model
-        return get_object_or_404(model._base_manager, pk=self.kwargs["pk"])
+        # A record outside the host section's scope is a 404, as on its card.
+        host = self.get_host_view()
+        records = host.scope_queryset(host.model._base_manager.all(), self.request.user)
+        return get_object_or_404(records, pk=self.kwargs["pk"])
 
     def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        # ``self.target`` is resolved first, so an out-of-scope record is a 404.
         if not self.get_host_view().can_comment(request.user, self.target):
             raise PermissionDenied
         return self.handle(request)

@@ -13,6 +13,7 @@ urlpatterns = [
     *archivable_urls(
         "students",
         list_view=views.StudentListView,
+        section=views.StudentSection,
         form_class=StudentForm,
         create_view=views.StudentCreateView,
         update_view=views.StudentUpdateView,

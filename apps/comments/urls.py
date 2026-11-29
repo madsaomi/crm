@@ -33,8 +33,15 @@ def comment_urls(route: str, *, host_view: type[CommentFeedMixin]) -> list[URLPa
             f"{host_view.__name__}.model must be set and define get_absolute_url()."
         )
     split_url_prefix(host_view.url_prefix, owner=f"{host_view.__name__}.url_prefix")
-    if not host_view.get_comment_roles():
+    comment_roles = host_view.get_comment_roles()
+    if not comment_roles:
         raise ImproperlyConfigured(f"{host_view.__name__} lets no role comment.")
+    unreadable = set(comment_roles) - set(host_view.read_roles)
+    if unreadable:
+        raise ImproperlyConfigured(
+            f"{host_view.__name__}: comment_roles {sorted(unreadable)} cannot read the "
+            f"records (not in read_roles)."
+        )
     return [
         path(
             f"{route}/<int:pk>/comments/add/",

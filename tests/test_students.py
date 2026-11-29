@@ -159,11 +159,19 @@ def student_urls(student):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("screen", ["list", "card", "create", "update"])
-def test_teacher_is_refused(login, student, screen):
+@pytest.mark.parametrize("screen", ["create", "update"])
+def test_teacher_cannot_add_or_edit_students(login, student, screen):
     client = login(Role.TEACHER)
 
     assert client.get(student_urls(student)[screen]).status_code == 403
+
+
+@pytest.mark.django_db
+def test_teacher_without_groups_sees_no_students(login, student):
+    client = login(Role.TEACHER)
+
+    assert client.get(student_urls(student)["card"]).status_code == 404
+    assert student.full_name not in client.get(student_urls(student)["list"]).content.decode()
 
 
 @pytest.mark.django_db
@@ -212,13 +220,29 @@ def test_manager_sees_write_controls(login, student):
 @pytest.mark.django_db
 def test_archived_student_card_opens_with_restore(login, student, make_user):
     student.archive(by=make_user("boss", Role.ADMIN))
-    client = login(Role.MANAGER)
+    client = login(Role.ADMIN)
 
     card = client.get(reverse("students:student_detail", args=[student.pk]))
 
     assert card.status_code == 200
     assert card.context["edit_url"] is None
     assert card.context["restore_url"] == reverse("students:student_restore", args=[student.pk])
+
+
+@pytest.mark.django_db
+def test_manager_cannot_restore_a_student(login, student, make_user):  # API-031
+    student.archive(by=make_user("boss", Role.ADMIN))
+    client = login(Role.MANAGER)
+    restore_url = reverse("students:student_restore", args=[student.pk])
+
+    card = client.get(student.get_absolute_url())
+    assert card.status_code == 200
+    assert card.context["restore_url"] is None
+    listing = client.get(reverse("students:student_list"), {"archived": "1"}).content.decode()
+    assert restore_url not in listing
+    assert client.post(restore_url).status_code == 403
+    student.refresh_from_db()
+    assert student.is_archived
 
 
 # --- list and search --------------------------------------------------------
@@ -503,6 +527,7 @@ def test_archive_and_restore_from_the_card_come_back_to_it(login, student):  # A
     response = client.post(reverse("students:student_archive", args=[student.pk]), {"next": card})
     assert response.status_code == 302
     assert response.url == card
+    client = login(Role.ADMIN)  # only administrators restore (API-031)
     archived_card = client.get(card)
     assert archived_card.context["restore_url"]
     assert 'class="badge"' in archived_card.content.decode()

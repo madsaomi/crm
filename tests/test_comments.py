@@ -67,10 +67,10 @@ def test_empty_comment_is_rejected(client, make_user, student):
     assert 'class="field-error"' in response.content.decode()
 
 
-def test_teacher_cannot_comment(client, make_user, student):
+def test_teacher_cannot_comment_on_students_outside_their_groups(client, make_user, student):
     client.force_login(make_user("someone", Role.TEACHER))
 
-    assert client.post(add_url(student), {"comment-text": "x"}).status_code == 403
+    assert client.post(add_url(student), {"comment-text": "x"}).status_code == 404
     assert not comments_for(student).exists()
 
 
@@ -176,7 +176,12 @@ def test_author_cannot_be_posted(client, make_user, student):
 def test_comment_access_comes_from_the_card_view(make_user, student):  # API-026
     from apps.students.views import StudentDetailView
 
-    assert StudentDetailView.get_comment_roles() == (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
+    assert StudentDetailView.get_comment_roles() == (
+        Role.ADMIN,
+        Role.MANAGER,
+        Role.SUPPORTER,
+        Role.TEACHER,
+    )
     assert StudentDetailView.can_comment(make_user("mgr", Role.MANAGER), student)
     assert StudentDetailView.can_comment(make_user("sup", Role.SUPPORTER), student)
     assert not StudentDetailView.can_comment(make_user("t", Role.TEACHER), student)
@@ -212,3 +217,17 @@ def test_comment_urls_needs_a_comment_host():
 
     with pytest.raises(ImproperlyConfigured, match="CommentFeedMixin"):
         comment_urls("students", host_view=StudentListView)
+
+
+def test_comment_roles_must_be_able_to_read_the_record():  # API-035
+    from django.core.exceptions import ImproperlyConfigured
+
+    from apps.comments.urls import comment_urls
+    from apps.students.views import StudentDetailView
+
+    class TeachersCannotRead(StudentDetailView):
+        read_roles = (Role.ADMIN, Role.MANAGER)
+        comment_roles = (Role.MANAGER, Role.TEACHER)
+
+    with pytest.raises(ImproperlyConfigured, match="read_roles"):
+        comment_urls("students", host_view=TeachersCannotRead)

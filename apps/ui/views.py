@@ -1,14 +1,17 @@
 """Generic CRM screens: filtered lists, record cards, forms and POST row actions.
 
 Access: ``read_roles`` (every staff role by default) may open lists and cards;
-``write_roles`` (administrators by default) may add, edit, archive and
-restore. A section declares both once on its section class (a
-``SectionAccessMixin`` + ``ScreenMixin`` subclass with ``url_prefix``) and
-every list, card, form and action view of the section inherits them, so
-screens never show buttons the target views would refuse.
-``apps.ui.urls.archivable_urls`` configures the generic views from the list
-view; a section with its own create / update / archive / restore / card
-behaviour passes subclasses that inherit the same section class.
+``write_roles`` (administrators by default) may add, edit and archive;
+``restore_roles`` (administrators by default, SPEC §6.1) may restore. Which
+*rows* a user reaches is decided by ``scope_queryset`` (all rows by default; a
+teacher sees only their own groups). A section declares all of this once on
+its section class (a ``SectionAccessMixin`` + ``ScreenMixin`` subclass with
+``url_prefix``) and every list, card, form and action view of the section
+inherits it, so screens never show buttons the target views would refuse and
+no screen reaches a row outside the user's scope.
+``apps.ui.urls.archivable_urls(section=...)`` builds the generic views on the
+section class; a section with its own create / update / archive / restore /
+card behaviour passes subclasses that inherit the same section class.
 """
 
 from __future__ import annotations
@@ -34,29 +37,63 @@ from django.views.generic.detail import SingleObjectMixin
 from apps.accounts.access import RoleRequiredMixin
 from apps.accounts.roles import Role, can_act_as
 
-from .forms import ArchivingInlineFormSet
-from .history import history_entries
-from .listing import Column, ListFilter, Option, RowAction
+from .card_regions import card_regions_for
+from .forms import ArchivingInlineFormSet, add_validation_error
+from .history import Withheld, field_names, history_entries
+from .listing import Access, Column, ListFilter, Option, RowAction
 from .routing import screen_url_name
 
 ANY_STAFF_ROLE: tuple[Role, ...] = tuple(Role)
 
 
 class SectionAccessMixin:
-    """Who may read and who may change data on a section's screens.
+    """Who may read, change and restore data on a section's screens, and which rows.
 
-    Every screen of a section inherits both, so a list or card can decide which
-    buttons to show with the same rule the target views enforce.
+    Every screen of a section inherits these, so a list or card can decide
+    which buttons to show with the same rule the target views enforce.
+
+    ``scope_queryset(queryset, user)`` narrows any queryset of the section's
+    model to the rows ``user`` may reach. Every generic screen fetches through
+    it (lists, cards, forms, row actions, comment endpoints), so a row outside
+    the scope is a 404 everywhere. An override must fail closed: return
+    ``queryset.none()`` for users it does not know how to scope.
     """
 
     read_roles: tuple[Role, ...] = ANY_STAFF_ROLE
     write_roles: tuple[Role, ...] = (Role.ADMIN,)
+    restore_roles: tuple[Role, ...] = (Role.ADMIN,)
+
+    @classmethod
+    def scope_queryset(cls, queryset: QuerySet, user) -> QuerySet:
+        """The rows of ``queryset`` that ``user`` may reach (default: all of them)."""
+        return queryset
+
+    @classmethod
+    def is_scoped(cls) -> bool:
+        """Whether the section narrows rows per user (overrides ``scope_queryset``)."""
+        return cls.scope_queryset.__func__ is not SectionAccessMixin.scope_queryset.__func__
 
     def can_read(self, user) -> bool:
         return can_act_as(user, *self.read_roles)
 
     def can_write(self, user) -> bool:
         return can_act_as(user, *self.write_roles)
+
+    def can_restore(self, user) -> bool:
+        return can_act_as(user, *self.restore_roles)
+
+
+class ScopedObjectMixin(SectionAccessMixin):
+    """Single-object screens: the object is looked up inside ``scope_queryset``.
+
+    Overrides ``get_object`` rather than ``get_queryset`` so a subclass that
+    customises its queryset (``select_related``, archived rows) stays scoped.
+    """
+
+    def get_object(self, queryset: QuerySet | None = None) -> Model:
+        if queryset is None:
+            queryset = self.get_queryset()
+        return super().get_object(self.scope_queryset(queryset, self.request.user))
 
 
 class ReadRequiredMixin(SectionAccessMixin, RoleRequiredMixin):
@@ -69,6 +106,12 @@ class WriteRequiredMixin(SectionAccessMixin, RoleRequiredMixin):
     @property
     def allowed_roles(self) -> tuple[Role, ...]:  # type: ignore[override]
         return self.write_roles
+
+
+class RestoreRequiredMixin(SectionAccessMixin, RoleRequiredMixin):
+    @property
+    def allowed_roles(self) -> tuple[Role, ...]:  # type: ignore[override]
+        return self.restore_roles
 
 
 class ScreenMixin:
@@ -120,6 +163,16 @@ class ScreenMixin:
         return context
 
 
+def safe_next_url(request: HttpRequest, next_url: str | None) -> str | None:
+    """``next_url`` if it is a page of this site (a ``next`` sent back by a card), else ``None``."""
+    if not next_url:
+        return None
+    is_safe = url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    return next_url if is_safe else None
+
+
 def redirect_back(request: HttpRequest, url: str, *, keep_query: bool = True) -> HttpResponse:
     """Redirect to ``url``, keeping the current query string unless told not to; HTMX-aware."""
     if keep_query and request.GET:
@@ -151,6 +204,10 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
     def get_row_actions(self) -> tuple[RowAction, ...]:
         return ()
 
+    def get_columns(self) -> tuple[Column, ...]:
+        """The columns shown to the signed-in user (default: ``columns``)."""
+        return self.columns
+
     def get_base_queryset(self) -> QuerySet:
         return self.model._default_manager.all()
 
@@ -179,11 +236,14 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
 
     @cached_property
     def filter_options(self) -> dict[str, list[Option]]:
-        """Each filter's options, computed once per request (queryset + template)."""
-        return {f.param: f.options() for f in self.filters}
+        """Each filter's options for the signed-in user, computed once per request."""
+        user = self.request.user
+        return {f.param: f.options(user) for f in self.filters}
 
     def get_queryset(self) -> QuerySet:
-        queryset = self.get_base_queryset()
+        # Scoped here, around whatever the base queryset is, so a list that
+        # overrides ``get_base_queryset`` cannot skip the section's scope.
+        queryset = self.scope_queryset(self.get_base_queryset(), self.request.user)
         if self.select_related:
             queryset = queryset.select_related(*self.select_related)
         if self.prefetch_related:
@@ -202,28 +262,39 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        can_write = self.can_write(user)
-        actions = [a for a in self.get_row_actions() if can_write or not a.requires_write]
+        actions = [a for a in self.get_row_actions() if self.permits(a.requires, user)]
         query = self.request.GET.copy()
         query.pop("page", None)
         create_url_name = self.get_create_url_name()
+        columns = self.get_columns()
         context.update(
             page_title=self.model._meta.verbose_name_plural,
-            columns=self.columns,
-            rows=[self._row(obj, actions, user) for obj in context["object_list"]],
+            columns=columns,
+            rows=[self._row(obj, columns, actions, user) for obj in context["object_list"]],
             has_actions=bool(actions),
             search=self.get_search_term(),
             searchable=self.is_searchable(),
             filters=[
                 (f, self.filter_options[f.param], self.request.GET.get(f.param, ""))
                 for f in self.filters
+                if self.filter_options[f.param]  # a filter with no options for this user
             ],
             querystring=query.urlencode(),
             is_filtered=bool(query),
-            create_url=reverse(create_url_name) if (can_write and create_url_name) else None,
+            create_url=(
+                reverse(create_url_name) if (self.can_write(user) and create_url_name) else None
+            ),
             empty_text=self.empty_text,
         )
         return context
+
+    def permits(self, access: Access, user) -> bool:
+        """Whether ``user`` holds the roles a row action of this ``access`` needs."""
+        return {
+            Access.READ: self.can_read,
+            Access.WRITE: self.can_write,
+            Access.RESTORE: self.can_restore,
+        }[access](user)
 
     def get_row_badge(self, obj) -> str | None:
         """Label of the pill shown on a row that is out of use, or ``None``.
@@ -233,12 +304,17 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
         """
         return _("Archived") if getattr(obj, "is_archived", False) else None
 
-    def _row(self, obj, actions: list[RowAction], user) -> dict[str, Any]:
+    def _row(self, obj, columns: Iterable[Column], actions: list[RowAction], user) -> dict:
         badge = self.get_row_badge(obj)
         return {
             "object": obj,
             "cells": [
-                {"value": column.render(obj), "url": column.url(obj)} for column in self.columns
+                {
+                    "value": column.render(obj),
+                    "url": column.url(obj),
+                    "badge": column.badge_for(obj),
+                }
+                for column in columns
             ],
             "badge": badge,
             "muted": badge is not None,
@@ -289,6 +365,7 @@ class ArchivableListView(FilteredListView):
                 label=gettext_lazy("Restore"),
                 url_name=self.url_name("restore"),
                 method="post",
+                requires=Access.RESTORE,
                 visible=_archived,
             ),
         )
@@ -303,15 +380,18 @@ class ArchivableListView(FilteredListView):
 # --- record cards --------------------------------------------------------
 
 
-class ArchivableDetailView(ReadRequiredMixin, ScreenMixin, DetailView):
+class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, DetailView):
     """The card of one archivable record: details, then its change history.
 
     Archived records open too (muted badge, "Restore" instead of "Edit" /
     "Archive"), so "Show archive" on the list never leads to a 404. Write
-    buttons appear only for ``write_roles``. Subclasses fill the
+    buttons appear only for ``write_roles``, "Restore" only for
+    ``restore_roles``; a record outside ``scope_queryset`` is a 404. Subclasses fill the
     ``card_main`` / ``card_aside`` blocks of ``ui/detail.html`` and add child
     rows whose changes belong on the card with ``get_history_records``.
     Archive / Restore pressed on the card come back to it (``next``).
+    Regions other apps register for the model (``apps.ui.card_regions``)
+    follow the main column, and their records join the history.
     """
 
     template_name = "ui/detail.html"
@@ -322,22 +402,47 @@ class ArchivableDetailView(ReadRequiredMixin, ScreenMixin, DetailView):
     def get_history_records(self) -> Iterable[Model]:
         return (self.object,)
 
+    def get_history_withheld_fields(self) -> Withheld:
+        """Fields whose changes this user may not see, per model (default: none)."""
+        return {}
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         obj = self.object
-        can_write = self.can_write(self.request.user)
+        user = self.request.user
+        can_write = self.can_write(user)
+        regions = card_regions_for(obj, user)
+        region_records = [record for region in regions for record in region.content.history_records]
+        withheld = _merge_withheld(
+            self.get_history_withheld_fields(),
+            *(region.content.withheld_fields for region in regions),
+        )
         context.update(
+            card_regions=regions,
             page_title=str(obj),
             is_archived=obj.is_archived,
             edit_url=self._url("update", can_write and not obj.is_archived),
             archive_url=self._url("archive", can_write and not obj.is_archived),
-            restore_url=self._url("restore", can_write and obj.is_archived),
-            history=history_entries(*self.get_history_records()),
+            restore_url=self._url("restore", obj.is_archived and self.can_restore(user)),
+            history=history_entries(
+                *self.get_history_records(),
+                *region_records,
+                withheld=withheld,
+            ),
         )
         return context
 
     def _url(self, screen: str, allowed: bool) -> str | None:
         return reverse(self.url_name(screen), args=[self.object.pk]) if allowed else None
+
+
+def _merge_withheld(*parts: Withheld) -> dict[type[Model], frozenset[str]]:
+    """Union of withheld fields per model: hidden by one part means hidden."""
+    merged: dict[type[Model], frozenset[str]] = {}
+    for part in parts:
+        for model, fields in part.items():
+            merged[model] = merged.get(model, frozenset()) | field_names(fields)
+    return merged
 
 
 # --- forms ---------------------------------------------------------------
@@ -359,13 +464,23 @@ class WriteFormView(WriteRequiredMixin, ScreenMixin):
         return context
 
     def form_valid(self, form: BaseModelForm) -> HttpResponse:
-        with transaction.atomic():
-            self.object = self.save_forms(form)
+        try:
+            with transaction.atomic():
+                saved = self.save_forms(form)
+        except ValidationError as error:
+            add_validation_error(form, error)
+            return self.form_invalid(form)
+        self.object = saved
         messages.success(self.request, self.success_message)
         return HttpResponseRedirect(self.get_success_url())
 
     def save_forms(self, form: BaseModelForm) -> Model:
-        """Persist a valid submission (runs in one transaction); returns the saved object."""
+        """Persist a valid submission (runs in one transaction); returns the saved object.
+
+        A ``ValidationError`` raised here (a rule re-checked under a lock, a
+        refusal of a service) rolls the transaction back and is shown on the
+        form, next to the fields it names.
+        """
         return form.save()
 
 
@@ -424,9 +539,10 @@ class WriteCreateView(WriteFormView, CreateView):
         return context
 
 
-class WriteUpdateView(WriteFormView, UpdateView):
-    """Edits rows visible through the default manager; for archivable models
-    that excludes archived rows (404), so they must be restored first."""
+class WriteUpdateView(ScopedObjectMixin, WriteFormView, UpdateView):
+    """Edits rows visible through the default manager and the section's scope;
+    for archivable models that excludes archived rows (404), so they must be
+    restored first."""
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
@@ -437,8 +553,9 @@ class WriteUpdateView(WriteFormView, UpdateView):
 # --- POST row actions ----------------------------------------------------
 
 
-class RowActionView(WriteRequiredMixin, ScreenMixin, SingleObjectMixin, View):
-    """POST-only action on one row, then back where it was started.
+class RowActionView(ScopedObjectMixin, WriteRequiredMixin, ScreenMixin, SingleObjectMixin, View):
+    """POST-only action on one row (looked up inside the section's scope), then
+    back where it was started.
 
     That is the list (its query string kept), or the page named by a posted
     ``next`` when it is a URL of this site (a record card posts its own).
@@ -456,34 +573,51 @@ class RowActionView(WriteRequiredMixin, ScreenMixin, SingleObjectMixin, View):
 
     def get_next_url(self) -> str | None:
         """The posted ``next`` if it stays on this site, else ``None``."""
-        next_url = self.request.POST.get("next", "")
-        is_safe = url_has_allowed_host_and_scheme(
-            next_url,
-            allowed_hosts={self.request.get_host()},
-            require_https=self.request.is_secure(),
-        )
-        return next_url if next_url and is_safe else None
+        return safe_next_url(self.request, self.request.POST.get("next"))
 
     def perform(self, obj) -> None:
         raise NotImplementedError
 
 
 class ArchiveView(RowActionView):
+    """Moves a row to the archive. A section whose archiving has rules of its
+    own (a group with students) overrides ``archive_record``; a
+    ``ValidationError`` from it is shown as an error and nothing changes."""
+
     def get_queryset(self) -> QuerySet:
         return self.model.all_objects.all()
 
-    def perform(self, obj) -> None:
-        if obj.archive(by=self.request.user):
-            messages.success(self.request, _("“%(obj)s” moved to the archive.") % {"obj": obj})
-
-
-class RestoreView(RowActionView):
-    def get_queryset(self) -> QuerySet:
-        return self.model.all_objects.all()
+    def archive_record(self, obj) -> bool:
+        return obj.archive(by=self.request.user)
 
     def perform(self, obj) -> None:
         try:
-            restored = obj.restore(by=self.request.user)
+            archived = self.archive_record(obj)
+        except ValidationError as error:
+            messages.error(
+                self.request,
+                _("“%(obj)s” cannot be archived: %(reason)s")
+                % {"obj": obj, "reason": " ".join(error.messages)},
+            )
+            return
+        if archived:
+            messages.success(self.request, _("“%(obj)s” moved to the archive.") % {"obj": obj})
+
+
+class RestoreView(RestoreRequiredMixin, RowActionView):
+    """Brings an archived row back; open to ``restore_roles``, not ``write_roles``.
+
+    A section that must check more under a lock overrides ``restore_record``."""
+
+    def get_queryset(self) -> QuerySet:
+        return self.model.all_objects.all()
+
+    def restore_record(self, obj) -> bool:
+        return obj.restore(by=self.request.user)
+
+    def perform(self, obj) -> None:
+        try:
+            restored = self.restore_record(obj)
         except ValidationError as error:
             messages.error(
                 self.request,

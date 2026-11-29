@@ -183,14 +183,16 @@ def test_archivable_urls_mounts_passed_views_as_they_are():  # API-021, OO-014
 
 def test_generic_views_get_the_section_from_the_list_view():  # OO-014
     patterns = archivable_urls("branches", list_view=BranchListView, form_class=BranchOnlyForm)
-    initkwargs = {p.name: p.callback.view_initkwargs for p in patterns}
+    views = {p.name: p.callback.view_class for p in patterns}
 
     for name in ("branch_create", "branch_update", "branch_archive", "branch_restore"):
-        assert initkwargs[name]["model"] is Branch
-        assert initkwargs[name]["url_prefix"] == "catalog:branch"
-        assert initkwargs[name]["read_roles"] == BranchListView.read_roles
-        assert initkwargs[name]["write_roles"] == BranchListView.write_roles
-    assert "branch_detail" not in initkwargs
+        assert views[name].model is Branch
+        assert views[name].url_prefix == "catalog:branch"
+        assert views[name].read_roles == BranchListView.read_roles
+        assert views[name].write_roles == BranchListView.write_roles
+        assert views[name].restore_roles == BranchListView.restore_roles
+        assert views[name].section_key == BranchListView.section_key
+    assert "branch_detail" not in views
 
 
 @pytest.mark.parametrize(
@@ -219,10 +221,216 @@ def test_archivable_urls_defaults_to_generic_views():  # API-021
     patterns = archivable_urls("branches", list_view=BranchListView, form_class=BranchOnlyForm)
     views = {p.name: p.callback.view_class for p in patterns}
 
-    assert views["branch_create"] is WriteCreateView
-    assert views["branch_update"] is WriteUpdateView
-    assert views["branch_archive"] is ArchiveView
-    assert views["branch_restore"] is RestoreView
+    assert issubclass(views["branch_create"], WriteCreateView)
+    assert issubclass(views["branch_update"], WriteUpdateView)
+    assert issubclass(views["branch_archive"], ArchiveView)
+    assert issubclass(views["branch_restore"], RestoreView)
+
+
+# --- API-030: row scoping ----------------------------------------------------
+
+
+class SaraevOnlySection(SectionAccessMixin, ScreenMixin):
+    """Managers may write and restore, but reach only the branch named "Saraev"."""
+
+    model = Branch
+    url_prefix = "catalog:branch"
+    read_roles = (Role.ADMIN, Role.MANAGER)
+    write_roles = (Role.ADMIN, Role.MANAGER)
+    restore_roles = (Role.ADMIN, Role.MANAGER)
+
+    @classmethod
+    def scope_queryset(cls, queryset, user):
+        return queryset.filter(name="Saraev")
+
+
+class SaraevOnlyList(SaraevOnlySection, ArchivableListView):
+    pass
+
+
+def _scoped_views(**passed):
+    patterns = archivable_urls(
+        "branches",
+        list_view=SaraevOnlyList,
+        section=SaraevOnlySection,
+        form_class=BranchOnlyForm,
+        detail_view=passed.pop("detail_view", CustomScopedDetail),
+        **passed,
+    )
+    return {p.name.removeprefix("branch_"): p.callback for p in patterns}
+
+
+class CustomScopedDetail(SaraevOnlySection, ArchivableDetailView):
+    pass
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("screen", "method"),
+    [
+        ("detail", "get"),
+        ("update", "get"),
+        ("update", "post"),
+        ("archive", "post"),
+        ("restore", "post"),
+    ],
+)
+def test_generic_screens_apply_the_section_scope(make_user, screen, method):  # API-030
+    inside = Branch.objects.create(name="Saraev")
+    outside = Branch.objects.create(name="Univer")
+    admin = make_user("boss", Role.ADMIN)
+    if screen == "restore":
+        inside.archive(by=admin)
+        outside.archive(by=admin)
+    view = _scoped_views()[screen]
+    factory = RequestFactory()
+
+    def call(branch):
+        request = getattr(factory, method)("/", {"name": branch.name} if method == "post" else {})
+        request.user = make_user(f"mgr-{branch.pk}-{screen}", Role.MANAGER)
+        request._messages = _NoMessages()
+        return view(request, pk=branch.pk)
+
+    from django.http import Http404
+
+    with pytest.raises(Http404):
+        call(outside)
+    assert call(inside).status_code in (200, 302)
+
+
+class _NoMessages:
+    def add(self, *args, **kwargs):
+        pass
+
+
+@pytest.mark.django_db
+def test_list_applies_the_section_scope(make_user):  # API-030
+    Branch.objects.create(name="Saraev")
+    Branch.objects.create(name="Univer")
+    request = RequestFactory().get("/")
+    request.user = make_user("mgr", Role.MANAGER)
+
+    response = SaraevOnlyList.as_view()(request)
+
+    assert [row["object"].name for row in response.context_data["rows"]] == ["Saraev"]
+
+
+def test_scoped_list_without_section_is_refused():  # API-030: fail closed
+    with pytest.raises(ImproperlyConfigured, match="scope_queryset"):
+        archivable_urls("branches", list_view=SaraevOnlyList, form_class=BranchOnlyForm)
+
+
+def test_list_must_inherit_the_section():  # API-030
+    with pytest.raises(ImproperlyConfigured, match="inherit the section"):
+        archivable_urls(
+            "branches",
+            list_view=BranchListView,
+            section=SaraevOnlySection,
+            form_class=BranchOnlyForm,
+        )
+
+
+def test_passed_view_must_inherit_the_section():  # API-030
+    with pytest.raises(ImproperlyConfigured, match="update_view"):
+        _scoped_views(update_view=CustomUpdate)
+
+
+def test_generic_defaults_carry_section_methods():  # API-030
+    views = _scoped_views()
+
+    for screen in ("create", "update", "archive", "restore"):
+        assert issubclass(views[screen].view_class, SaraevOnlySection)
+
+
+# --- API-031: restore roles --------------------------------------------------
+
+
+def test_restore_roles_default_to_administrators():
+    assert SectionAccessMixin.restore_roles == (Role.ADMIN,)
+    assert RestoreView().allowed_roles == (Role.ADMIN,)
+
+
+@pytest.mark.django_db
+def test_restore_action_follows_restore_roles(make_user):  # API-031
+    class ManagerWritableBranches(BranchListView):
+        write_roles = (Role.ADMIN, Role.MANAGER)
+
+    Branch.objects.create(name="Saraev").archive(by=make_user("boss", Role.ADMIN))
+    request = RequestFactory().get("/", {"archived": "1"})
+    request.user = make_user("mgr", Role.MANAGER)
+
+    rows = ManagerWritableBranches.as_view()(request).context_data["rows"]
+
+    assert [str(action.label) for action, _ in rows[0]["actions"]] == []
+
+
+# --- API-032 / API-033: filters and row actions ------------------------------
+
+
+@pytest.mark.django_db
+def test_filter_choices_receive_the_user(make_user):  # API-032
+    from apps.ui.listing import ListFilter
+
+    seen = []
+
+    class PersonalBranches(BranchListView):
+        filters = (
+            ListFilter(
+                param="mine",
+                label="Mine",
+                lookup="name",
+                choices=lambda user: seen.append(user) or [("Saraev", user.username)],
+            ),
+            ListFilter(param="none", label="None", lookup="name", choices=lambda user: []),
+        )
+
+    request = RequestFactory().get("/")
+    request.user = make_user("mgr", Role.MANAGER)
+
+    response = PersonalBranches.as_view()(request)
+
+    assert seen == [request.user]
+    shown = [f.param for f, _, _ in response.context_data["filters"]]
+    assert shown == ["mine"]  # a filter without options is hidden
+
+
+def test_filter_lookup_may_be_a_condition():  # API-032
+    from apps.ui.listing import ListFilter
+
+    list_filter = ListFilter(
+        param="p", label="P", lookup=lambda value: Q(name__startswith=value), choices=lambda u: []
+    )
+    queryset = Branch.objects.all()
+
+    filtered = list_filter.apply(queryset, "Sa", [("Sa", "Sa")])
+
+    assert "LIKE" in str(filtered.query).upper()
+
+
+def test_row_action_url_for_child_routes():  # API-033
+    from apps.ui.listing import RowAction
+
+    action = RowAction(label="Open", url_for=lambda obj: f"/parent/{obj.pk}/child/")
+
+    assert action.url(Branch(pk=7)) == "/parent/7/child/"
+    with pytest.raises(ImproperlyConfigured):
+        RowAction(label="Neither")
+    with pytest.raises(ImproperlyConfigured):
+        RowAction(label="Both", url_name="x", url_for=lambda obj: "/")
+
+
+def test_row_actions_component_posts_next():  # API-033
+    from django.template.loader import render_to_string
+
+    from apps.ui.listing import RowAction
+
+    action = RowAction(label="Archive", url_for=lambda obj: "/c/1/archive/", method="post")
+    html = render_to_string(
+        "components/row_actions.html",
+        {"actions": [(action, "/c/1/archive/")], "next": "/parent/1/"},
+    )
+
+    assert 'name="next" value="/parent/1/"' in html
 
 
 @pytest.mark.parametrize(
@@ -274,22 +482,32 @@ def test_read_roles_default_to_every_staff_role():
 
 @pytest.mark.django_db
 def test_restricted_section_returns_403_to_teacher(client, make_user):
-    """Through the URL stack: the students section does not admit teachers."""
+    """Through the URL stack: only managers and administrators add students."""
     client.force_login(make_user("teacher", Role.TEACHER))
 
-    assert client.get(reverse("students:student_list")).status_code == 403
+    assert client.get(reverse("students:student_create")).status_code == 403
 
 
 @pytest.mark.django_db
-def test_header_shows_only_sections_the_user_may_read(client, make_user):
-    client.force_login(make_user("teacher", Role.TEACHER))
-    content = client.get(reverse("catalog:branch_list")).content.decode()
+def test_header_shows_only_sections_the_user_may_read(client, make_user, monkeypatch):
+    from apps.ui import navigation
 
+    managers_only = navigation.HeaderLink(
+        key="managers-only",
+        label="Managers only",
+        url_name="staff:list",
+        roles=(Role.MANAGER,),
+    )
+    monkeypatch.setitem(navigation._registry, managers_only.key, managers_only)
+    teacher = make_user("teacher", Role.TEACHER)
+
+    assert managers_only not in navigation.header_links_for(teacher)
+    assert managers_only in navigation.header_links_for(make_user("mgr", Role.MANAGER))
+
+    client.force_login(teacher)
+    content = client.get(reverse("catalog:branch_list")).content.decode()
     assert reverse("catalog:branch_list") in content
-    assert reverse("students:student_list") not in content
-
-    client.force_login(make_user("mgr", Role.MANAGER))
-    content = client.get(reverse("catalog:branch_list")).content.decode()
+    # Teachers read their own groups' students (SPEC §4), so the link is there.
     assert reverse("students:student_list") in content
 
 

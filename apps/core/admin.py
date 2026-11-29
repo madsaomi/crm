@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from simple_history.admin import SimpleHistoryAdmin
@@ -26,7 +27,15 @@ class ArchivedListFilter(admin.SimpleListFilter):
 
 
 class AuditedModelAdmin(SimpleHistoryAdmin):
-    """Shows archived rows too; "delete" archives, and archived rows can be restored."""
+    """Shows archived rows too; "delete" archives, and archived rows can be restored.
+
+    Every archive and restore goes through ``_archive_one`` / ``_restore_one``
+    (the admin twins of the screens' ``archive_record`` / ``restore_record``);
+    a model whose changes have rules of their own (groups: services under
+    locks) overrides them and ``save_model``. A ``ValidationError`` raised
+    while saving or deleting rolls the change back and is shown as an error
+    message on the same page.
+    """
 
     list_filter = (ArchivedListFilter,)
     actions = ("archive_selected", "restore_selected")
@@ -41,16 +50,55 @@ class AuditedModelAdmin(SimpleHistoryAdmin):
         actions.pop("delete_selected", None)
         return actions
 
+    # --- per-row hooks ---------------------------------------------------
+
+    def _archive_one(self, obj, by) -> bool:
+        return obj.archive(by=by)
+
+    def _restore_one(self, obj, by) -> bool:
+        return obj.restore(by=by)
+
+    # --- refusals become messages ----------------------------------------
+
+    def changeform_view(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        return self._refusing(request, super().changeform_view, *args, **kwargs)
+
+    def delete_view(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        return self._refusing(request, super().delete_view, *args, **kwargs)
+
+    def _refusing(self, request: HttpRequest, view, *args, **kwargs) -> HttpResponse:
+        # The admin runs the save / delete in a transaction, already rolled
+        # back when the refusal reaches here.
+        try:
+            return view(request, *args, **kwargs)
+        except ValidationError as error:
+            self.message_user(request, " ".join(error.messages), messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
+
     def delete_model(self, request: HttpRequest, obj) -> None:
-        obj.archive(by=request.user)
+        self._archive_one(obj, request.user)
 
     def delete_queryset(self, request: HttpRequest, queryset: QuerySet) -> None:
+        self._archive_rows(request, queryset)
+
+    def _archive_rows(self, request: HttpRequest, queryset: QuerySet) -> int:
+        """Archives row by row; a refused row stays as it was and is reported."""
+        changed = 0
         for obj in queryset:
-            obj.archive(by=request.user)
+            try:
+                changed += self._archive_one(obj, request.user)
+            except ValidationError as error:
+                self.message_user(
+                    request,
+                    _("“%(obj)s” cannot be archived: %(reason)s")
+                    % {"obj": obj, "reason": " ".join(error.messages)},
+                    messages.ERROR,
+                )
+        return changed
 
     @admin.action(description=_("Archive selected"))
     def archive_selected(self, request: HttpRequest, queryset: QuerySet) -> None:
-        changed = sum(obj.archive(by=request.user) for obj in queryset)
+        changed = self._archive_rows(request, queryset)
         self.message_user(
             request,
             ngettext("%d row archived.", "%d rows archived.", changed) % changed,
@@ -59,7 +107,19 @@ class AuditedModelAdmin(SimpleHistoryAdmin):
 
     @admin.action(description=_("Restore selected"))
     def restore_selected(self, request: HttpRequest, queryset: QuerySet) -> None:
-        changed = sum(obj.restore(by=request.user) for obj in queryset)
+        """Restores row by row; a row that may not come back (``restore()``
+        raises ``ValidationError``) stays archived and is reported."""
+        changed = 0
+        for obj in queryset:
+            try:
+                changed += self._restore_one(obj, request.user)
+            except ValidationError as error:
+                self.message_user(
+                    request,
+                    _("“%(obj)s” cannot be restored: %(reason)s")
+                    % {"obj": obj, "reason": " ".join(error.messages)},
+                    messages.ERROR,
+                )
         self.message_user(
             request,
             ngettext("%d row restored.", "%d rows restored.", changed) % changed,
