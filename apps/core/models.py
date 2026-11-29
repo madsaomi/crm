@@ -96,7 +96,8 @@ class ArchivableModel(models.Model):
       anything.
     * ``restore()`` raises ``ValidationError`` and leaves the row archived when
       bringing it back would break a constraint (e.g. its name was reused by a
-      newer row in the meantime).
+      newer row in the meantime) or a rule of ``validate_restore()`` (e.g. a
+      group whose time slot was taken while it was archived).
     * ``delete()`` raises ``ArchiveInsteadOfDeleteError``; ``hard_delete()``
       removes the row physically and is for deliberate maintenance only.
     """
@@ -140,6 +141,7 @@ class ArchivableModel(models.Model):
         self.archived_by = None
         try:
             self.validate_constraints()
+            self.validate_restore()
             self._persist_archive_state(by)
         except ValidationError:
             self.archived_at, self.archived_by_id = previous
@@ -161,6 +163,15 @@ class ArchivableModel(models.Model):
         super().validate_constraints(exclude=exclude)
 
     # --- extension hooks -------------------------------------------------
+
+    def validate_restore(self) -> None:
+        """Raise ``ValidationError`` if this row may not come back from the archive.
+
+        Called by ``restore()`` after the database constraints are checked, with
+        the row already marked as not archived; the archive state is rolled back
+        on error. Override for rules that span rows and are not constraints
+        (overlapping schedules); the default allows every restore.
+        """
 
     def _archive_update_fields(self) -> list[str]:
         return ["archived_at", "archived_by"]

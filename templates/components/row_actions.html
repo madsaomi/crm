@@ -1,0 +1,17 @@
+{% load i18n %}
+{# Params: actions — (RowAction, url) pairs; querystring (optional, kept on POST targets); next (optional: page a POST or a linked form comes back to, e.g. the card showing child rows; added to links as ?next=). #}
+<div class="flex justify-end gap-2">
+  {% for action, url in actions %}
+    {% if action.method == "post" %}
+      <form method="post" action="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
+            hx-post="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
+            {% if action.confirm %}hx-confirm="{{ action.confirm }}"{% endif %}>
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button type="submit" class="{{ action.style }} btn-sm">{{ action.label }}</button>
+      </form>
+    {% else %}
+      <a href="{{ url }}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ action.style }} btn-sm">{{ action.label }}</a>
+    {% endif %}
+  {% endfor %}
+</div>

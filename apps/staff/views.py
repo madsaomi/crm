@@ -46,7 +46,7 @@ class StaffSection(ScreenMixin):
     list_url_name = "staff:list"
 
 
-def _active_choices():
+def _active_choices(user):
     return [("1", gettext_lazy("Active")), ("0", gettext_lazy("Deactivated"))]
 
 
@@ -69,7 +69,10 @@ class StaffListView(StaffSection, FilteredListView):
     prefetch_related = ("branches",)
     filters = (
         ListFilter(
-            param="role", label=gettext_lazy("Role"), lookup="role", choices=lambda: Role.choices
+            param="role",
+            label=gettext_lazy("Role"),
+            lookup="role",
+            choices=lambda user: Role.choices,
         ),
         ListFilter(
             param="branch", label=gettext_lazy("Branch"), lookup="branches", choices=branch_choices

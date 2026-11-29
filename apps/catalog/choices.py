@@ -7,9 +7,9 @@ from collections.abc import Iterable
 from .models import Branch, Direction
 
 
-def branch_choices() -> Iterable[tuple[int, str]]:
+def branch_choices(user=None) -> Iterable[tuple[int, str]]:
     return Branch.objects.values_list("pk", "name")
 
 
-def direction_choices() -> Iterable[tuple[int, str]]:
+def direction_choices(user=None) -> Iterable[tuple[int, str]]:
     return Direction.objects.values_list("pk", "name")

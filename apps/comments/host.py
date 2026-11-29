@@ -8,9 +8,10 @@ same view who may comment and how to re-render the feed.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 
 from apps.accounts.roles import Role, can_act_as
 
@@ -22,8 +23,10 @@ from .models import comments_for
 class CommentFeedMixin:
     """Put before ``ArchivableDetailView`` on a record card.
 
-    * ``comment_roles`` may comment (default: the section's ``write_roles``);
-      authors archive their own comments, administrators any.
+    * ``comment_roles`` may comment (default: the section's ``write_roles``)
+      on records inside the section's ``scope_queryset``; they must be among
+      the ``read_roles`` (``comment_urls`` checks). Authors archive their own
+      comments, administrators any.
     * The context gets ``comment_feed`` for ``components/comments.html``.
     * The card's history includes the comments (archived ones too).
     """
@@ -33,7 +36,10 @@ class CommentFeedMixin:
     # Provided by the section class / ArchivableDetailView this is combined with.
     model: type[Model]
     url_prefix: str
+    read_roles: tuple[Role, ...]
     write_roles: tuple[Role, ...]
+    scope_queryset: Callable[[QuerySet, Any], QuerySet]
+    is_scoped: Callable[[], bool]
 
     @classmethod
     def get_comment_roles(cls) -> tuple[Role, ...]:
@@ -41,8 +47,13 @@ class CommentFeedMixin:
 
     @classmethod
     def can_comment(cls, user, target: Model) -> bool:
-        """May ``user`` comment on ``target``? (``target`` leaves room for per-record rules.)"""
-        return can_act_as(user, *cls.get_comment_roles())
+        """May ``user`` comment on ``target``: a comment role, and ``target`` in scope."""
+        if not can_act_as(user, *cls.get_comment_roles()):
+            return False
+        if not cls.is_scoped():
+            return True
+        in_scope = cls.scope_queryset(cls.model._base_manager.filter(pk=target.pk), user)
+        return in_scope.exists()
 
     @classmethod
     def build_comment_feed(

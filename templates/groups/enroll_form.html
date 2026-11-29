@@ -1,0 +1,17 @@
+{% extends "ui/form.html" %}
+{% load i18n %}
+{% block form_intro %}
+{# A GET form of its own: narrows the student list below by name (or phone, for who may see phones). #}
+<form method="get" class="mb-4 flex flex-wrap items-end gap-2" role="search">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div class="min-w-0 flex-1">
+    <label for="student-search" class="field-label">{% translate "Find a student" %}</label>
+    <input id="student-search" type="search" name="q" value="{{ search }}" class="input">
+  </div>
+  <button type="submit" class="btn">{% translate "Find" %}</button>
+  {% if search %}<a href="{{ reset_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+</form>
+{% if search and not has_matches %}
+  <p class="mb-4 text-sm text-muted" role="status">{% translate "No students match this search." %}</p>
+{% endif %}
+{% endblock %}

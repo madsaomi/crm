@@ -1,0 +1,131 @@
+"""The enrollments table shown on a group card and on a student card.
+
+One template (``groups/enrollments_table.html``) renders both; only the
+first column differs: the group card lists students, the student card
+lists groups. Links point only at records the reader may open, and the row
+actions ("Transfer", "Mark as left") are offered only to who may change
+groups, on active enrollments of groups not in the archive. The contract
+column is left out for who may not see contract numbers (teachers).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from django.db.models import QuerySet
+from django.urls import reverse
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
+
+from apps.students.models import Student
+from apps.students.policy import visible_students
+from apps.ui.listing import RowAction
+
+from .models import Enrollment, Group
+from .policy import can_see_contracts, visible_groups
+
+ENROLLMENT_RELATIONS = ("student", "group__teacher", "group__level")
+
+
+def _transfer_url(enrollment: Enrollment) -> str:
+    return reverse("groups:group_enrollment_transfer", args=[enrollment.group_id, enrollment.pk])
+
+
+def _leave_url(enrollment: Enrollment) -> str:
+    return reverse("groups:group_enrollment_leave", args=[enrollment.group_id, enrollment.pk])
+
+
+def _changeable(enrollment: Enrollment, user) -> bool:
+    return enrollment.is_active and not enrollment.group.is_archived
+
+
+ENROLLMENT_ACTIONS = (
+    RowAction(label=_("Transfer"), url_for=_transfer_url, visible=_changeable),
+    RowAction(
+        label=_("Mark as left"), url_for=_leave_url, style="btn btn-danger", visible=_changeable
+    ),
+)
+
+
+@dataclass(frozen=True)
+class EnrollmentRow:
+    enrollment: Enrollment
+    subject: str
+    subject_url: str | None
+    actions: list = field(default_factory=list)
+
+    @property
+    def muted(self) -> bool:
+        return not self.enrollment.is_active
+
+
+@dataclass(frozen=True)
+class EnrollmentTable:
+    subject_label: str | Promise
+    rows: list[EnrollmentRow]
+    next: str
+    empty_text: str | Promise
+    show_contract: bool
+    has_actions: bool = False
+
+
+def _ordered(enrollments: QuerySet) -> list[Enrollment]:
+    """Active enrollments first, then the closed ones, newest first within each."""
+    rows = list(enrollments.select_related(*ENROLLMENT_RELATIONS))
+    rows.sort(key=lambda e: e.start_date, reverse=True)
+    rows.sort(key=lambda e: not e.is_active)
+    return rows
+
+
+def group_enrollments_table(group: Group, user, *, can_change: bool) -> EnrollmentTable:
+    """The group card's students; ``can_change`` adds the row actions."""
+    enrollments = _ordered(Enrollment.objects.filter(group=group))
+    readable = set(
+        visible_students(
+            Student.objects.filter(pk__in={e.student_id for e in enrollments}), user
+        ).values_list("pk", flat=True)
+    )
+    actions = ENROLLMENT_ACTIONS if can_change else ()
+    rows = [
+        EnrollmentRow(
+            enrollment=e,
+            subject=e.student.full_name,
+            subject_url=e.student.get_absolute_url() if e.student_id in readable else None,
+            actions=[(a, a.url(e)) for a in actions if a.visible(e, user)],
+        )
+        for e in enrollments
+    ]
+    return EnrollmentTable(
+        subject_label=_("Student"),
+        rows=rows,
+        next=group.get_absolute_url(),
+        empty_text=_("No students in this group yet."),
+        show_contract=can_see_contracts(user),
+        has_actions=any(row.actions for row in rows),
+    )
+
+
+def student_enrollments(student: Student, user, *, include_archived: bool) -> QuerySet:
+    """The student's enrollments in groups ``user`` may see (a teacher: their own).
+
+    The table shows the current ones (``include_archived=False``); the card's
+    history covers archived ones too, under the same scope.
+    """
+    manager = Enrollment.all_objects if include_archived else Enrollment.objects
+    groups = Group.all_objects if include_archived else Group.objects
+    return manager.filter(student=student, group__in=visible_groups(groups.all(), user))
+
+
+def student_enrollments_table(student: Student, user) -> EnrollmentTable:
+    """The student card's groups (read-only: changes are made on the group card)."""
+    rows = [
+        EnrollmentRow(enrollment=e, subject=str(e.group), subject_url=e.group.get_absolute_url())
+        for e in _ordered(student_enrollments(student, user, include_archived=False))
+    ]
+    return EnrollmentTable(
+        subject_label=_("Group"),
+        rows=rows,
+        next=student.get_absolute_url(),
+        empty_text=_("Not enrolled in any group yet."),
+        show_contract=can_see_contracts(user),
+    )

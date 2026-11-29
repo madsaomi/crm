@@ -13,22 +13,26 @@ NAME_FIELDS = ("last_name", "first_name", "middle_name")
 MIN_PHONE_SEARCH_DIGITS = 3
 
 
-def student_search_condition(term: str) -> Q:
-    """Students whose name contains every word of ``term``, or who have a
-    (not archived) contact whose number contains the digits of ``term``.
+def student_search_condition(term: str, *, by_phone: bool) -> Q:
+    """Students whose name contains every word of ``term``, or (``by_phone``)
+    who have a (not archived) contact whose number contains the digits of ``term``.
 
     ``"Иванов Иван"`` matches by name; ``"93 485"``, ``"+998 93 485-60-80"``
     and ``"934856080"`` match by phone. The condition joins contacts, so the
-    caller de-duplicates (``FilteredListView`` does).
+    caller de-duplicates (``FilteredListView`` does). ``by_phone`` is
+    required: a caller must decide whether the reader may see phones
+    (``policy.can_see_contacts``); ``False`` searches names only.
     """
     by_name = Q()
     for word in term.split():
         by_name &= reduce(or_, (Q(**{f"{field}__icontains": word}) for field in NAME_FIELDS))
+    if not by_phone:
+        return by_name
     variants = [d for d in phone_search_variants(term) if len(d) >= MIN_PHONE_SEARCH_DIGITS]
     if not variants:
         return by_name
-    by_phone = Q(
+    phone_match = Q(
         reduce(or_, (Q(contacts__phone__contains=digits) for digits in variants)),
         contacts__archived_at__isnull=True,
     )
-    return by_name | by_phone
+    return by_name | phone_match

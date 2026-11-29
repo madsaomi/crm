@@ -4,6 +4,7 @@ import pytest
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import translation
+from django.utils.text import capfirst
 
 from apps.accounts.roles import Role
 from apps.students.models import Contact, ContactKind, Family, Student
@@ -164,3 +165,32 @@ def test_contact_phone_is_formatted_in_history(make_user):
     changes = {c.label: (c.old, c.new) for c in history_entries(contact)[0].changes}
 
     assert changes["Phone"] == ("93 485 60 80", "90 111 22 33")
+
+
+def test_child_rows_with_parent_labels_cost_one_query_per_model(
+    make_user, django_assert_max_num_queries
+):  # API-034
+    from apps.catalog.models import Branch, Room
+
+    rooms = []
+    for i in range(8):
+        branch = Branch.objects.create(name=f"B{i}")
+        rooms.append(Room.objects.create(branch=branch, name=f"R{i}", capacity=10))
+
+    # room versions + one in_bulk of branches; Room.__str__ reads the attached branch.
+    with django_assert_max_num_queries(2):
+        entries = history_entries(*rooms)
+
+    kind = capfirst(Room._meta.verbose_name)
+    assert {entry.subject for entry in entries} == {f"{kind} · B{i} · R{i}" for i in range(8)}
+
+
+def test_history_subject_hook(make_user):  # API-034
+    from apps.catalog.models import Branch
+
+    branch = Branch.objects.create(name="Saraev")
+    Branch.history_subject = classmethod(lambda cls, version: f"#{version.id}")
+    try:
+        assert history_entries(branch)[0].subject == f"#{branch.pk}"
+    finally:
+        del Branch.history_subject

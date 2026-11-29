@@ -49,6 +49,10 @@
   .badge {
     @apply rounded bg-hover px-2 py-1 text-xs text-muted;
   }
+  /* A pill that asks for attention without muting the row (a full group). */
+  .badge-alert {
+    @apply bg-danger-soft text-danger;
+  }
   /* Text link to a record or a phone number. */
   .link {
     @apply font-medium underline-offset-2 hover:underline;

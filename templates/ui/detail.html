@@ -1,14 +1,18 @@
 {% extends "ui/section.html" %}
 {% load i18n %}
-{# Record card (ArchivableDetailView): header with write buttons, two columns, history below. #}
+{# Record card (ArchivableDetailView): header with write buttons, two columns (card_main, then regions registered by other apps; card_aside), optional card_below, then history. #}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title actions="ui/detail_actions.html" %}
 {% include "components/messages.html" %}
 <div class="grid gap-6 lg:grid-cols-2">
-  <div class="min-w-0 space-y-6">{% block card_main %}{% endblock %}</div>
+  <div class="min-w-0 space-y-6">
+    {% block card_main %}{% endblock %}
+    {% for card_region in card_regions %}{% include card_region.template_name with region=card_region.content.context %}{% endfor %}
+  </div>
   <div class="min-w-0 space-y-6">{% block card_aside %}{% endblock %}</div>
 </div>
+{% block card_below %}{% endblock %}
 <div class="mt-6">
   {% include "components/history.html" with entries=history %}
 </div>

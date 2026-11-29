@@ -36,6 +36,7 @@
   </dl>
 </section>
 
+{% if show_contacts %}
 <section class="card p-6" aria-labelledby="contacts-title">
   <h2 id="contacts-title" class="text-lg font-semibold">{% translate "Contacts" %}</h2>
   {% if contacts %}
@@ -51,6 +52,7 @@
     <p class="mt-4 text-sm text-muted">{% translate "No phone numbers yet." %}</p>
   {% endif %}
 </section>
+{% endif %}
 {% endblock %}
 {% block card_aside %}
   {% include "components/comments.html" with feed=comment_feed %}

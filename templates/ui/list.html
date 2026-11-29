@@ -48,24 +48,11 @@
       {% for row in rows %}
         <tr class="{% if row.muted %}text-muted{% endif %}">
           {% for cell in row.cells %}
-            <td class="px-4 py-2">{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
+            <td class="px-4 py-2">{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge badge-alert ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
             <td class="px-4 py-2">
-              <div class="flex justify-end gap-2">
-                {% for action, url in row.actions %}
-                  {% if action.method == "post" %}
-                    <form method="post" action="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
-                          hx-post="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
-                          {% if action.confirm %}hx-confirm="{{ action.confirm }}"{% endif %}>
-                      {% csrf_token %}
-                      <button type="submit" class="{{ action.style }} btn-sm">{{ action.label }}</button>
-                    </form>
-                  {% else %}
-                    <a href="{{ url }}" class="{{ action.style }} btn-sm">{{ action.label }}</a>
-                  {% endif %}
-                {% endfor %}
-              </div>
+              {% include "components/row_actions.html" with actions=row.actions %}
             </td>
           {% endif %}
         </tr>

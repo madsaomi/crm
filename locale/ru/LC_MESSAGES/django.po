@@ -615,3 +615,358 @@ msgstr "Комментарий добавлен."
 
 msgid "Comment moved to the archive."
 msgstr "Комментарий перенесён в архив."
+
+# --- groups (step 4) ---
+
+msgid "Groups"
+msgstr "Группы"
+
+msgid "group"
+msgstr "группа"
+
+msgid "groups"
+msgstr "группы"
+
+msgid "Group"
+msgstr "Группа"
+
+msgid "Recruiting"
+msgstr "Набор"
+
+msgid "In progress"
+msgstr "Идёт"
+
+msgid "Finished"
+msgstr "Завершена"
+
+msgid "teacher"
+msgstr "преподаватель"
+
+msgid "days"
+msgstr "дни"
+
+msgid "Days of the week (a bit per day, Monday first)."
+msgstr "Дни недели (по биту на день, с понедельника)."
+
+msgid "start time"
+msgstr "время начала"
+
+msgid "duration, minutes"
+msgstr "длительность, минут"
+
+msgid "course start"
+msgstr "начало курса"
+
+msgid "course end"
+msgstr "окончание курса"
+
+msgid "seats"
+msgstr "мест"
+
+msgid "Leave empty to use the room's capacity. 1 for an individual lesson."
+msgstr "Пусто — по вместимости кабинета. 1 — индивидуальные занятия."
+
+msgid "price per month, UZS"
+msgstr "цена за месяц, сум"
+
+msgid "Whole sums, e.g. 690 000."
+msgstr "Целыми сумами, например 690 000."
+
+msgid "status"
+msgstr "статус"
+
+msgid "responsible manager"
+msgstr "ответственный менеджер"
+
+msgid "The room is taken at this time by group “%(group)s”."
+msgstr "Кабинет в это время занят группой «%(group)s»."
+
+msgid "The teacher has group “%(group)s” at this time."
+msgstr "У преподавателя в это время группа «%(group)s»."
+
+msgid "This level belongs to another direction."
+msgstr "Этот уровень относится к другому направлению."
+
+msgid "The room has only %(capacity)s seats."
+msgstr "В кабинете всего %(capacity)s мест."
+
+msgid "Choose a staff member with the teacher role."
+msgstr "Выберите сотрудника с ролью «Преподаватель»."
+
+msgid "Choose a staff member with the manager role."
+msgstr "Выберите сотрудника с ролью «Менеджер»."
+
+msgid "The course cannot end before it starts."
+msgstr "Курс не может закончиться раньше, чем начался."
+
+msgid "A lesson must end on the same day."
+msgstr "Занятие должно закончиться в тот же день."
+
+msgctxt "weekday"
+msgid "Mon"
+msgstr "Пн"
+
+msgctxt "weekday"
+msgid "Tue"
+msgstr "Вт"
+
+msgctxt "weekday"
+msgid "Wed"
+msgstr "Ср"
+
+msgctxt "weekday"
+msgid "Thu"
+msgstr "Чт"
+
+msgctxt "weekday"
+msgid "Fri"
+msgstr "Пт"
+
+msgctxt "weekday"
+msgid "Sat"
+msgstr "Сб"
+
+msgctxt "weekday"
+msgid "Sun"
+msgstr "Вс"
+
+msgid "Other days"
+msgstr "Другие дни"
+
+msgid "%(amount)s UZS"
+msgstr "%(amount)s сум"
+
+msgid "Days"
+msgstr "Дни"
+
+msgid "Only for “Other days”: tick each day of the week, Sunday included."
+msgstr "Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
+
+msgid "Price per month, UZS"
+msgstr "Цена за месяц, сум"
+
+msgid "E.g. 690 000."
+msgstr "Например, 690 000."
+
+msgid "Tick at least one day."
+msgstr "Отметьте хотя бы один день."
+
+msgid "To pick days yourself, choose “Other days”."
+msgstr "Чтобы выбрать дни вручную, выберите «Другие дни»."
+
+msgid "My groups"
+msgstr "Мои группы"
+
+msgid "Only mine"
+msgstr "Только мои"
+
+msgid "Branch · room"
+msgstr "Филиал · кабинет"
+
+msgid "Days and time"
+msgstr "Дни и время"
+
+msgid "Students / seats"
+msgstr "Ученики / места"
+
+msgid "No groups yet."
+msgstr "Групп пока нет."
+
+msgid "Direction and level"
+msgstr "Направление и уровень"
+
+msgid "Course dates"
+msgstr "Даты курса"
+
+msgid "Price per month"
+msgstr "Цена за месяц"
+
+msgid "Responsible manager"
+msgstr "Ответственный менеджер"
+
+msgid "Textbook"
+msgstr "Учебник"
+
+msgid "Students of the group"
+msgstr "Ученики группы"
+
+msgid "No students in this group yet."
+msgstr "В группе пока нет учеников."
+
+msgctxt "enrollment status"
+msgid "Active"
+msgstr "Учится"
+
+msgctxt "enrollment status"
+msgid "Transferred"
+msgstr "Переведён"
+
+msgctxt "enrollment status"
+msgid "Left"
+msgstr "Ушёл"
+
+msgid "contract number"
+msgstr "номер договора"
+
+msgid "E.g. LS5-598."
+msgstr "Например, LS5-598."
+
+msgid "first lesson"
+msgstr "первое занятие"
+
+msgid "The date of the student's first lesson in the group."
+msgstr "Дата первого занятия ученика в группе."
+
+msgid "last day"
+msgstr "последний день"
+
+msgid "reason for leaving"
+msgstr "причина ухода"
+
+msgid "transferred from"
+msgstr "переведён из"
+
+msgid "textbook given"
+msgstr "учебник выдан"
+
+msgid "enrollment"
+msgstr "зачисление"
+
+msgid "enrollments"
+msgstr "зачисления"
+
+msgid "The student already studies in this group."
+msgstr "Ученик уже учится в этой группе."
+
+msgid "The last day cannot be before the first lesson."
+msgstr "Последний день не может быть раньше первого занятия."
+
+msgid "Say why the student left."
+msgstr "Укажите, почему ученик ушёл."
+
+msgid "Contract %(number)s belongs to another student: %(student)s."
+msgstr "Договор %(number)s принадлежит другому ученику: %(student)s."
+
+msgid "The course starts on %(date)s."
+msgstr "Курс начинается %(date)s."
+
+msgid "The course ends on %(date)s."
+msgstr "Курс заканчивается %(date)s."
+
+msgid "The group is in the archive."
+msgstr "Группа в архиве."
+
+msgid "The group has finished."
+msgstr "Группа завершена."
+
+msgid "The group is full: no free seats."
+msgstr "Группа заполнена: свободных мест нет."
+
+msgid ""
+"The first lesson in the new group must be after %(date)s, the first lesson "
+"in the current one."
+msgstr ""
+"Первое занятие в новой группе должно быть позже %(date)s — первого занятия "
+"в текущей."
+
+msgid "The student no longer studies in this group."
+msgstr "Ученик больше не учится в этой группе."
+
+msgid "Transfer"
+msgstr "Перевести"
+
+msgid "Mark as left"
+msgstr "Отчислить"
+
+msgid "Student"
+msgstr "Ученик"
+
+msgid "Not enrolled in any group yet."
+msgstr "Пока не зачислен ни в одну группу."
+
+msgid "Contract number"
+msgstr "Номер договора"
+
+msgid "First lesson"
+msgstr "Первое занятие"
+
+msgid "Textbook given"
+msgstr "Учебник выдан"
+
+msgid "New group"
+msgstr "Новая группа"
+
+msgid "Only groups with free seats that have not finished."
+msgstr "Только незавершённые группы со свободными местами."
+
+msgid "First lesson in the new group"
+msgstr "Первое занятие в новой группе"
+
+msgid "The current enrollment ends the day before."
+msgstr "Текущее зачисление закончится накануне."
+
+msgid "Stays the same on a transfer; change it only if the contract changes."
+msgstr "При переводе остаётся прежним; меняйте, только если меняется договор."
+
+msgid "Last day"
+msgstr "Последний день"
+
+msgid "Reason for leaving"
+msgstr "Причина ухода"
+
+msgid "No seats"
+msgstr "Мест нет"
+
+msgid "The student is enrolled."
+msgstr "Ученик зачислен."
+
+msgid "Enrollment: %(group)s"
+msgstr "Зачисление: %(group)s"
+
+msgid "No students match this search."
+msgstr "По этому запросу ученики не найдены."
+
+msgid "The student is transferred."
+msgstr "Ученик переведён."
+
+msgid "Transfer: %(student)s"
+msgstr "Перевод: %(student)s"
+
+msgid "The student is marked as left."
+msgstr "Ученик отчислен."
+
+msgid "Mark as left: %(student)s"
+msgstr "Отчисление: %(student)s"
+
+msgid "Contract"
+msgstr "Договор"
+
+msgid "Dates"
+msgstr "Даты"
+
+msgid "Enroll"
+msgstr "Зачислить"
+
+msgid "Find a student"
+msgstr "Найти ученика"
+
+msgid "Find"
+msgstr "Найти"
+
+msgid "“%(obj)s” cannot be archived: %(reason)s"
+msgstr "«%(obj)s» нельзя отправить в архив: %(reason)s"
+
+msgid "The group has %(count)s students: seats cannot be fewer."
+msgstr "В группе %(count)s учеников: мест не может быть меньше."
+
+msgid ""
+"Students still study in this group: transfer them or mark them as left "
+"first."
+msgstr ""
+"В группе ещё учатся ученики: сначала переведите или отчислите их."
+
+msgid "The student is in the archive: restore them first."
+msgstr "Ученик в архиве: сначала восстановите его."
+
+msgid "The group is in the archive: restore it first."
+msgstr "Группа в архиве: сначала восстановите её."

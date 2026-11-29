@@ -6,24 +6,36 @@ changes belong on the same card (a student's contacts, its comments)::
 
     entries = history_entries(student, *student_contacts, *student_comments)
 
-and render the result with ``components/history.html``. Versions are loaded
-with one query per model, however many records are passed.
+and render the result with ``components/history.html``.
+
+Query cost is constant in the number of records and versions: one query per
+model for its versions, plus one ``in_bulk`` per related model for the labels
+of the foreign keys shown (``Room`` labels come with their branch).
 
 Which fields appear: concrete, editable fields except the bookkeeping ones
 (timestamps, archive markers; archiving is reported as its own action).
-A model tunes this with two optional class attributes:
+A model tunes this with optional class attributes:
 
 * ``history_hidden_fields = ("student",)`` hides more fields, e.g. the parent
   link of a child row that is always shown on the parent's card;
 * ``history_formatters = {"phone": format_phone}`` shows a field's stored
-  value the way the screens do.
+  value the way the screens do; for a foreign key the formatter gets the
+  related row (bulk-loaded) instead of its key, so it can name it with less
+  than its ``__str__`` (an enrollment by its student and date, without the
+  group);
+* ``history_subject(version) -> str`` (a classmethod) names the record an
+  entry is about. By default it is ``"<Verbose name> · <str(record)>"``; the
+  shown foreign keys are attached to the record from the bulk load, so a
+  ``__str__`` that reads them is free. A ``__str__`` that follows any other
+  relation costs a query per version: keep ``__str__`` of child models
+  free of such relations, or define ``history_subject``.
 """
 
 from __future__ import annotations
 
 import datetime
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -36,6 +48,8 @@ from django.utils.translation import pgettext
 
 BOOKKEEPING_FIELDS = frozenset({"created_at", "updated_at", "archived_at", "archived_by"})
 EMPTY = "—"
+
+RelatedRows = dict[type[models.Model], dict[Any, models.Model]]
 
 
 class Action(StrEnum):
@@ -81,14 +95,41 @@ class HistoryEntry:
         return self.action is Action.CREATED
 
 
-def history_entries(*records: models.Model) -> list[HistoryEntry]:
-    """Every recorded change of ``records``, newest first."""
+Withheld = Mapping[type[models.Model], Collection[str]]
+
+
+def field_names(fields: Collection[str]) -> frozenset[str]:
+    """``fields`` as a set of names; a bare ``str`` is refused (``"price"``
+    would otherwise be read as its letters and hide nothing)."""
+    if isinstance(fields, str):
+        raise TypeError(
+            f"Withheld fields must be a collection of names, not the string {fields!r}."
+        )
+    return frozenset(fields)
+
+
+def history_entries(
+    *records: models.Model,
+    withheld: Withheld | None = None,
+) -> list[HistoryEntry]:
+    """Every recorded change of ``records``, newest first.
+
+    ``withheld`` names fields this reader may not see, per model
+    (``{Group: ("monthly_price",)}`` for a teacher): their changes are left out.
+    """
+    withheld = {model: field_names(fields) for model, fields in (withheld or {}).items()}
     by_model: dict[type[models.Model], list[Any]] = defaultdict(list)
     for record in records:
         by_model[type(record)].append(record.pk)
-    formatter = _ValueFormatter()
+    versions = {model: _load_versions(model, pks) for model, pks in by_model.items()}
+    related = _load_related(versions)
+    formatter = _ValueFormatter(related)
     entries = [
-        entry for model, pks in by_model.items() for entry in _model_entries(model, pks, formatter)
+        entry
+        for model, model_versions in versions.items()
+        for entry in _model_entries(
+            model, model_versions, formatter, related, withheld.get(model, frozenset())
+        )
     ]
     # Each record's versions come oldest first; a stable sort then a reversal
     # keeps versions saved within the same clock tick in the right order.
@@ -106,19 +147,63 @@ def shown_fields(model: type[models.Model]) -> list[models.Field]:
     ]
 
 
-def _model_entries(
-    model: type[models.Model], pks: Sequence[Any], formatter: _ValueFormatter
-) -> Iterator[HistoryEntry]:
-    """All versions of ``model`` rows ``pks`` in one query, walked per row."""
+def _foreign_keys(model: type[models.Model]) -> list[models.Field]:
+    return [field for field in shown_fields(model) if field.is_relation and field.many_to_one]
+
+
+def _load_versions(model: type[models.Model], pks: Sequence[Any]) -> list[Any]:
+    """All versions of ``model`` rows ``pks`` in one query, grouped by row, oldest first."""
     pk_name = model._meta.pk.attname
-    versions = (
+    return list(
         model.history.filter(**{f"{pk_name}__in": pks})
         .select_related("history_user")
         .order_by(pk_name, "history_date", "history_id")
     )
-    fields = shown_fields(model)
+
+
+def _load_related(versions: dict[type[models.Model], list[Any]]) -> RelatedRows:
+    """The rows the shown foreign keys point at: one ``in_bulk`` per related model."""
+    wanted: dict[type[models.Model], set[Any]] = defaultdict(set)
+    for model, model_versions in versions.items():
+        for field in _foreign_keys(model):
+            wanted[field.related_model].update(
+                value
+                for version in model_versions
+                if (value := getattr(version, field.attname, None)) is not None
+            )
+    # The base manager reaches archived rows too (see AuditedModel);
+    # ``select_related()`` brings the related rows' own required parents
+    # (a room's branch), which their ``__str__`` usually shows.
+    return {
+        model: model._base_manager.select_related().in_bulk(pks)
+        for model, pks in wanted.items()
+        if pks
+    }
+
+
+def _subject(model: type[models.Model], version, related: RelatedRows) -> str:
+    custom = getattr(model, "history_subject", None)
+    if custom is not None:
+        return custom(version)
+    instance = version.instance
+    for field in _foreign_keys(model):
+        row = related.get(field.related_model, {}).get(getattr(instance, field.attname))
+        if row is not None:
+            field.set_cached_value(instance, row)
+    return f"{capfirst(model._meta.verbose_name)} · {instance}"
+
+
+def _model_entries(
+    model: type[models.Model],
+    versions: Iterable[Any],
+    formatter: _ValueFormatter,
+    related: RelatedRows,
+    withheld: frozenset[str],
+) -> Iterator[HistoryEntry]:
+    """Entries for ``model``'s versions, walked row by row."""
+    pk_name = model._meta.pk.attname
+    fields = [field for field in shown_fields(model) if field.name not in withheld]
     custom = getattr(model, "history_formatters", {})
-    subject_kind = capfirst(model._meta.verbose_name)
     previous = None
     for version in versions:
         if previous is not None and getattr(previous, pk_name) != getattr(version, pk_name):
@@ -132,7 +217,7 @@ def _model_entries(
             at=version.history_date,
             actor=version.history_user,
             action=action,
-            subject=f"{subject_kind} · {version.instance}",
+            subject=_subject(model, version, related),
             changes=tuple(changes),
         )
 
@@ -179,20 +264,23 @@ def _is_empty(value: Any) -> bool:
 
 
 class _ValueFormatter:
-    """Turns stored values into what a person reads; caches related-row lookups."""
+    """Turns stored values into what a person reads; related rows come preloaded."""
 
-    def __init__(self) -> None:
-        self._related: dict[tuple[type[models.Model], Any], str] = {}
+    def __init__(self, related: RelatedRows) -> None:
+        self._related = related
 
     def __call__(
         self, field: models.Field, value: Any, custom: Callable[[Any], str] | None = None
     ) -> str:
         if _is_empty(value):
             return EMPTY
+        if field.is_relation and field.many_to_one:
+            row = self._related.get(field.related_model, {}).get(value)
+            if row is None:
+                return f"#{value}"
+            return custom(row) if custom is not None else str(row)
         if custom is not None:
             return custom(value)
-        if field.is_relation and field.many_to_one:
-            return self._related_label(field.related_model, value)
         if field.choices:
             return str(dict(field.flatchoices).get(value, value))
         if isinstance(field, models.BooleanField):
@@ -201,12 +289,6 @@ class _ValueFormatter:
             return formats.localize(timezone.localtime(value))
         if isinstance(value, datetime.date):
             return formats.localize(value)
+        if isinstance(value, datetime.time):
+            return value.strftime("%H:%M")
         return str(value)
-
-    def _related_label(self, model: type[models.Model], pk: Any) -> str:
-        key = (model, pk)
-        if key not in self._related:
-            # The base manager reaches archived rows too (see AuditedModel).
-            related = model._base_manager.filter(pk=pk).first()
-            self._related[key] = str(related) if related is not None else f"#{pk}"
-        return self._related[key]

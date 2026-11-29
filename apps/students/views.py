@@ -1,8 +1,11 @@
 """Student screens: list with search, card, add / edit with contacts.
 
 A top-level section ("Students" in the header) without a sidebar. Managers
-and administrators change and comment on students; supporters read them;
-teachers get no access yet (they will see their own groups' students, step 4).
+and administrators change students; managers, administrators and supporters
+comment. Teachers read and comment on the students of their own groups only
+(``policy.visible_students``; the rule is registered by the groups app) and
+never see phone numbers: no contacts on the card or the list, no contact
+changes in the history, no search by phone.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from apps.ui.views import (
 
 from .forms import ContactFormSet
 from .models import MAX_GRADE, Contact, OccupationType, Student
+from .policy import can_see_contacts, visible_students
 from .search import student_search_condition
 
 LIST_CONTACTS = 2  # phones shown per row of the list
@@ -38,8 +42,12 @@ class StudentSection(SectionAccessMixin, ScreenMixin):
     model = Student
     section_key = "students"
     url_prefix = "students:student"
-    read_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
+    read_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
     write_roles = (Role.ADMIN, Role.MANAGER)
+
+    @classmethod
+    def scope_queryset(cls, queryset: QuerySet, user) -> QuerySet:
+        return visible_students(queryset, user)
 
 
 def _contacts_summary(student: Student) -> str:
@@ -47,12 +55,15 @@ def _contacts_summary(student: Student) -> str:
     return ", ".join(str(contact) for contact in contacts[:LIST_CONTACTS]) or "—"
 
 
-def _grade_choices():
+def _grade_choices(user):
     return [(grade, str(grade)) for grade in range(1, MAX_GRADE + 1)]
 
 
-def _yes_no_choices():
+def _yes_no_choices(user):
     return [("1", _("Yes")), ("0", _("No"))]
+
+
+CONTACTS_COLUMN = Column(label=_("Contacts"), value=_contacts_summary)
 
 
 class StudentListView(StudentSection, ArchivableListView):
@@ -63,7 +74,7 @@ class StudentListView(StudentSection, ArchivableListView):
             param="occupation",
             label=_("Occupation"),
             lookup="occupation_type",
-            choices=lambda: OccupationType.choices,
+            choices=lambda user: OccupationType.choices,
         ),
         ListFilter(param="grade", label=_("Grade / year"), lookup="grade", choices=_grade_choices),
         ListFilter(
@@ -79,33 +90,51 @@ class StudentListView(StudentSection, ArchivableListView):
             label=_("School or university, grade / year"),
             value=lambda s: s.study_summary or "—",
         ),
-        Column(label=_("Contacts"), value=_contacts_summary),
+        CONTACTS_COLUMN,
         Column(label=_("Family"), value=lambda s: s.family or "—"),
     )
     empty_text = _("No students yet.")
 
+    def get_columns(self) -> tuple[Column, ...]:
+        if can_see_contacts(self.request.user):
+            return self.columns
+        return tuple(column for column in self.columns if column is not CONTACTS_COLUMN)
+
     def get_search_condition(self, term: str) -> Q:
-        return student_search_condition(term)
+        return student_search_condition(term, by_phone=can_see_contacts(self.request.user))
 
 
 class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
-    """The student card. Supporters comment too: they work with students who miss lessons."""
+    """The student card. Supporters comment too: they work with students who
+    miss lessons; teachers comment on their own groups' students (the scope).
+
+    Who may not see phones gets no contacts region and no contact changes in
+    the history; brothers and sisters are listed only within the reader's scope.
+    """
 
     template_name = "students/student_detail.html"
-    comment_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
+    comment_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
 
     def get_queryset(self) -> QuerySet:
         return super().get_queryset().select_related("family")
 
+    def shows_contacts(self) -> bool:
+        return can_see_contacts(self.request.user)
+
     def get_history_records(self) -> list[Model]:
-        return [
-            *super().get_history_records(),
-            *Contact.all_objects.filter(student=self.object),
-        ]
+        records = list(super().get_history_records())
+        if self.shows_contacts():
+            records += Contact.all_objects.filter(student=self.object)
+        return records
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        context.update(contacts=self.object.contacts.all(), siblings=self.object.siblings())
+        show_contacts = self.shows_contacts()
+        context.update(
+            show_contacts=show_contacts,
+            contacts=self.object.contacts.all() if show_contacts else (),
+            siblings=self.scope_queryset(self.object.siblings(), self.request.user),
+        )
         return context
 
 

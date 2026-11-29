@@ -4,7 +4,10 @@ from collections.abc import Iterable
 from typing import Any
 
 from django import forms
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Model, QuerySet
+
+from apps.core.money import parse_sum
 
 _CHECKABLE = (forms.CheckboxInput, forms.CheckboxSelectMultiple, forms.RadioSelect)
 
@@ -21,6 +24,19 @@ def selectable(queryset: QuerySet, current: Iterable[int | None]) -> QuerySet:
     if not pks:
         return queryset
     return (queryset | queryset.model._base_manager.filter(pk__in=pks)).distinct()
+
+
+def add_validation_error(form: forms.BaseForm, error: ValidationError) -> None:
+    """Show ``error`` on ``form``: each message next to the field it names when
+    the form has that field, else above the form."""
+    if not hasattr(error, "error_dict"):
+        form.add_error(None, error)
+        return
+    for name, messages in error.error_dict.items():
+        target = name if name in form.fields else None
+        if name == NON_FIELD_ERRORS:
+            target = None
+        form.add_error(target, messages)
 
 
 class StyledFormMixin:
@@ -54,3 +70,23 @@ class ArchivingInlineFormSet(forms.BaseInlineFormSet):
     def delete_existing(self, obj: Model, commit: bool = True) -> None:
         if commit:
             obj.archive(by=self.actor)
+
+
+class SumField(forms.IntegerField):
+    """A whole amount in sums, typed the way people write it: ``690 000``."""
+
+    widget = forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"})
+
+    def __init__(self, *args, **kwargs) -> None:
+        kwargs.setdefault("min_value", 0)
+        super().__init__(*args, **kwargs)
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = parse_sum(value)
+        return super().to_python(value)
+
+    def prepare_value(self, value):
+        if isinstance(value, int):
+            return f"{value:,}".replace(",", " ")
+        return value
