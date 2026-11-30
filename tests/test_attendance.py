@@ -19,7 +19,7 @@ from apps.attendance.card_regions import group_attendance_region, student_attend
 from apps.attendance.models import Attendance, AttendanceStatus, Lesson, LessonStatus
 from apps.catalog.models import Branch, Direction, Level, Room
 from apps.core.money import format_sum
-from apps.groups.models import Group
+from apps.groups.models import Group, RoomBooking
 from apps.groups.services import enroll, leave, save_group
 from apps.groups.weekdays import MWF
 from apps.students.models import Contact, ContactKind, Student
@@ -221,7 +221,7 @@ def test_cancelling_the_third_lesson_bills_the_thirteenth(world, september):
 def test_rescheduling_across_the_month_boundary(world, september):
     moved = services.reschedule_lesson(
         september[0], rescheduled_to_date=D(2026, 10, 1), by=world["manager"]
-    )
+    ).lesson
     assert moved.billing_month == D(2026, 9, 1)  # stays in its billing month (Q-05)
     assert billable_dates(world["group"]) == SEPTEMBER[1:]
     october = Lesson.objects.filter(group=world["group"]).for_month(2026, 10)
@@ -716,17 +716,18 @@ def test_menu_items_always_send_their_own_value(client, world, september):
     assert html.count('"status": "clear"') == 1
 
 
-def test_stale_page_does_not_erase_another_users_mark(client, world, september):
-    # The manager's page still shows the cell empty; meanwhile the teacher marks it.
+def test_stale_page_posts_its_own_value(client, world, september):
+    # S6-OOD-26: the manager's page shows «present» (checked); meanwhile the
+    # teacher sets «absent». The stale page's «present» item posts «present»
+    # (never «clear»), so the mark exists and is «present» — what was clicked.
     lesson, enrollment = september[0], world["enrollment"]
-    services.set_attendance(
-        lesson, enrollment, status=AttendanceStatus.PRESENT, by=world["teacher"]
-    )
+    services.set_attendance(lesson, enrollment, status=AttendanceStatus.PRESENT, by=world["admin"])
     client.force_login(world["manager"])
-    post_mark(client, world["group"], lesson, enrollment, "present")  # their stale click
+    stale = client.get(sheet(world["group"])).content.decode()
+    assert '"status": "present"}' in stale
+    services.set_attendance(lesson, enrollment, status=AttendanceStatus.ABSENT, by=world["teacher"])
+    post_mark(client, world["group"], lesson, enrollment, "present")
     assert Attendance.objects.get(lesson=lesson, enrollment=enrollment).status == "present"
-    post_mark(client, world["group"], lesson, enrollment, "absent")
-    assert Attendance.objects.get(lesson=lesson, enrollment=enrollment).status == "absent"
 
 
 def test_mark_left_after_a_backdated_leave_offers_only_clear(client, world, september):
@@ -750,6 +751,8 @@ def test_mark_left_after_a_backdated_leave_offers_only_clear(client, world, sept
     response = post_mark(client, world["group"], lesson, enrollment, "clear")
     assert response.status_code == 200
     assert not Attendance.objects.filter(lesson=lesson, enrollment=enrollment).exists()
+    # S6-OOD-27: the cell has no menu any more, so it takes the focus itself.
+    assert 'tabindex="-1"' in response.content.decode()
 
 
 @pytest.fixture
@@ -769,7 +772,10 @@ def test_reschedule_archives_marks_the_new_day_does_not_cover(world, september, 
     services.set_attendance(
         lesson, world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
     )
-    services.reschedule_lesson(lesson, rescheduled_to_date=D(2026, 9, 12), by=world["manager"])
+    change = services.reschedule_lesson(
+        lesson, rescheduled_to_date=D(2026, 9, 12), by=world["manager"]
+    )
+    assert change.removed_marks == 1
     assert not Attendance.objects.filter(lesson=lesson, enrollment=late).exists()
     assert Attendance.objects.filter(lesson=lesson, enrollment=world["enrollment"]).exists()
 
@@ -778,21 +784,21 @@ def test_replan_archives_marks_the_planned_day_does_not_cover(world, september, 
     lesson = september[2]  # 07.09, before the late student's first lesson
     services.reschedule_lesson(lesson, rescheduled_to_date=D(2026, 9, 15), by=world["manager"])
     services.set_attendance(lesson, late, status=AttendanceStatus.PRESENT, by=world["admin"])
-    services.replan_lesson(lesson, by=world["manager"])
+    assert services.replan_lesson(lesson, by=world["manager"]).removed_marks == 1
     assert not Attendance.objects.filter(lesson=lesson, enrollment=late).exists()
 
 
 def test_lesson_str_and_sheet_order_use_the_actual_day_and_time(world, september):
     # S6-API-19, S6-OOD-21
     moved = services.reschedule_lesson(
-        september[1],
-        rescheduled_to_date=D(2026, 9, 2),
+        september[2],
+        rescheduled_to_date=D(2026, 9, 3),
         rescheduled_to_time=T(8, 0),
         by=world["manager"],
-    )
-    assert str(moved) == "02.09.2026 08:00"
+    ).lesson
+    assert str(moved) == "03.09.2026 08:00"
     order = list(Lesson.objects.filter(group=world["group"]).for_month(2026, 9))
-    assert order[:2] == [moved, september[0]]
+    assert order[:3] == [september[0], moved, september[1]]
     assert [lesson.is_billable for lesson in order] == [True] * 12 + [False]
 
 
@@ -802,3 +808,157 @@ def test_column_menu_button_names_the_actual_date(client, world, september):
     html = client.get(sheet(world["group"])).content.decode()
     assert "Действия с занятием 03.09" in html
     assert 'aria-labelledby="lesson-' in html
+
+
+# --- review round 3 -----------------------------------------------------------------
+
+
+def test_backdated_leave_into_last_month_keeps_the_row_with_clear(client, world):
+    # S6-CA-14, ASSUMPTION(Q-11): the leave ends in September, a mark stands in
+    # October: the October sheet still shows the student, grey, with «Clear».
+    october = services.open_month(world["group"], year=2026, month=10, by=world["manager"])
+    enrollment = world["enrollment"]
+    services.set_attendance(
+        october[1], enrollment, status=AttendanceStatus.ABSENT, by=world["admin"]
+    )
+    leave(enrollment, end_date=D(2026, 9, 30), left_reason="moved", by=world["manager"])
+    client.force_login(world["teacher"])
+    html = client.get(sheet(world["group"], "2026-10")).content.decode()
+    cell = html[html.index(f'id="cell-{enrollment.pk}-{october[1].pk}"') :]
+    cell = cell[: cell.index("</td>")]
+    assert "cell-off" in cell and '"status": "clear"' in cell
+    assert 'role="menuitemradio"' not in cell
+    # a student without marks that month is not a row
+    assert (
+        f'id="cell-{enrollment.pk}-'
+        not in client.get(sheet(world["group"], "2026-11")).content.decode()
+    )
+    assert post_mark(client, world["group"], october[1], enrollment, "clear").status_code == 200
+    assert not Attendance.objects.filter(lesson=october[1], enrollment=enrollment).exists()
+
+
+def test_archived_enrollment_with_marks_stays_visible_and_clearable(client, world, september):
+    enrollment = world["enrollment"]
+    services.set_attendance(
+        september[0], enrollment, status=AttendanceStatus.PRESENT, by=world["admin"]
+    )
+    enrollment.archive(by=world["admin"])
+    client.force_login(world["manager"])
+    html = client.get(sheet(world["group"])).content.decode()
+    assert f'id="cell-{enrollment.pk}-{september[0].pk}"' in html
+    assert post_mark(client, world["group"], september[0], enrollment, "clear").status_code == 200
+    assert not Attendance.objects.filter(lesson=september[0], enrollment=enrollment).exists()
+
+
+def test_reschedule_refuses_another_lesson_day_and_days_outside_the_course(world, september):
+    # S6-CA-06
+    with pytest.raises(ValidationError) as error:
+        services.reschedule_lesson(
+            september[0], rescheduled_to_date=SEPTEMBER[1], by=world["admin"]
+        )
+    assert "rescheduled_to_date" in error.value.message_dict
+    with pytest.raises(ValidationError) as error:
+        services.reschedule_lesson(
+            september[0], rescheduled_to_date=D(2027, 1, 4), by=world["admin"]
+        )
+    assert "rescheduled_to_date" in error.value.message_dict
+    # a cancelled lesson's day is free
+    services.cancel_lesson(september[1], by=world["admin"])
+    services.reschedule_lesson(september[0], rescheduled_to_date=SEPTEMBER[1], by=world["admin"])
+
+
+def test_replan_refuses_a_day_another_lesson_moved_onto(world, september):
+    services.reschedule_lesson(september[0], rescheduled_to_date=D(2026, 9, 3), by=world["admin"])
+    services.reschedule_lesson(september[1], rescheduled_to_date=SEPTEMBER[0], by=world["admin"])
+    with pytest.raises(ValidationError):
+        services.replan_lesson(september[0], by=world["admin"])
+
+
+def test_reschedule_out_of_the_crm_years_is_a_form_error(client, world, september):
+    # S6-API-24: the bound is the domain's (months.py), checked by form and model.
+    lesson = september[0]
+    lesson.status = LessonStatus.RESCHEDULED
+    lesson.rescheduled_to_date = D(2101, 1, 3)
+    with pytest.raises(ValidationError) as error:
+        lesson.full_clean()
+    assert "2100" in error.value.message_dict["rescheduled_to_date"][0]
+    client.force_login(world["manager"])
+    response = client.post(
+        url("reschedule", september[1].pk), {"rescheduled_to_date": "2101-01-03"}
+    )
+    assert response.status_code == 200
+    assert "rescheduled_to_date" in response.context["form"].errors
+
+
+def test_billing_month_is_required(world):
+    # S6-API-06
+    lesson = Lesson(group=world["group"], date=D(2026, 9, 2), start_time=T(9, 0))
+    with pytest.raises(ValidationError) as error:
+        lesson.full_clean()
+    assert "billing_month" in error.value.message_dict
+
+
+def test_lesson_changes_report_removed_marks(client, world, september, late):
+    # S6-API-25: «Marks removed: N» after a move that removed some.
+    lesson = september[6]
+    services.set_attendance(lesson, late, status=AttendanceStatus.PRESENT, by=world["admin"])
+    client.force_login(world["manager"])
+    response = client.post(
+        url("reschedule", lesson.pk), {"rescheduled_to_date": "2026-09-12"}, follow=True
+    )
+    texts = [str(message) for message in response.context["messages"]]
+    assert any("Снято отметок: 1" in text for text in texts), texts
+    assert any("12.09.2026" in text for text in texts), texts
+
+
+def test_cancel_message_names_the_actual_day(client, world, september):
+    # S6-API-28
+    services.reschedule_lesson(september[0], rescheduled_to_date=D(2026, 9, 3), by=world["admin"])
+    client.force_login(world["manager"])
+    response = client.post(url("cancel", september[0].pk), follow=True)
+    texts = [str(message) for message in response.context["messages"]]
+    assert any("03.09.2026" in text for text in texts), texts
+    response = client.get(url("reschedule", september[1].pk))
+    assert "04.09.2026" in response.context["page_title"]
+
+
+def test_month_form_shows_its_real_error(client, world):
+    # S6-API-27
+    client.force_login(world["manager"])
+    response = client.post(
+        url("open_month", world["group"].pk), {"billing_month": "2101-01"}, follow=True
+    )
+    texts = [str(message) for message in response.context["messages"]]
+    assert any("2100" in text for text in texts), texts
+    response = client.get(f"{url('sheet', world['group'].pk)}?month=2101-01")
+    assert "2100" in response.content.decode()
+
+
+def test_no_arrow_past_the_first_or_last_month(client, world):
+    # S6-API-32
+    client.force_login(world["manager"])
+    first = client.get(sheet(world["group"], "2000-01")).content.decode()
+    assert "month=1999-12" not in first and "month=2000-02" in first
+    last = client.get(sheet(world["group"], "2100-12")).content.decode()
+    assert "month=2101-01" not in last and "month=2100-11" in last
+
+
+def test_moving_into_a_booked_room_warns(client, world):
+    # ASSUMPTION(Q-12): a warning, not a refusal.
+    group = world["make_group"](teacher=world["other_teacher"], room=world["other_room"], end=None)
+    march = services.open_month(group, year=2030, month=3, by=world["manager"])
+    RoomBooking.objects.create(
+        room=world["other_room"],
+        date=D(2030, 3, 5),
+        start_time=T(9, 0),
+        end_time=T(10, 0),
+        reason="Экзамен",
+        created_by=world["manager"],
+    )
+    client.force_login(world["manager"])
+    response = client.post(
+        url("reschedule", march[1].pk), {"rescheduled_to_date": "2030-03-05"}, follow=True
+    )
+    texts = [str(message) for message in response.context["messages"]]
+    assert any("Экзамен" in text for text in texts), texts
+    assert Lesson.objects.get(pk=march[1].pk).status == LessonStatus.RESCHEDULED

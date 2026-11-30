@@ -12,11 +12,9 @@ from django.utils.translation import gettext_lazy as _
 from apps.ui.forms import StyledFormMixin
 
 from .models import AttendanceStatus
+from .months import validate_supported
 
 MONTH_FORMAT = "%Y-%m"
-# The months the CRM works with; outside them the sheet's month arithmetic
-# would leave the calendar (year 0 or 10000), so the form refuses them.
-FIRST_YEAR, LAST_YEAR = 2000, 2100
 # The mark value that removes a mark (``set_attendance(status=None)``).
 CLEAR = "clear"
 
@@ -24,18 +22,11 @@ CLEAR = "clear"
 class MonthField(forms.DateField):
     """A month as ``YYYY-MM``; cleans to the first day of that month."""
 
+    default_validators = [validate_supported]
+
     def __init__(self, **kwargs) -> None:
         kwargs.setdefault("input_formats", [MONTH_FORMAT])
         super().__init__(**kwargs)
-
-    def validate(self, value) -> None:
-        super().validate(value)
-        if value is not None and not FIRST_YEAR <= value.year <= LAST_YEAR:
-            raise forms.ValidationError(
-                _("Choose a month between %(first)s and %(last)s.")
-                % {"first": FIRST_YEAR, "last": LAST_YEAR},
-                code="out_of_range",
-            )
 
 
 class OpenMonthForm(forms.Form):
@@ -64,6 +55,7 @@ class MarkAttendanceForm(forms.Form):
 class RescheduleLessonForm(StyledFormMixin, forms.Form):
     rescheduled_to_date = forms.DateField(
         label=_("New date"),
+        validators=[validate_supported],
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     rescheduled_to_time = forms.TimeField(

@@ -12,9 +12,9 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <nav class="flex items-center gap-1" aria-label="{% translate 'Months' %}">
-      <a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>
+      {% if prev_month_url %}<a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>{% endif %}
       <span class="px-2 text-sm font-medium tabular-nums">{{ month|date:"m.Y" }}</span>
-      <a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>
+      {% if next_month_url %}<a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>{% endif %}
     </nav>
     {% if can_manage %}
       <form method="post" action="{{ open_month_url }}">

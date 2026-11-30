@@ -16,6 +16,9 @@ from apps.groups.policy import can_see_price, visible_groups
 
 from .models import Lesson
 
+# Who opens attendance sheets at all (teachers: only their groups' sheets).
+ATTENDANCE_READ_ROLES = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
+
 # Who opens months and cancels / moves / replans lessons (the screens' write roles).
 LESSON_MANAGER_ROLES = (Role.ADMIN, Role.MANAGER)
 
@@ -25,7 +28,7 @@ BILLING_FIELDS = frozenset({"is_billable", "billing_month"})
 
 def can_view_any_attendance(user: AbstractBaseUser) -> bool:
     """Whether ``user``'s role reads attendance at all (teachers: their groups)."""
-    return can_act_as(user, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
+    return can_act_as(user, *ATTENDANCE_READ_ROLES)
 
 
 def can_view_group_attendance(user: AbstractBaseUser, group: Group) -> bool:

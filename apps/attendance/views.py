@@ -10,6 +10,7 @@ An archived group's sheet opens read-only. Changes go through ``services``.
 
 from __future__ import annotations
 
+import calendar
 import datetime
 from functools import cached_property
 from typing import Any
@@ -25,7 +26,6 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
-from apps.accounts.roles import Role
 from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
 from apps.students.models import Student
@@ -37,12 +37,25 @@ from . import links, services
 from .forms import MarkAttendanceForm, OpenMonthForm, RescheduleLessonForm, SheetMonthForm
 from .links import lesson_sheet_url, sheet_url
 from .models import Attendance, Lesson, LessonStatus, enrollment_covers
-from .policy import LESSON_MANAGER_ROLES, can_manage_lessons, can_mark_attendance, can_see_billing
+from .months import shift_month
+from .policy import (
+    ATTENDANCE_READ_ROLES,
+    LESSON_MANAGER_ROLES,
+    can_manage_lessons,
+    can_mark_attendance,
+    can_see_billing,
+)
 
 
-def _shift_month(first: datetime.date, delta: int) -> datetime.date:
-    total = first.year * 12 + (first.month - 1) + delta
-    return datetime.date(total // 12, total % 12 + 1, 1)
+def _first_error(form) -> str:
+    """The form's own message (a bad format, a month out of range), for a page
+    that shows it as a message rather than next to a field."""
+    return next(iter(form.errors.values()))[0]
+
+
+def _removed_marks_message(request: HttpRequest, removed: int) -> None:
+    if removed:
+        messages.info(request, _("Marks removed: %(count)s.") % {"count": removed})
 
 
 def _is_htmx(request: HttpRequest) -> bool:
@@ -55,7 +68,7 @@ class AttendanceSection(SectionAccessMixin, ScreenMixin):
     model = Group
     section_key = "groups"
     list_url_name = "groups:group_list"
-    read_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
+    read_roles = ATTENDANCE_READ_ROLES
     # Opening a month and changing lessons; marking has its own rule (policy).
     write_roles = LESSON_MANAGER_ROLES
 
@@ -149,7 +162,7 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
         if "month" in request.GET:
             form = SheetMonthForm(request.GET)
             if not form.is_valid():
-                return HttpResponseBadRequest(_("Choose a month as YYYY-MM."))
+                return HttpResponseBadRequest(_first_error(form))
             self.month = form.cleaned_data["month"]
         else:
             self.month = timezone.localdate().replace(day=1)
@@ -160,13 +173,24 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
         user = self.request.user
         group = self.group
         month = self.month
-        next_month = _shift_month(month, 1)
+        month_end = month.replace(day=calendar.monthrange(month.year, month.month)[1])
         lessons = list(Lesson.objects.filter(group=group).for_month(month.year, month.month))
         # ASSUMPTION(Q-07): a student is a row for the months their enrollment
-        # covers; outside its dates the cells are empty and inactive.
+        # covers; outside its dates the cells are grey and inactive.
+        covers_month = Q(archived_at__isnull=True, start_date__lte=month_end) & (
+            Q(end_date__isnull=True) | Q(end_date__gte=month)
+        )
+        # ASSUMPTION(Q-11): an enrollment that still has marks this month is a
+        # row too (a leave or transfer recorded back to an earlier month, an
+        # archived enrollment), so those marks can be seen and removed.
+        has_marks = Q(
+            pk__in=Attendance.objects.filter(lesson__in=[x.pk for x in lessons]).values(
+                "enrollment"
+            )
+        )
         enrollments = list(
-            Enrollment.objects.filter(group=group, start_date__lt=next_month)
-            .filter(Q(end_date__isnull=True) | Q(end_date__gte=month))
+            Enrollment.all_objects.filter(group=group)
+            .filter(covers_month | has_marks)
             .select_related("student")
             .order_by("status", "student__last_name", "student__first_name", "pk")
         )
@@ -208,8 +232,8 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
             page_title=_("Attendance"),
             group=group,
             month=month,
-            prev_month_url=sheet_url(group.pk, _shift_month(month, -1)),
-            next_month_url=sheet_url(group.pk, next_month),
+            prev_month_url=_month_url(group.pk, shift_month(month, -1)),
+            next_month_url=_month_url(group.pk, shift_month(month, 1)),
             columns=columns,
             lessons=lessons,
             rows=rows,
@@ -223,6 +247,11 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
             current_url=self.request.get_full_path(),
         )
         return context
+
+
+def _month_url(group_pk: int, month: datetime.date | None) -> str | None:
+    """No link past the CRM's first or last month."""
+    return sheet_url(group_pk, month) if month is not None else None
 
 
 # --- actions on the group -----------------------------------------------------
@@ -239,7 +268,7 @@ class OpenMonthView(AttendanceScreen, View):
             raise PermissionDenied
         form = OpenMonthForm(request.POST)
         if not form.is_valid():
-            messages.error(request, _("Choose a month as YYYY-MM."))
+            messages.error(request, _first_error(form))
             return HttpResponseRedirect(sheet_url(group.pk))
         month = form.cleaned_data["billing_month"]
         try:
@@ -289,8 +318,9 @@ class MarkAttendanceView(AttendanceScreen, View):
         lesson = get_object_or_404(
             Lesson.objects.filter(group=group), pk=form.cleaned_data["lesson"]
         )
+        # Archived enrollments too: their leftover marks can be removed (Q-11).
         enrollment = get_object_or_404(
-            Enrollment.objects.filter(group=group).select_related("student"),
+            Enrollment.all_objects.filter(group=group).select_related("student"),
             pk=form.cleaned_data["enrollment"],
         )
         error = None
@@ -350,33 +380,42 @@ class LessonActionView(LessonScreen, View):
     """POST-only change of a lesson's status, then back to the sheet."""
 
     http_method_names = ["post"]
-    success_message = ""
 
-    def change(self, lesson: Lesson) -> Lesson:
+    def change(self, lesson: Lesson) -> services.LessonChange:
+        raise NotImplementedError
+
+    def success_message(self) -> str:
         raise NotImplementedError
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         lesson = self.lesson
+        # Named by the day it takes place now, as on the sheet's column.
+        day = f"{lesson.effective_date:%d.%m.%Y}"
         try:
-            self.change(lesson)
+            change = self.change(lesson)
         except ValidationError as error:
             for message in error.messages:
                 messages.error(request, message)
         else:
-            messages.success(request, self.success_message % {"date": f"{lesson.date:%d.%m.%Y}"})
+            messages.success(request, self.success_message() % {"date": day})
+            _removed_marks_message(request, change.removed_marks)
         return HttpResponseRedirect(self.back_url())
 
 
 class CancelLessonView(LessonActionView):
-    def change(self, lesson: Lesson) -> Lesson:
-        self.success_message = _("Lesson %(date)s cancelled.")
+    def change(self, lesson: Lesson) -> services.LessonChange:
         return services.cancel_lesson(lesson, by=self.request.user)
+
+    def success_message(self) -> str:
+        return _("Lesson %(date)s cancelled.")
 
 
 class ReplanLessonView(LessonActionView):
-    def change(self, lesson: Lesson) -> Lesson:
-        self.success_message = _("Lesson %(date)s is back to plan.")
+    def change(self, lesson: Lesson) -> services.LessonChange:
         return services.replan_lesson(lesson, by=self.request.user)
+
+    def success_message(self) -> str:
+        return _("Lesson %(date)s is back to plan.")
 
 
 class RescheduleLessonView(LessonScreen, FormView):
@@ -401,8 +440,9 @@ class RescheduleLessonView(LessonScreen, FormView):
         return self.back_url()
 
     def form_valid(self, form: RescheduleLessonForm) -> HttpResponse:
+        day = f"{self.lesson.effective_date:%d.%m.%Y}"
         try:
-            services.reschedule_lesson(
+            change = services.reschedule_lesson(
                 self.lesson,
                 rescheduled_to_date=form.cleaned_data["rescheduled_to_date"],
                 rescheduled_to_time=form.cleaned_data.get("rescheduled_to_time"),
@@ -411,16 +451,27 @@ class RescheduleLessonView(LessonScreen, FormView):
         except ValidationError as error:
             add_validation_error(form, error)
             return self.form_invalid(form)
+        moved = change.lesson
         messages.success(
             self.request,
-            _("Lesson %(date)s rescheduled.") % {"date": f"{self.lesson.date:%d.%m.%Y}"},
+            _("Lesson %(date)s moved to %(new)s.")
+            % {"date": day, "new": f"{moved.effective_date:%d.%m.%Y} {moved.effective_time:%H:%M}"},
         )
+        _removed_marks_message(self.request, change.removed_marks)
+        # ASSUMPTION(Q-12): a room taken at the new time is a warning, not a refusal.
+        clashes = services.room_clashes(moved)
+        if clashes:
+            messages.warning(
+                self.request,
+                _("The room is taken at the new time: %(who)s.") % {"who": "; ".join(clashes)},
+            )
         return HttpResponseRedirect(self.get_success_url())
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context.update(
-            page_title=_("Reschedule lesson %(date)s") % {"date": f"{self.lesson.date:%d.%m.%Y}"},
+            page_title=_("Reschedule lesson %(date)s")
+            % {"date": f"{self.lesson.effective_date:%d.%m.%Y}"},
             cancel_url=self.get_success_url(),
         )
         return context

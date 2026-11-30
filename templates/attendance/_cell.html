@@ -1,7 +1,8 @@
 {% load i18n %}
 {# One cell of the attendance sheet. Context: lesson, enrollment, mark, status, markable, clearable, off, student_name, cell_id, mark_url; after a choice also refocus and error. A cell outside the student's dates with a mark left in it offers only «Clear». #}
 {% if status == "present" %}{% translate "Present" as status_label %}{% elif status == "absent" %}{% translate "Absent" as status_label %}{% elif status == "excused" %}{% translate "Excused" as status_label %}{% else %}{% translate "not marked" as status_label %}{% endif %}
-<td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if off %} cell-off{% endif %}">
+{# After a choice that leaves no menu (the last mark of a grey cell removed), the cell itself takes the focus, so it does not fall to the page. #}
+<td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if off %} cell-off{% endif %}"{% if refocus and not markable and not clearable %} tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" aria-label="{{ student_name }}, {{ lesson.effective_date|date:'d.m' }}: {{ status_label }}"{% endif %}>
   {% if markable or clearable %}
     <div x-data="popupMenu({% if refocus %}true{% endif %})" x-bind="root">
       <button type="button" id="{{ cell_id }}-trigger" x-ref="trigger" x-bind="trigger" class="mark-trigger"

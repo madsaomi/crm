@@ -19,9 +19,13 @@ are recomputed from a stable set.
   lesson's attendance marks (archived: a cancelled lesson has no marks, and
   returning it to the plan does not bring them back);
 * ``reschedule_lesson`` / ``replan_lesson``: group (not archived), the
-  month's lessons, the lesson's marks (a mark whose enrollment does not
-  cover the lesson's new day is archived; enrollments are read, not locked,
-  since their lock comes first in the order);
+  month's lessons, then the lesson's marks. The new day must lie within the
+  course and not be another lesson day of the group. Marks whose enrollment
+  does not cover the new day are removed (archived) and counted in the
+  result. The enrollments are read, not locked: their lock comes first in
+  the order, before the group, so taking it here could deadlock. A race
+  with a concurrent backdated leave can only leave a mark outside the
+  student's dates, which the sheet shows greyed with «Clear» (Q-11);
 * ``set_attendance``: enrollment, group (not archived), lesson (not
   cancelled), the mark itself.
 
@@ -35,19 +39,31 @@ from __future__ import annotations
 
 import calendar
 import datetime
+from typing import NamedTuple
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.groups.models import Enrollment, Group
+from apps.groups import occupancy
+from apps.groups.models import Enrollment, Group, RoomBooking
 from apps.groups.weekdays import from_mask
 
 from .billing import assign_billability
 from .models import Attendance, AttendanceStatus, Lesson, LessonStatus, enrollment_covers
 
 Actor = AbstractBaseUser | None
+
+
+class LessonChange(NamedTuple):
+    """What a change of a lesson's status did: the lesson, and how many
+    attendance marks it removed (archived)."""
+
+    lesson: Lesson
+    removed_marks: int
+
 
 ONE_DAY = datetime.timedelta(days=1)
 
@@ -109,8 +125,8 @@ def open_month(group: Group, *, year: int, month: int, by: Actor) -> list[Lesson
     return created
 
 
-def cancel_lesson(lesson: Lesson, *, by: Actor) -> Lesson:
-    """Cancel ``lesson``; its attendance marks go to the archive.
+def cancel_lesson(lesson: Lesson, *, by: Actor) -> LessonChange:
+    """Cancel ``lesson``; all its attendance marks are removed (archived).
 
     Locks: group, the month's lessons, the lesson's marks.
     """
@@ -119,9 +135,8 @@ def cancel_lesson(lesson: Lesson, *, by: Actor) -> Lesson:
         _transition(locked, LessonStatus.CANCELLED)
         _save_with_month(locked, month_lessons, by)
         marks = Attendance.objects.select_for_update().filter(lesson=locked).order_by("pk")
-        for mark in marks:
-            mark.archive(by=by)
-    return locked
+        removed = sum(mark.archive(by=by) for mark in marks)
+    return LessonChange(locked, removed)
 
 
 def reschedule_lesson(
@@ -130,34 +145,68 @@ def reschedule_lesson(
     rescheduled_to_date: datetime.date,
     rescheduled_to_time: datetime.time | None = None,
     by: Actor,
-) -> Lesson:
+) -> LessonChange:
     """Move ``lesson`` to another day (and time). It stays in its billing month.
 
-    Locks: group, the month's lessons.
+    The day lies within the course (``Lesson.clean``) and is not another
+    lesson day of the group. Marks of students who did not study in the
+    group on the new day are removed; the result counts them.
+    Locks: group, the month's lessons, the lesson's marks.
     """
     with transaction.atomic():
         locked, month_lessons = _lock_lesson_with_month(lesson)
         _transition(locked, LessonStatus.RESCHEDULED)
         locked.rescheduled_to_date = rescheduled_to_date
         locked.rescheduled_to_time = rescheduled_to_time
+        _ensure_day_free(locked)
         _save_with_month(locked, month_lessons, by)
-        _archive_uncovered_marks(locked, by)
-    return locked
+        removed = _archive_uncovered_marks(locked, by)
+    return LessonChange(locked, removed)
 
 
-def replan_lesson(lesson: Lesson, *, by: Actor) -> Lesson:
+def replan_lesson(lesson: Lesson, *, by: Actor) -> LessonChange:
     """Return a cancelled or rescheduled ``lesson`` to its planned day and time.
 
-    Locks: group, the month's lessons, the lesson's marks. Marks archived by
-    a cancellation stay archived: attendance is marked again. Marks the
-    planned day is outside of the student's dates for are archived.
+    Marks removed by a cancellation stay removed: attendance is marked
+    again. Marks of students the planned day is outside the dates of are
+    removed; the result counts them. Refused when another lesson of the
+    group was moved onto the planned day meanwhile.
+    Locks: group, the month's lessons, the lesson's marks.
     """
     with transaction.atomic():
         locked, month_lessons = _lock_lesson_with_month(lesson)
         _transition(locked, LessonStatus.PLANNED)
+        _ensure_day_free(locked)
         _save_with_month(locked, month_lessons, by)
-        _archive_uncovered_marks(locked, by)
-    return locked
+        removed = _archive_uncovered_marks(locked, by)
+    return LessonChange(locked, removed)
+
+
+def room_clashes(lesson: Lesson) -> list[str]:
+    """Who else takes the group's room when ``lesson`` now takes place: other
+    groups and room bookings, by the shared rules of ``apps.groups.occupancy``.
+
+    ASSUMPTION(Q-12): a moved lesson is not refused for this, the screen
+    warns; the teacher's other groups are not checked yet.
+    """
+    group = lesson.group
+    start = datetime.datetime.combine(lesson.effective_date, lesson.effective_time)
+    end = start + datetime.timedelta(minutes=lesson.duration_minutes)
+    if end.date() != start.date():
+        return []
+    slot = RoomBooking(
+        room_id=group.room_id, date=start.date(), start_time=start.time(), end_time=end.time()
+    )
+    today = timezone.localdate()
+    groups = [
+        str(other)
+        for other in occupancy.groups_clashing_with_booking(slot, today=today)
+        if other.pk != group.pk
+    ]
+    bookings = [
+        str(booking) for booking in occupancy.bookings_clashing_with_booking(slot, today=today)
+    ]
+    return groups + bookings
 
 
 def set_attendance(
@@ -215,7 +264,7 @@ def _lock_open_group(pk: int) -> Group:
     return group
 
 
-def _lock_month_lessons(group: Group, billing_month: datetime.date | None) -> list[Lesson]:
+def _lock_month_lessons(group: Group, billing_month: datetime.date) -> list[Lesson]:
     return list(
         Lesson.objects.select_for_update()
         .filter(group=group, billing_month=billing_month)
@@ -255,14 +304,37 @@ def _transition(lesson: Lesson, status: LessonStatus) -> None:
         lesson.rescheduled_to_time = None
 
 
-def _archive_uncovered_marks(lesson: Lesson, by: Actor) -> None:
-    """Archive the marks of ``lesson`` whose enrollment does not cover the day
-    it now takes place (``enrollment_covers``, ASSUMPTION(Q-07))."""
+def _ensure_day_free(lesson: Lesson) -> None:
+    """Refuse a day on which another lesson of the group takes place."""
+    taken = (
+        Lesson.objects.filter(group_id=lesson.group_id)
+        .exclude(pk=lesson.pk)
+        .exclude(status=LessonStatus.CANCELLED)
+        .with_effective_date()
+        .filter(effective_on=lesson.effective_date)
+        .exists()
+    )
+    if taken:
+        raise ValidationError(
+            {
+                "rescheduled_to_date": _("The group already has a lesson on %(date)s.")
+                % {"date": f"{lesson.effective_date:%d.%m.%Y}"}
+            }
+        )
+
+
+def _archive_uncovered_marks(lesson: Lesson, by: Actor) -> int:
+    """Remove (archive) the marks of ``lesson`` whose enrollment does not cover
+    the day it now takes place (``enrollment_covers``, ASSUMPTION(Q-07));
+    returns how many. The marks are locked; the enrollments only read (see
+    the module docstring)."""
     marks = list(Attendance.objects.select_for_update().filter(lesson=lesson).order_by("pk"))
     enrollments = Enrollment.all_objects.in_bulk([mark.enrollment_id for mark in marks])
+    removed = 0
     for mark in marks:
         if not enrollment_covers(enrollments[mark.enrollment_id], lesson.effective_date):
-            mark.archive(by=by)
+            removed += mark.archive(by=by)
+    return removed
 
 
 def _save_with_month(lesson: Lesson, month_lessons: list[Lesson], by: Actor) -> None:

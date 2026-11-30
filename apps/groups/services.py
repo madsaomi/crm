@@ -3,11 +3,12 @@
 
 Every function runs in one transaction and first locks the rows the rules
 it checks depend on, so two managers acting at the same moment are
-serialised by the database. Locks are always taken in this order (each
-function takes the ones it needs, skipping the rest), so concurrent calls
-cannot deadlock::
-
-    enrollment → student → group → booking → room → teacher
+serialised by the database. Locks are always taken in the project's one
+order (each function takes the ones it needs, skipping the rest), so
+concurrent calls cannot deadlock. The order is kept in ``plans/CONVENTIONS.md``
+(«Сервисы и блокировки»); this module takes enrollment, student, group,
+booking, room and teacher, and ``apps.attendance.services`` the lessons and
+marks between group and booking.
 
 * ``enroll``: student (not archived), group (open, a free seat);
 * ``transfer``: enrollment (still active), student, target group;

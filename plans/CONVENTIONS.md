@@ -52,6 +52,18 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 - Перед новым экраном: скилл `ui-consistency:finding-patterns` (чек-лист), потом строить из общих компонентов (`components/page_header.html`, `empty_state.html`, `messages.html`, `form_field.html`, `avatar.html`, `seat_bar.html`, `nav_item.html`).
 - Принятые отличия: форма ученика `max-w-3xl` (остальные формы `max-w-xl`); сетка расписания плотнее списков.
 - Иконкам — `aria-hidden`, кнопкам из одной иконки — `aria-label`. Контраст текста — не ниже WCAG AA.
+- Тихая кнопка внутри шапки листа (меню «⋯» столбца) — `btn btn-sm btn-icon btn-ghost`; `.btn-ghost` — общий класс в `static/src/input.css`, свой «прозрачный» стиль в шаблоне не писать.
+- Всплывающее меню — компонент Alpine `popupMenu()` из `static/js/menu.js` (подключён в `base.html`). Разметка называет только части:
+  `<div x-data="popupMenu()" x-bind="root">`, кнопка `id="…-trigger" x-ref="trigger" x-bind="trigger"` с `aria-label`,
+  меню `id="…-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="…-trigger" class="menu"`, пункты `role="menuitem…"` с `tabindex="-1"` и классом `.menu-item`.
+  Клавиатура, `aria-expanded`/`aria-controls`, положение (`fixed`, не обрезается прокруткой листа) — в компоненте, не в шаблоне.
+
+## HTMX: контракт ответов
+- Отказ по правилу (сервис бросил `ValidationError`, неверное значение из списка) → **200** с перерисованным фрагментом и сообщением `role="alert"` внутри него (как лента комментариев и ячейка посещаемости).
+- Испорченный запрос (нечисловой id и т. п.) → **400** с заголовком `HX-Reswap: none`: на странице ничего не меняется.
+- Чужая запись → 404, нет права → 403, как у обычных страниц.
+- Глобальной подмены ответов 4xx (`htmx-config` `responseHandling`) нет и не добавлять.
+- CSRF-заголовок один раз на `<body hx-headers=...>` в `base.html`, не на каждой кнопке.
 
 ## Тесты
 - `tests/test_*.py`, pytest-django, Postgres в Docker. Фикстуры `make_user`, примеры мира — `tests/test_groups.py` (`world`, `make_group`).

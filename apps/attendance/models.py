@@ -20,6 +20,8 @@ from apps.core.models import (
 from apps.groups.models import DEFAULT_DURATION_MINUTES, Enrollment, Group
 from apps.groups.timespans import MINUTES_PER_DAY
 
+from .months import out_of_range_message, supported
+
 
 class LessonStatus(models.TextChoices):
     PLANNED = "planned", pgettext_lazy("lesson status", "Planned")
@@ -104,7 +106,9 @@ class Lesson(AuditedModel):
     )
     rescheduled_to_date = models.DateField(_("rescheduled to date"), null=True, blank=True)
     rescheduled_to_time = models.TimeField(_("rescheduled to time"), null=True, blank=True)
-    billing_month = models.DateField(_("billing month"), null=True, blank=True)
+    # The first day of the month the lesson is billed in (set by ``open_month``;
+    # a rescheduled lesson keeps it, Q-05).
+    billing_month = models.DateField(_("billing month"))
     # Set only by ``apps.attendance.billing.assign_billability``.
     is_billable = models.BooleanField(_("billable"), default=True)
 
@@ -162,9 +166,24 @@ class Lesson(AuditedModel):
                 raise ValidationError(
                     {"rescheduled_to_date": gettext("Choose a new date or time for the lesson.")}
                 )
+            self._validate_new_date(self.rescheduled_to_date)
         else:
             self.rescheduled_to_date = None
             self.rescheduled_to_time = None
+
+    def _validate_new_date(self, day: datetime.date) -> None:
+        """A lesson moves only within the CRM's years and its group's course dates."""
+        if not supported(day):
+            raise ValidationError({"rescheduled_to_date": out_of_range_message()})
+        group = self.group
+        if day < group.start_date or (group.end_date is not None and day > group.end_date):
+            end = f"{group.end_date:%d.%m.%Y}" if group.end_date else "…"
+            raise ValidationError(
+                {
+                    "rescheduled_to_date": gettext("The course runs %(start)s – %(end)s.")
+                    % {"start": f"{group.start_date:%d.%m.%Y}", "end": end}
+                }
+            )
 
 
 def enrollment_covers(enrollment: Enrollment, day: datetime.date) -> bool:
