@@ -1626,3 +1626,94 @@ def test_nobody_to_charge_is_not_everyone_charged_S7_API_20(client, world):
     from django.utils.translation import gettext
 
     assert texts[0] != gettext(everyone) % {"month": "09.2026"}
+
+
+# --- review round 4 ---------------------------------------------------------------
+
+
+def test_restore_refusal_points_to_a_way_that_works_S7_OOD_21(client, world):
+    """The refusal says «charge the month again»; doing so gives October
+    without the trial, and the student keeps one live trial."""
+    from django.utils.translation import gettext
+
+    manager, admin = world["manager"], world["admin"]
+    enrollment, october = _october_trial_then_september_first(world)
+    services.archive_charge(october, reason="Ошибка", by=manager)
+    services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    client.force_login(admin)
+    response = client.post(reverse("billing:charge_restore", args=[october.pk]), follow=True)
+    advice = gettext(
+        "The trial lesson is already in the charge for %(month)s. "
+        "Charge %(this)s again instead of restoring."
+    ) % {"month": "09.2026", "this": "10.2026"}
+    assert any(advice in str(m) for m in response.context["messages"])
+    again = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    # All October lessons are on or after the start (02.10): 12, without the trial.
+    assert (again.trial, again.lessons) == (False, 12)
+    assert Charge.objects.filter(enrollment__student=enrollment.student, trial=True).count() == 1
+
+
+def _cancel_message(client, charge):
+    response = client.post(
+        reverse("billing:charge_archive", args=[charge.pk]),
+        {"archive_reason": "Ошибка"},
+        follow=True,
+    )
+    return [str(m) for m in response.context["messages"]]
+
+
+def test_freed_trial_names_the_first_billing_month_S7_OOD_22(client, world):
+    """Only later months are charged: the hint names September, the first
+    billing month, and says to charge it — not the earliest charge left."""
+    from django.utils.translation import gettext
+
+    manager, group = world["manager"], world["group"]
+    attendance.open_month(group, year=2026, month=11, by=manager)
+    enrollment, october = _october_trial_then_september_first(world)
+    november = D(2026, 11, 1)
+    services.charge_enrollment(enrollment, billing_month=november, by=manager)
+    client.force_login(manager)
+    texts = _cancel_message(client, october)
+    assert gettext("The trial lesson is freed: charge %(month)s.") % {"month": "09.2026"} in texts
+
+
+def test_freed_trial_says_recalculate_when_the_month_is_charged_S7_OOD_22(client, world):
+    from django.utils.translation import gettext
+
+    manager = world["manager"]
+    enrollment, october = _october_trial_then_september_first(world)
+    services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    client.force_login(manager)
+    texts = _cancel_message(client, october)
+    expected = gettext("The trial lesson is freed: recalculate %(month)s.") % {"month": "09.2026"}
+    assert expected in texts
+
+
+def test_restore_is_refused_on_an_archived_enrollment_S7_OOD_23(world):
+    """The trial moved to the student's other enrollment once the first one
+    was archived; its old charge cannot come back."""
+    manager, admin = world["manager"], world["admin"]
+    pupil = world["student"](studied_before=False)
+    first = world["enrol"](pupil)
+    old = services.charge_enrollment(first, billing_month=SEPTEMBER, by=manager)
+    services.archive_charge(old, reason="Не тот ученик", by=manager)
+    first.archive(by=manager)
+    other = world["make_group"](weekdays=TTS)
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    second = world["enrol"](pupil, group=other, start=D(2026, 9, 1))
+    assert services.charge_enrollment(second, billing_month=SEPTEMBER, by=manager).trial
+    with pytest.raises(ValidationError):
+        services.restore_charge(old, by=admin)
+    assert Charge.all_objects.get(pk=old.pk).is_archived
+
+
+def test_cancel_forms_go_back_with_back_not_cancel_S7_OOD_24(client, billed):
+    from django.utils.translation import gettext
+
+    client.force_login(billed["manager"])
+    page = client.get(reverse("billing:charge_archive", args=[billed["charge"].pk]))
+    content = page.content.decode()
+    assert f'class="btn">{gettext("Back")}</a>' in content
+    assert f'class="btn">{gettext("Cancel")}</a>' not in content
+    other_form = client.get(reverse("billing:student_payment", args=[billed["pupil"].pk]))
+    assert f'class="btn">{gettext("Cancel")}</a>' in other_form.content.decode()

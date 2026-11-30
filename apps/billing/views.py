@@ -382,22 +382,23 @@ class ArchiveChargeView(ChargeFormView):
             add_validation_error(form, error)
             return self.form_invalid(form)
         messages.success(self.request, _("Charge cancelled."))
-        if cancelled.trial:
+        if cancelled.charge.trial:
             self.report_freed_trial(cancelled)
         return HttpResponseRedirect(self.get_success_url())
 
-    def report_freed_trial(self, cancelled: Charge) -> None:
-        """The trial lesson is free again: say which month should take it (S7-API-16)."""
-        first = (
-            Charge.objects.filter(enrollment_id=cancelled.enrollment_id)
-            .order_by("billing_month", "pk")
-            .first()
-        )
-        if first is None:
+    def report_freed_trial(self, cancelled: services.ArchivedCharge) -> None:
+        """The trial lesson is free again: say which month should take it —
+        the first billing month the service found (S7-API-16, S7-OOD-22)."""
+        month = cancelled.trial_month
+        if month is None:
             message = _("The trial lesson is freed: the next charge of the student will take it.")
+        elif cancelled.trial_month_charged:
+            message = _("The trial lesson is freed: recalculate %(month)s.") % {
+                "month": f"{month:%m.%Y}"
+            }
         else:
-            message = _("The trial lesson is freed: recalculate the first month (%(month)s).") % {
-                "month": f"{first.billing_month:%m.%Y}"
+            message = _("The trial lesson is freed: charge %(month)s.") % {
+                "month": f"{month:%m.%Y}"
             }
         messages.info(self.request, message)
 

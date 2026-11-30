@@ -7,6 +7,7 @@
 - HTMX + Alpine + Tailwind v4. CSS собирается `npm run build` из `static/src/input.css` в `static/css/app.css` (собранный файл коммитится: на сервере нет Node).
 - Иконки — Tabler, **локально**: `npm run vendor` копирует нужные SVG в `static/icons/`, в шаблоне `{% load ui %}{% icon "name" "size-4" %}`. Новую иконку добавить в список в `scripts/copy-vendor.mjs`.
 - i18n: ru и en. Строки — `gettext`/`gettext_lazy`/`{% translate %}`; русский перевод вписывать руками в `locale/ru/LC_MESSAGES/django.po` (без fuzzy), потом `compilemessages` в Docker.
+  Строки собирать без тестов: `docker compose exec -T web uv run python manage.py makemessages -l ru --ignore=tests/* --ignore=.venv/* --ignore=node_modules/*`.
 - Часовой пояс Asia/Tashkent. Деньги — целые суммы в сумах (`apps/core/money.py`: `format_sum`).
 - **Только локально**: никаких CDN, внешних API, облачных сервисов, Google Fonts.
 

@@ -64,6 +64,7 @@ from apps.attendance.billing import (
     has_lessons,
 )
 from apps.attendance.models import Lesson
+from apps.core.months import LAST_MONTH
 from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
 
@@ -71,6 +72,17 @@ from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
 from .rules import fill_charge, other_trial_charge, starts_within, studies_in
 
 Actor = AbstractBaseUser | None
+
+
+class ArchivedCharge(NamedTuple):
+    """What ``archive_charge`` did: the cancelled charge, and — when it had the
+    trial — the enrollment's first billing month now (which should take the
+    trial) and whether that month has a live charge to recalculate, or must
+    be charged (S7-OOD-22)."""
+
+    charge: Charge
+    trial_month: datetime.date | None = None
+    trial_month_charged: bool = False
 
 
 class ChargeRun(NamedTuple):
@@ -210,15 +222,16 @@ def recalculate_charge(charge: Charge, *, amount: int | None, reason: str, by: A
     return locked
 
 
-def archive_charge(charge: Charge, *, reason: str, by: Actor) -> Charge:
+def archive_charge(charge: Charge, *, reason: str, by: Actor) -> ArchivedCharge:
     """Cancel a charge made by mistake: archive it with ``reason`` (S7-API-01).
 
     «Cancel» is for a charge that should not exist (a wrong month, a
     duplicate). A month that took place but is forgiven or written off is a
     recalculation with a reason, not a cancellation: the history keeps why.
     The cancelled charge leaves the balance and frees its trial lesson, if
-    it had one; an administrator can restore it. Locks: enrollment, student,
-    group, the charge.
+    it had one; the result names the month that should take it now (the
+    first billing month by ``first_billing_month_for``). An administrator can
+    restore the charge. Locks: enrollment, student, group, the charge.
     """
     reason = _required_archive_reason(reason)
     with transaction.atomic():
@@ -227,19 +240,33 @@ def archive_charge(charge: Charge, *, reason: str, by: Actor) -> Charge:
         locked = _lock_live_charge(charge)
         locked.archive_reason = reason
         locked.archive(by=by)
-    return locked
+        if not locked.trial:
+            return ArchivedCharge(locked)
+        start = first_billing_month_for(
+            enrollment.group_id, enrollment.start_date, up_to=LAST_MONTH
+        )
+        month = start.billing_month
+        charged = (
+            month is not None
+            and Charge.objects.filter(enrollment=enrollment, billing_month=month).exists()
+        )
+    return ArchivedCharge(locked, month, charged)
 
 
 def restore_charge(charge: Charge, *, by: Actor) -> bool:
     """Bring a cancelled charge back (administrators, SPEC §6.1); its
     ``archive_reason`` is cleared. Refused when the month is charged again
     meanwhile, or when the charge has the trial and another live charge of
-    the student has it now (S7-OOD-16). Locks: enrollment, student, group,
-    the charge."""
+    the student has it now (S7-OOD-16) — then the way out is to charge the
+    month again, which makes a charge without the trial — or when its
+    enrollment is in the archive (S7-OOD-23). Locks: enrollment, student,
+    group, the charge."""
     with transaction.atomic():
         enrollment = _lock_owner_of(
             Charge.all_objects, charge.pk, missing=_("The charge no longer exists.")
         )
+        if enrollment.is_archived:
+            raise ValidationError(_("The enrollment is in the archive: restore it first."))
         _lock_group(enrollment.group_id, require_open=False)
         locked = Charge.all_objects.select_for_update().get(pk=charge.pk)
         if locked.is_archived and locked.trial:
@@ -247,10 +274,13 @@ def restore_charge(charge: Charge, *, by: Actor) -> bool:
             if other is not None:
                 raise ValidationError(
                     _(
-                        "The trial lesson is already in the charge for %(month)s; "
-                        "recalculate that charge first."
+                        "The trial lesson is already in the charge for %(month)s. "
+                        "Charge %(this)s again instead of restoring."
                     )
-                    % {"month": f"{other.billing_month:%m.%Y}"}
+                    % {
+                        "month": f"{other.billing_month:%m.%Y}",
+                        "this": f"{locked.billing_month:%m.%Y}",
+                    }
                 )
         return _restore_with_reason(locked, by)
 

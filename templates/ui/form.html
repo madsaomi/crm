@@ -17,7 +17,8 @@
     {% block form_extra %}{% endblock %}
     <div class="flex gap-2">
       <button type="submit" class="btn btn-primary">{% if submit_label %}{{ submit_label }}{% else %}{% translate "Save" %}{% endif %}</button>
-      <a href="{{ cancel_url|default:list_url }}" class="btn">{% translate "Cancel" %}</a>
+      {# A form whose own button is «Cancel …» (submit_label) goes back with «Back», so two «Cancel»s never stand side by side. #}
+      <a href="{{ cancel_url|default:list_url }}" class="btn">{% if submit_label %}{% translate "Back" %}{% else %}{% translate "Cancel" %}{% endif %}</a>
     </div>
   </form>
 </div>

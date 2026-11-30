@@ -108,6 +108,8 @@ def other_trial_charge(student_id: int, *, exclude_pk: int | None) -> Charge | N
 
 
 def other_trial_exists(student_id: int, *, exclude_pk: int | None) -> bool:
+    """Whether ``other_trial_charge`` finds one (``trial_applies`` asks this;
+    ``restore_charge`` needs the charge itself, to name its month)."""
     return other_trial_charge(student_id, exclude_pk=exclude_pk) is not None
 
 
