@@ -6,10 +6,15 @@ under its locks, ``tables`` to show what a charge would be.
 
 * An enrollment is charged for a billing month when its dates meet the
   month's billable lessons (``studies_in``).
-* Its first billing month is the earliest one with a billable lesson on or
-  after its start (``attendance.billing.start_billing``); there the lessons
-  before the start are not paid (``passed``) and, for a new student whose
-  first lesson is a billable one, the trial is free (``trial_applies``).
+* In any month, the billable lessons before the student's first lesson are
+  not paid (``passed``): a lesson of an earlier billing month moved past the
+  start can make that month the first one, and the next month still has
+  lessons before the start (S7-OOD-10).
+* The first billing month is the earliest one with a billable lesson on or
+  after the start (``attendance.billing.first_billing_months``). There a new
+  student whose first lesson is billable has the trial free
+  (``trial_applies``) — once: not when another charge of the student already
+  has it, whatever the order the months were charged in (S7-CA-09).
 """
 
 from __future__ import annotations
@@ -38,8 +43,7 @@ def is_first_month(billing_month: datetime.date, start: StartBilling) -> bool:
     """Whether ``billing_month`` is the enrollment's first billing month (S7-CA-02).
 
     By the lessons' billing months, not the calendar: a lesson moved into the
-    next month stays in its own billing month (Q-05), so no student gets a
-    first month twice.
+    next month stays in its own billing month (Q-05).
     """
     return start.billing_month == billing_month
 
@@ -53,6 +57,18 @@ def passed(enrollment: Enrollment, lessons: Iterable[Lesson]) -> int:
     (both by ``apps.attendance.billing``).
     """
     return sum(1 for lesson in lessons if lesson.effective_on < enrollment.start_date)
+
+
+def starts_within(
+    enrollment: Enrollment,
+    billing_month: datetime.date,
+    lessons: Sequence[Lesson],
+    start: StartBilling,
+) -> bool:
+    """Whether the student joins during this month: its first billing month,
+    or a month with lessons before the start (S7-OOD-10). A transfer is not
+    charged automatically for such a month (ASSUMPTION(Q-09))."""
+    return is_first_month(billing_month, start) or passed(enrollment, lessons) > 0
 
 
 def has_trial(enrollment: Enrollment) -> bool:
@@ -78,17 +94,23 @@ def has_trial(enrollment: Enrollment) -> bool:
     return earlier is None or earlier > (enrollment.start_date, enrollment.pk)
 
 
-def trial_applies(
-    enrollment: Enrollment, billing_month: datetime.date, start: StartBilling
-) -> bool:
-    """The trial lesson is taken off the first billing month — when the
-    student's first lesson is a billable one. A first lesson that is the
-    month's «extra» lesson (Q-04) is free anyway: it was the trial."""
-    return (
-        is_first_month(billing_month, start)
-        and start.first_lesson_billable
-        and has_trial(enrollment)
-    )
+def trial_applies(charge: Charge, enrollment: Enrollment, start: StartBilling) -> bool:
+    """Whether ``charge`` takes the trial lesson off.
+
+    In the first billing month, for a student who may have a trial, whose
+    first lesson is billable (ASSUMPTION(Q-15): a first lesson that is a
+    month's unbilled «extra» lesson is free anyway — it was the trial), and
+    only when no other charge of the student (not archived) has the trial
+    already (S7-CA-09). The callers hold the student's lock.
+    """
+    if not (is_first_month(charge.billing_month, start) and start.first_lesson_billable):
+        return False
+    if not has_trial(enrollment):
+        return False
+    other_trials = Charge.objects.filter(enrollment__student_id=enrollment.student_id, trial=True)
+    if charge.pk is not None:
+        other_trials = other_trials.exclude(pk=charge.pk)
+    return not other_trials.exists()
 
 
 def fill_charge(
@@ -102,10 +124,9 @@ def fill_charge(
 ) -> None:
     """Compute ``charge`` (its ``billing_month`` set) by the rule: price,
     lessons paid, trial, the discount's snapshot, and the sums."""
-    first = is_first_month(charge.billing_month, start)
-    trial = first and trial_applies(enrollment, charge.billing_month, start)
+    trial = trial_applies(charge, enrollment, start)
     charge.base_price = group.monthly_price
-    charge.lessons = billable_count(passed=passed(enrollment, lessons) if first else 0, trial=trial)
+    charge.lessons = billable_count(passed=passed(enrollment, lessons), trial=trial)
     charge.trial = trial
     charge.discount_kind = discount.kind if discount else ""
     charge.discount_percent = discount.percent if discount else None

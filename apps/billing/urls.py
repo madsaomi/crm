@@ -34,9 +34,9 @@ urlpatterns = [
         views.RecalculateChargeView.as_view(),
         name="charge_recalculate",
     ),
-    path("charges/<int:pk>/cancel/", views.ArchiveChargeView.as_view(), name="charge_archive"),
+    path("charges/<int:pk>/archive/", views.ArchiveChargeView.as_view(), name="charge_archive"),
     path("charges/<int:pk>/restore/", views.ChargeRestoreView.as_view(), name="charge_restore"),
-    path("payments/<int:pk>/cancel/", views.ArchivePaymentView.as_view(), name="payment_archive"),
+    path("payments/<int:pk>/archive/", views.ArchivePaymentView.as_view(), name="payment_archive"),
     path("payments/<int:pk>/restore/", views.PaymentRestoreView.as_view(), name="payment_restore"),
     path(
         "students/<int:pk>/payments/new/",

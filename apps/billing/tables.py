@@ -15,7 +15,7 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
-from apps.attendance.billing import billable_lessons, has_lessons, start_billing
+from apps.attendance.billing import billable_lessons, first_billing_months, has_lessons
 from apps.core.money import format_sum
 from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
@@ -25,7 +25,7 @@ from . import links
 from .balances import Balance, student_balance
 from .discounts import family_discount_notices
 from .models import Charge, Discount, Payment
-from .rules import is_first_month, studies_in
+from .rules import starts_within, studies_in
 
 Action = tuple[RowAction, str]
 
@@ -38,7 +38,13 @@ def _recalculate(charge: Charge) -> Action:
     return RECALCULATE, RECALCULATE.url(charge)
 
 
-def _cancel(label, url: str) -> Action:
+def _charge_actions(charge: Charge) -> list[Action]:
+    """A live charge: recalculate it, or cancel it (a mistake)."""
+    return [_recalculate(charge), _cancel(links.archive_charge_url(charge.pk))]
+
+
+def _cancel(url: str) -> Action:
+    label = pgettext_lazy("money row action", "Cancel")
     return RowAction(label=label, url_for=lambda _row: url, style="btn btn-danger"), url
 
 
@@ -58,7 +64,10 @@ class GroupChargesTable:
     is_open: bool
     all_cancelled: bool = False
     rows: list[dict[str, Any]] = field(default_factory=list)
+    # Not charged yet: «Charge the month» would charge these…
     missing: int = 0
+    # …but not these: transfers joining this month, charged one by one (Q-09, S7-API-12).
+    transfers_missing: int = 0
     total: int = 0
 
     @property
@@ -72,8 +81,9 @@ def group_charges_table(
     """The enrollments of ``group`` studying in ``month`` and their charges.
 
     A row without a charge offers «Charge» (an open group only); a charge
-    offers «Recalculate» (by hand also in an archived group); a transfer in
-    its first month is flagged (ASSUMPTION(Q-09): charged only explicitly).
+    offers «Recalculate» (by hand also in an archived group) and «Cancel». A
+    transfer joining this month is flagged and counted apart from ``missing``
+    (ASSUMPTION(Q-09): charged only explicitly; S7-API-12).
     """
     lessons = list(billable_lessons(group.pk, month))
     if not lessons:
@@ -88,7 +98,7 @@ def group_charges_table(
         .order_by("student__last_name", "student__first_name", "pk")
         if studies_in(enrollment, lessons)
     ]
-    starts = start_billing(group.pk, {e.start_date for e in enrollments})
+    starts = first_billing_months(group.pk, {e.start_date for e in enrollments}, up_to=month)
     charges = {
         charge.enrollment_id: charge
         for charge in Charge.objects.filter(enrollment__in=enrollments, billing_month=month)
@@ -96,23 +106,27 @@ def group_charges_table(
     can_charge = can_change and not group.is_archived
     for enrollment in enrollments:
         charge = charges.get(enrollment.pk)
-        if charge is None:
-            table.missing += 1
-        else:
+        is_transfer = bool(enrollment.transferred_from_id) and starts_within(
+            enrollment, month, lessons, starts[enrollment.start_date]
+        )
+        if charge is not None:
             table.total += charge.amount
+        elif is_transfer:
+            table.transfers_missing += 1
+        else:
+            table.missing += 1
         table.rows.append(
             {
                 "enrollment": enrollment,
                 "student": enrollment.student,
                 "charge": charge,
-                "is_transfer": bool(enrollment.transferred_from_id)
-                and is_first_month(month, starts[enrollment.start_date]),
+                "is_transfer": is_transfer,
                 "charge_url": (
                     links.charge_enrollment_url(enrollment.pk)
                     if can_charge and charge is None
                     else None
                 ),
-                "actions": [_recalculate(charge)] if can_change and charge else [],
+                "actions": _charge_actions(charge) if can_change and charge else [],
             }
         )
     return table
@@ -167,12 +181,7 @@ def student_money(
             if can_restore:
                 actions.append(_restore(links.restore_charge_url(charge.pk)))
         elif can_change:
-            actions.append(_recalculate(charge))
-            actions.append(
-                _cancel(
-                    pgettext_lazy("money row action", "Cancel"), links.archive_charge_url(charge.pk)
-                )
-            )
+            actions.extend(_charge_actions(charge))
         charge_rows.append({"charge": charge, "actions": actions})
     payment_rows = []
     for payment in (
@@ -185,12 +194,7 @@ def student_money(
             if can_restore:
                 actions.append(_restore(links.restore_payment_url(payment.pk)))
         elif can_change:
-            actions.append(
-                _cancel(
-                    pgettext_lazy("money row action", "Cancel"),
-                    links.archive_payment_url(payment.pk),
-                )
-            )
+            actions.append(_cancel(links.archive_payment_url(payment.pk)))
         payment_rows.append({"payment": payment, "actions": actions})
     return StudentMoney(
         balance=student_balance(student),

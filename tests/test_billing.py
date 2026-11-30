@@ -16,13 +16,19 @@ from django.urls import reverse
 from apps.accounts.roles import Role
 from apps.attendance import services as attendance
 from apps.attendance.models import Lesson
-from apps.billing import services
+from apps.billing import links, services
 from apps.billing.balances import student_balance, with_balance
-from apps.billing.calculation import DiscountTerms, billable_count, month_amount, round_sum
+from apps.billing.calculation import (
+    DiscountTerms,
+    billable_count,
+    month_amount,
+    round_thousands,
+)
 from apps.billing.card_regions import group_billing_region, student_billing_region
 from apps.billing.discounts import family_discount_notice, qualifies_for_family_discount
 from apps.billing.models import Charge, Discount, DiscountKind, Payment, PaymentMethod
 from apps.billing.policy import history_withheld_fields
+from apps.billing.tables import group_charges_table
 from apps.catalog.models import Branch, Direction, Level, Room
 from apps.core.money import format_sum
 from apps.groups.models import Group
@@ -134,17 +140,21 @@ def charge_one(world, start, *, studied_before=True, last="Иванов"):
         (0, 0),
     ],
 )
-def test_round_sum_follows_spec_examples(amount, rounded):
-    from decimal import Decimal
+def test_rounding_follows_spec_examples_S7_CA_13(amount, rounded):
+    """Through the working path: a full month at ``amount`` is ``amount`` rounded."""
+    assert month_amount(amount, 12) == rounded
 
-    assert round_sum(Decimal(amount)) == rounded
+
+@pytest.mark.parametrize(
+    ("thousands", "rounded"), [(400, 400_000), (404, 400_000), (405, 405_000), (406, 410_000)]
+)
+def test_round_thousands(thousands, rounded):
+    assert round_thousands(thousands) == rounded
 
 
-def test_round_sum_takes_decimal_fractions_without_float():
-    from decimal import Decimal
-
-    assert round_sum(Decimal(690_000) / 12 * 7) == 400_000
-    assert round_sum(Decimal("405999.99")) == 405_000
+def test_partial_month_rounds_the_spec_example_and_q02():
+    assert month_amount(690_000, 7) == 400_000  # 402 500
+    assert month_amount(811_000, 6) == 405_000  # 405 500 → 405 (Q-02)
 
 
 def test_spec_example_690_over_12_times_7():
@@ -1310,3 +1320,160 @@ def test_withheld_fields_are_every_stored_field_S7_OOD_05(make_user):
     withheld = history_withheld_fields(teacher)
     for model in (Charge, Discount, Payment):
         assert withheld[model] == {field.name for field in model._meta.concrete_fields}
+
+
+# --- review round 2 ---------------------------------------------------------------
+
+
+def _move_last_september_lesson_to(world, day):
+    """Cancel 02.09 and move 28.09 to ``day`` in October: it stays billable in September."""
+    manager, group = world["manager"], world["group"]
+    attendance.cancel_lesson(Lesson.objects.get(group=group, date=SEPT_LESSONS[0]), by=manager)
+    moved = Lesson.objects.get(group=group, date=SEPT_LESSONS[-1])
+    attendance.reschedule_lesson(moved, rescheduled_to_date=day, by=manager)
+    moved.refresh_from_db()
+    assert moved.is_billable and moved.billing_month == SEPTEMBER
+    return moved
+
+
+def test_lessons_before_the_start_are_not_charged_in_a_later_month_S7_OOD_10(world):
+    """September is the first month (its lesson moved to 06.10); October still
+    has 02.10 before the start on 05.10: 11 lessons, no trial."""
+    manager, group = world["manager"], world["group"]
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    _move_last_september_lesson_to(world, D(2026, 10, 6))
+    enrollment = world["enrol"](world["student"](), start=D(2026, 10, 5))
+    september = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    october = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert (september.lessons, september.trial) == (1, False)
+    assert (october.lessons, october.trial) == (11, False)
+
+
+def test_transfer_with_lessons_before_its_start_is_left_for_the_manager_S7_OOD_10(world):
+    manager, group = world["manager"], world["group"]
+    other = world["make_group"](weekdays=TTS, start_time=T(14, 0))
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    _move_last_september_lesson_to(world, D(2026, 10, 6))
+    old = world["enrol"](world["student"](), group=other, start=D(2026, 9, 1))
+    new = transfer(old, group, start_date=D(2026, 10, 5), by=manager)
+    october = services.charge_month(group, billing_month=OCTOBER, by=manager)
+    assert october.transfers == [new]
+    table = group_charges_table(group, OCTOBER, can_change=True)
+    row = next(r for r in table.rows if r["enrollment"].pk == new.pk)
+    assert row["is_transfer"]
+
+
+def test_trial_is_granted_once_whatever_the_order_S7_CA_09(world):
+    """October is charged first with the trial; a later move makes September the
+    first month too: September gets no second trial."""
+    manager, group = world["manager"], world["group"]
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    enrollment = world["enrol"](world["student"](studied_before=False), start=D(2026, 10, 2))
+    october = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert (october.trial, october.lessons) == (True, 11)
+    _move_last_september_lesson_to(world, D(2026, 10, 6))
+    september = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    assert (september.trial, september.lessons) == (False, 1)
+    assert Charge.objects.filter(enrollment=enrollment, trial=True).count() == 1
+
+
+def test_a_cancelled_trial_charge_frees_the_trial(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"](studied_before=False))
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    services.archive_charge(charge, reason="Ошибка", by=manager)
+    again = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    assert again.trial is True
+
+
+def test_first_billing_months_look_up_to_the_month_asked_S7_OOD_11(world):
+    from apps.attendance.billing import first_billing_month_for
+
+    group = world["group"]
+    attendance.open_month(group, year=2026, month=10, by=world["manager"])
+    upto_september = first_billing_month_for(group.pk, EXTRA_LESSON, up_to=SEPTEMBER)
+    upto_october = first_billing_month_for(group.pk, EXTRA_LESSON, up_to=OCTOBER)
+    assert upto_september.billing_month is None
+    assert upto_october.billing_month == OCTOBER
+    # ASSUMPTION(Q-15): the first lesson (30.09) is the unbilled «extra» one.
+    assert upto_october.first_lesson_billable is False
+
+
+def test_restore_goes_through_services_and_clears_the_reason_S7_OOD_12(client, billed):
+    manager, admin = billed["manager"], billed["admin"]
+    services.archive_charge(billed["charge"], reason="Лишнее", by=manager)
+    services.archive_payment(billed["payment"], reason="Ошибка", by=manager)
+    client.force_login(admin)
+    for name, row in (("charge_restore", billed["charge"]), ("payment_restore", billed["payment"])):
+        response = client.post(reverse(f"billing:{name}", args=[row.pk]), HTTP_HX_REQUEST="true")
+        assert "HX-Redirect" in response
+        row.refresh_from_db()
+        assert not row.is_archived and row.archive_reason == ""
+    assert services.restore_charge(billed["charge"], by=admin) is False
+
+
+def test_remove_discount_refusal_is_a_message_not_a_500_S7_OOD_14(client, billed, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise ValidationError({"enrollment": "Зачисление в архиве."})
+
+    monkeypatch.setattr(services, "remove_discount", refuse)
+    client.force_login(billed["manager"])
+    path = reverse("billing:enrollment_discount_remove", args=[billed["enrollment"].pk])
+    response = client.post(path, follow=True)
+    assert response.status_code == 200
+    assert [str(m) for m in response.context["messages"]] == ["Зачисление в архиве."]
+
+
+def test_waiting_transfers_are_counted_apart_S7_API_12(client, world):
+    manager, group = world["manager"], world["group"]
+    other = world["make_group"](weekdays=TTS, start_time=T(14, 0))
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    old = world["enrol"](world["student"]())
+    transfer(old, other, start_date=D(2026, 9, 15), by=manager)
+    table = group_charges_table(other, SEPTEMBER, can_change=True)
+    assert (table.missing, table.transfers_missing) == (0, 1)
+    client.force_login(manager)
+    response = client.post(
+        reverse("billing:group_charge_month", args=[other.pk]),
+        {"billing_month": "2026-09"},
+        follow=True,
+    )
+    texts = [str(m) for m in response.context["messages"]]
+    assert len(texts) == 1 and "Иванов" in texts[0]
+    page = client.get(links.group_charges_url(other.pk, SEPTEMBER)).content.decode()
+    assert links.charge_month_url(other.pk) not in page
+    assert group.pk != other.pk
+
+
+def test_archived_group_has_no_charge_buttons_S7_API_14(client, billed):
+    group = billed["group"]
+    group.archive(by=billed["manager"])
+    client.force_login(billed["manager"])
+    page = client.get(links.group_charges_url(group.pk, SEPTEMBER)).content.decode()
+    assert links.charge_month_url(group.pk) not in page
+    assert links.charge_enrollment_url(billed["fresh"].pk) not in page
+    assert links.archive_charge_url(billed["charge"].pk) in page
+
+
+def test_group_table_offers_cancel_next_to_recalculate(client, billed):
+    client.force_login(billed["manager"])
+    page = client.get(links.group_charges_url(billed["group"].pk, SEPTEMBER)).content.decode()
+    assert links.recalculate_url(billed["charge"].pk) in page
+    assert links.archive_charge_url(billed["charge"].pk) in page
+
+
+def test_debtors_query_count_with_an_archived_debtor(client, world):
+    manager = world["manager"]
+    client.force_login(manager)
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(reverse("billing:debtor_list")).status_code == 200
+        return len(queries)
+
+    _debtor(world, "Один")
+    _debtor(world, "Архивный").archive(by=manager)
+    few = count()
+    for index in range(4):
+        _debtor(world, f"Ещё{index}").archive(by=manager)
+    assert count() == few

@@ -191,7 +191,7 @@ class ChargeMonthView(ChargeActionMixin, GroupScreen, WriteRequiredMixin, View):
                     _("Charged for %(month)s: %(count)s student(s).")
                     % {"month": label, "count": len(run.created)},
                 )
-            else:
+            elif not run.transfers:  # «everyone» would be untrue while transfers wait (S7-API-12)
                 messages.info(
                     request, _("Everyone is already charged for %(month)s.") % {"month": label}
                 )
@@ -443,8 +443,13 @@ class RemoveDiscountView(EnrollmentScreen, WriteRequiredMixin, View):
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         enrollment = self.enrollment
-        if services.remove_discount(enrollment, by=request.user):
-            messages.success(request, _("Discount removed."))
+        try:
+            removed = services.remove_discount(enrollment, by=request.user)
+        except ValidationError as error:  # e.g. the enrollment archived meanwhile (S7-OOD-14)
+            _report_refusal(request, error)
+        else:
+            if removed:
+                messages.success(request, _("Discount removed."))
         return _go_back(request, enrollment.student.get_absolute_url())
 
 
@@ -526,19 +531,23 @@ class ArchivePaymentView(BillingFormView):
 # --- restoring (administrators) ----------------------------------------------------
 
 
-class _MoneyRestoreView(BillingSection, RestoreView):
-    """The shared ``RestoreView`` for a cancelled money row; back to the card (``next``)."""
+class ChargeRestoreView(BillingSection, RestoreView):
+    """The shared ``RestoreView`` (administrators) through ``services.restore_charge``,
+    which locks in order and clears the reason (S7-OOD-12); back to the card (``next``)."""
 
-    def get_queryset(self) -> QuerySet:
-        return self.model.all_objects.all()
-
-
-class ChargeRestoreView(_MoneyRestoreView):
     model: type[Model] = Charge
 
+    def restore_record(self, obj: Charge) -> bool:
+        return services.restore_charge(obj, by=self.request.user)
 
-class PaymentRestoreView(_MoneyRestoreView):
+
+class PaymentRestoreView(BillingSection, RestoreView):
+    """As ``ChargeRestoreView``, through ``services.restore_payment``."""
+
     model: type[Model] = Payment
+
+    def restore_record(self, obj: Payment) -> bool:
+        return services.restore_payment(obj, by=self.request.user)
 
 
 # --- debtors ----------------------------------------------------------------------

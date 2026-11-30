@@ -134,15 +134,21 @@ class Discount(AuditedModel):
             raise ValidationError(errors)
 
 
-class ArchivedWithReason:
-    """Archiving saves ``archive_reason`` with the archive state, in one
-    history row (``apps.billing.services.archive_charge`` / ``archive_payment``)."""
+class ArchivedWithReason(AuditedModel):
+    """A money row cancelled with a reason (S7-OOD-13): archiving and restoring
+    save ``archive_reason`` with the archive state, in one history row
+    (``services.archive_charge`` / ``archive_payment`` and the restores)."""
+
+    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
+
+    class Meta(AuditedModel.Meta):
+        abstract = True
 
     def _archive_update_fields(self) -> list[str]:
         return [*super()._archive_update_fields(), "archive_reason"]
 
 
-class Charge(ArchivedWithReason, AuditedModel):
+class Charge(ArchivedWithReason):
     """What an enrollment owes for one billing month (SPEC §5.8).
 
     Keeps how the sum was made: the group's price then, the number of
@@ -171,7 +177,6 @@ class Charge(ArchivedWithReason, AuditedModel):
     calculated_amount = models.PositiveIntegerField(_("calculated sum, UZS"))
     amount = models.PositiveIntegerField(_("sum, UZS"))
     reason = models.CharField(_("reason for recalculation"), max_length=200, blank=True)
-    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
 
     history_formatters = {
         "billing_month": _month_label,
@@ -181,7 +186,7 @@ class Charge(ArchivedWithReason, AuditedModel):
         "amount": format_sum,
     }
 
-    class Meta(AuditedModel.Meta):
+    class Meta(ArchivedWithReason.Meta):
         verbose_name = _("charge")
         verbose_name_plural = _("charges")
         ordering = ["billing_month", "pk"]
@@ -230,7 +235,7 @@ class PaymentMethod(models.TextChoices):
     PAYME = "payme", "Payme"
 
 
-class Payment(ArchivedWithReason, AuditedModel):
+class Payment(ArchivedWithReason):
     """Money a student paid, entered by hand (no online integrations, SPEC §5.8)."""
 
     student = models.ForeignKey(
@@ -246,12 +251,11 @@ class Payment(ArchivedWithReason, AuditedModel):
         related_name="+",
     )
     comment = models.CharField(_("comment"), max_length=200, blank=True)
-    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
 
     history_formatters = {"amount": format_sum}
     history_hidden_fields = ("student",)
 
-    class Meta(AuditedModel.Meta):
+    class Meta(ArchivedWithReason.Meta):
         verbose_name = _("payment")
         verbose_name_plural = _("payments")
         ordering = ["-paid_on", "-pk"]

@@ -21,13 +21,17 @@ the next type (never enrollment by enrollment).
   discount, the charge. By the rule again (the current price, lessons and
   discount; not in an archived group) or to a sum the manager gives (also
   in an archived group); a reason is required.
-* ``archive_charge``: the enrollment, its student, the group, the charge.
+* ``archive_charge`` / ``restore_charge``: the enrollment, its student, the
+  group, the charge.
 * ``set_discount`` / ``remove_discount``: the enrollment, its discount.
 * ``register_payment``: the student (also archived, ASSUMPTION(Q-14)).
-* ``archive_payment``: the student, the payment.
+* ``archive_payment`` / ``restore_payment``: the student, the payment.
 
-Archiving a charge or a payment (a mistake) needs a reason, kept on the row;
-archived rows do not count in the balance; administrators restore them.
+Archiving a charge or a payment (a mistake; «cancel» on the screens) needs a
+reason, kept on the row; archived rows do not count in the balance;
+administrators restore them, which clears the reason. A trial lesson is
+granted once per student: ``rules.trial_applies`` looks at the student's
+other charges, under the student's lock.
 
 The billable lessons are read, not locked, after the group lock: every
 writer of their flags (``apps.attendance.services``) holds that lock, so the
@@ -53,13 +57,18 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 
-from apps.attendance.billing import billable_lessons, has_lessons, start_billing
+from apps.attendance.billing import (
+    billable_lessons,
+    first_billing_month_for,
+    first_billing_months,
+    has_lessons,
+)
 from apps.attendance.models import Lesson
 from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
 
 from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
-from .rules import fill_charge, is_first_month, studies_in
+from .rules import fill_charge, starts_within, studies_in
 
 Actor = AbstractBaseUser | None
 
@@ -91,7 +100,9 @@ def charge_month(group: Group, *, billing_month: datetime.date, by: Actor) -> Ch
         locked_group = _lock_group(group.pk, require_open=True)
         lessons = _month_lessons(locked_group, billing_month)
         charged = [e for e in enrollments if studies_in(e, lessons)]
-        starts = start_billing(locked_group.pk, {e.start_date for e in charged})
+        starts = first_billing_months(
+            locked_group.pk, {e.start_date for e in charged}, up_to=billing_month
+        )
         discounts = _lock_discounts(charged)
         existing = {
             charge.enrollment_id
@@ -104,9 +115,11 @@ def charge_month(group: Group, *, billing_month: datetime.date, by: Actor) -> Ch
             if enrollment.pk in existing:
                 continue
             start = starts[enrollment.start_date]
-            # ASSUMPTION(Q-09): a transfer is not charged for its first month
-            # automatically; the manager charges it explicitly if needed.
-            if enrollment.transferred_from_id and is_first_month(billing_month, start):
+            # ASSUMPTION(Q-09): a transfer is not charged for the month it joins
+            # in automatically; the manager charges it explicitly if needed.
+            if enrollment.transferred_from_id and starts_within(
+                enrollment, billing_month, lessons, start
+            ):
                 transfers.append(enrollment)
                 continue
             enrollment.student = students[enrollment.student_id]
@@ -151,7 +164,7 @@ def charge_enrollment(enrollment: Enrollment, *, billing_month: datetime.date, b
             group=group,
             lessons=lessons,
             discount=discount,
-            start=start_billing(group.pk, [locked.start_date])[locked.start_date],
+            start=first_billing_month_for(group.pk, locked.start_date, up_to=billing_month),
         )
         charge.full_clean()
         charge.save_as(by)
@@ -185,7 +198,9 @@ def recalculate_charge(charge: Charge, *, amount: int | None, reason: str, by: A
                 group=group,
                 lessons=lessons,
                 discount=discount,
-                start=start_billing(group.pk, [enrollment.start_date])[enrollment.start_date],
+                start=first_billing_month_for(
+                    group.pk, enrollment.start_date, up_to=locked.billing_month
+                ),
             )
         else:
             locked.amount = amount
@@ -209,6 +224,17 @@ def archive_charge(charge: Charge, *, reason: str, by: Actor) -> Charge:
         locked.archive_reason = reason
         locked.archive(by=by)
     return locked
+
+
+def restore_charge(charge: Charge, *, by: Actor) -> bool:
+    """Bring a cancelled charge back (administrators, SPEC §6.1); its
+    ``archive_reason`` is cleared. Refused when the month is charged again
+    meanwhile. Locks: enrollment, student, group, the charge."""
+    with transaction.atomic():
+        enrollment = _lock_owner_of(Charge.all_objects, charge.pk)
+        _lock_group(enrollment.group_id, require_open=False)
+        locked = Charge.all_objects.select_for_update().get(pk=charge.pk)
+        return _restore_with_reason(locked, by)
 
 
 # --- discounts --------------------------------------------------------------
@@ -303,7 +329,31 @@ def archive_payment(payment: Payment, *, reason: str, by: Actor) -> Payment:
     return locked
 
 
+def restore_payment(payment: Payment, *, by: Actor) -> bool:
+    """Bring a cancelled payment back (administrators); its ``archive_reason``
+    is cleared. Locks: the student, the payment."""
+    with transaction.atomic():
+        student_id = Payment.all_objects.filter(pk=payment.pk).values_list("student_id", flat=True)
+        _lock_students(list(student_id))
+        locked = Payment.all_objects.select_for_update().get(pk=payment.pk)
+        return _restore_with_reason(locked, by)
+
+
 # --- helpers ----------------------------------------------------------------
+
+
+def _restore_with_reason(row: Charge | Payment, by: Actor) -> bool:
+    """``restore()`` that clears the reason in the same history row; on a
+    refusal (a clash) the row stays archived with its reason."""
+    if not row.is_archived:
+        return False
+    reason = row.archive_reason
+    row.archive_reason = ""
+    try:
+        return row.restore(by=by)
+    except ValidationError:
+        row.archive_reason = reason
+        raise
 
 
 def _month_lessons(group: Group, billing_month: datetime.date) -> list[Lesson]:
@@ -363,8 +413,13 @@ def _lock_charge(enrollment: Enrollment, billing_month: datetime.date) -> Charge
 
 
 def _lock_charge_owner(charge: Charge) -> Enrollment:
-    """Lock the enrollment of ``charge`` and its student (they come first in the order)."""
-    stored = Charge.objects.filter(pk=charge.pk).values("enrollment_id").first()
+    """Lock the enrollment of a live ``charge`` and its student (first in the order)."""
+    return _lock_owner_of(Charge.objects, charge.pk)
+
+
+def _lock_owner_of(charges, pk: int) -> Enrollment:
+    """Lock the enrollment of the charge ``pk`` (looked up in ``charges``) and its student."""
+    stored = charges.filter(pk=pk).values("enrollment_id").first()
     if stored is None:
         raise ValidationError(_("The charge is in the archive."))
     enrollment = Enrollment.all_objects.select_for_update().get(pk=stored["enrollment_id"])

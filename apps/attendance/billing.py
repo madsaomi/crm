@@ -71,33 +71,36 @@ def has_lessons(group_id: int, billing_month: datetime.date) -> bool:
 
 @dataclass(frozen=True)
 class StartBilling:
-    """How a student starting on a day meets the group's billing.
+    """How a student starting on a day meets the group's billing, up to a month.
 
-    ``billing_month``: the first billing month with a billable lesson on or
-    after the start (by the day it takes place), ``None`` when none is open
-    yet. ``first_lesson_billable``: whether the student's very first lesson
-    (the first lesson taking place on or after the start) is a billable one;
-    an «extra» lesson (Q-04) is free anyway.
+    ``billing_month``: the first billing month (not later than the month
+    asked about) with a billable lesson on or after the start, by the day it
+    takes place; ``None`` when there is none yet. ``first_lesson_billable``:
+    whether the student's very first lesson (the first lesson taking place on
+    or after the start) is a billable one.
+    ASSUMPTION(Q-15): a first lesson that is a month's unbilled «extra»
+    lesson (Q-04) is free anyway, so it counts as the trial.
     """
 
     billing_month: datetime.date | None
     first_lesson_billable: bool
 
 
-def start_billing(
-    group_id: int, start_dates: Iterable[datetime.date]
+def first_billing_months(
+    group_id: int, start_dates: Iterable[datetime.date], *, up_to: datetime.date
 ) -> dict[datetime.date, StartBilling]:
-    """``StartBilling`` for each of ``start_dates`` in the group, in one query.
+    """``StartBilling`` for each of ``start_dates`` in the group, in one query,
+    looking at billing months up to ``up_to`` only (S7-OOD-11).
 
     A billing month is ranked by its lessons' flags (``assign_billability``),
     so a lesson moved into the next month still counts in its own month
-    (Q-05) and the first month is found once, never twice.
+    (Q-05).
     """
     starts = set(start_dates)
     if not starts:
         return {}
     rows = list(
-        Lesson.objects.filter(group_id=group_id)
+        Lesson.objects.filter(group_id=group_id, billing_month__lte=up_to)
         .exclude(status=LessonStatus.CANCELLED)
         .with_effective_date()
         .with_effective_time()
@@ -114,3 +117,10 @@ def start_billing(
             first_lesson_billable=bool(after) and after[0][2],
         )
     return result
+
+
+def first_billing_month_for(
+    group_id: int, start_date: datetime.date, *, up_to: datetime.date
+) -> StartBilling:
+    """``first_billing_months`` for one start date."""
+    return first_billing_months(group_id, [start_date], up_to=up_to)[start_date]

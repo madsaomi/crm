@@ -12,11 +12,10 @@ from __future__ import annotations
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Model
 
-from apps.accounts.roles import MONEY_ROLES, Role, can_act_as, can_handle_money
+from apps.accounts.roles import MONEY_ROLES as MONEY_ROLES  # the one definition (S7-OOD-05)
+from apps.accounts.roles import Role, can_act_as, can_handle_money
 
 from .models import Charge, Discount, Payment
-
-__all__ = ["MONEY_ROLES", "RESTORE_ROLES", "can_change_money", "can_see_money"]
 
 RESTORE_ROLES = (Role.ADMIN,)
 BILLING_MODELS: tuple[type[Model], ...] = (Charge, Discount, Payment)
