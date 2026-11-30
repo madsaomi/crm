@@ -1,51 +1,32 @@
 {% load i18n %}
-<td class="text-center align-middle whitespace-nowrap">
-  {% if lesson.status == "cancelled" %}
-    <span class="text-xs text-muted">—</span>
-  {% elif can_mark %}
-    <div class="inline-flex items-center gap-0.5">
-      <button
-        type="button"
-        hx-post="{{ mark_url }}"
-        hx-vals='{"lesson_id": "{{ lesson.pk }}", "enrollment_id": "{{ enrollment.pk }}", "status": "present", "month": "{{ month_str }}"}'
-        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-        hx-target="closest td"
-        hx-swap="outerHTML"
-        class="inline-flex size-6 items-center justify-center rounded text-xs font-semibold transition {% if status == 'present' %}bg-accent text-white{% else %}bg-canvas-hover text-muted hover:text-ink{% endif %}"
-        title="{% translate 'Present' %}"
-        aria-label="{% translate 'Present' %}"
-        aria-pressed="{% if status == 'present' %}true{% else %}false{% endif %}"
-      >✓</button>
-      <button
-        type="button"
-        hx-post="{{ mark_url }}"
-        hx-vals='{"lesson_id": "{{ lesson.pk }}", "enrollment_id": "{{ enrollment.pk }}", "status": "absent", "month": "{{ month_str }}"}'
-        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-        hx-target="closest td"
-        hx-swap="outerHTML"
-        class="inline-flex size-6 items-center justify-center rounded text-xs font-semibold transition {% if status == 'absent' %}bg-danger text-white{% else %}bg-canvas-hover text-muted hover:text-ink{% endif %}"
-        title="{% translate 'Absent' %}"
-        aria-label="{% translate 'Absent' %}"
-        aria-pressed="{% if status == 'absent' %}true{% else %}false{% endif %}"
-      >✕</button>
-      <button
-        type="button"
-        hx-post="{{ mark_url }}"
-        hx-vals='{"lesson_id": "{{ lesson.pk }}", "enrollment_id": "{{ enrollment.pk }}", "status": "excused", "month": "{{ month_str }}"}'
-        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-        hx-target="closest td"
-        hx-swap="outerHTML"
-        class="inline-flex size-6 items-center justify-center rounded text-xs font-semibold transition {% if status == 'excused' %}bg-accent-soft text-accent ring-1 ring-accent{% else %}bg-canvas-hover text-muted hover:text-ink{% endif %}"
-        title="{% translate 'Excused' %}"
-        aria-label="{% translate 'Excused' %}"
-        aria-pressed="{% if status == 'excused' %}true{% else %}false{% endif %}"
-      >○</button>
+{# One cell of the attendance sheet. Context: lesson, enrollment, mark, status, markable, student_name, cell_id, mark_url; after a choice also refocus and error. #}
+{% if status == "present" %}{% translate "Present" as status_label %}{% elif status == "absent" %}{% translate "Absent" as status_label %}{% elif status == "excused" %}{% translate "Excused" as status_label %}{% else %}{% translate "not marked" as status_label %}{% endif %}
+<td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if not markable and lesson.status == 'cancelled' %} cell-off{% elif not markable and not mark %} cell-off{% endif %}">
+  {% if markable %}
+    <div x-data="popupMenu({% if refocus %}true{% endif %})" @keydown.escape.prevent.stop="close()" @click.outside="close(false)" @scroll.window.capture="close(false)">
+      <button type="button" x-ref="trigger" class="mark-trigger" @click="toggle()"
+              aria-haspopup="menu" :aria-expanded="open.toString()" aria-controls="{{ cell_id }}-menu"
+              aria-label="{% blocktranslate with student=student_name date=lesson.effective_date|date:'d.m' %}{{ student }}, {{ date }}: {{ status_label }}{% endblocktranslate %}">
+        {% include "attendance/_mark.html" %}
+      </button>
+      <div x-ref="menu" x-show="open" x-cloak id="{{ cell_id }}-menu" role="menu" class="menu"
+           :style="`top: ${top}px; left: ${left}px`"
+           @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
+           @keydown.home.prevent="edge(false)" @keydown.end.prevent="edge(true)" @keydown.tab="close(false)">
+        {% translate "Present" as present_label %}{% translate "Absent" as absent_label %}{% translate "Excused" as excused_label %}
+        {% include "attendance/_mark_item.html" with value="present" label=present_label %}
+        {% include "attendance/_mark_item.html" with value="absent" label=absent_label %}
+        {% include "attendance/_mark_item.html" with value="excused" label=excused_label %}
+        {% if mark %}
+          <div class="menu-sep" role="separator"></div>
+          <button type="button" role="menuitem" class="menu-item" tabindex="-1"
+                  hx-post="{{ mark_url }}" hx-target="closest td" hx-swap="outerHTML"
+                  hx-vals='{"lesson": "{{ lesson.pk }}", "enrollment": "{{ enrollment.pk }}", "status": "clear"}'>{% translate "Clear" %}</button>
+        {% endif %}
+      </div>
     </div>
-  {% else %}
-    {% if attendance %}
-      <span class="badge {% if status == 'absent' %}badge-alert{% endif %}">{{ attendance.get_status_display }}</span>
-    {% else %}
-      <span class="text-xs text-muted">—</span>
-    {% endif %}
+  {% elif mark %}
+    <span class="inline-flex" title="{{ status_label }}"><span class="sr-only">{{ status_label }}</span>{% include "attendance/_mark.html" %}</span>
   {% endif %}
+  {% if error %}<p class="mt-0.5 max-w-32 text-xs whitespace-normal text-danger" role="alert">{{ error }}</p>{% endif %}
 </td>

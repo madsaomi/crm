@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
-
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.urls import reverse
 from django.utils import timezone
@@ -14,64 +12,61 @@ from apps.students.models import Student
 from apps.ui.card_regions import RegionContent
 
 from .models import Attendance, AttendanceStatus, Lesson, LessonStatus
-from .policy import can_manage_lessons, can_view_attendance
+from .policy import (
+    can_manage_lessons,
+    can_view_any_attendance,
+    can_view_group_attendance,
+    lesson_withheld_fields,
+)
+from .views import sheet_url
+
+# The student card lists this many of the latest marks (and says so).
+RECENT_MARKS = 12
 
 
 def group_attendance_region(group: Group, user: AbstractBaseUser) -> RegionContent | None:
-    """Summary of the group's lessons for the current month + link to the sheet."""
-    if not can_view_attendance(user, group):
+    """This month's lessons of the group, a link to the sheet, and the
+    history of this month's lessons (not the whole course: it would flood the card)."""
+    if not can_view_group_attendance(user, group):
         return None
-    today = timezone.localdate()
-    month_str = f"{today.year:04d}-{today.month:02d}"
-    lessons = list(
-        Lesson.objects.filter(group=group, date__year=today.year, date__month=today.month).order_by(
-            "date"
-        )
-    )
-    planned_count = sum(1 for lesson in lessons if lesson.status != LessonStatus.CANCELLED)
-    cancelled_count = sum(1 for lesson in lessons if lesson.status == LessonStatus.CANCELLED)
-    sheet_base = reverse("attendance:group_attendance", args=[group.pk])
+    month = timezone.localdate().replace(day=1)
+    lessons = list(Lesson.all_objects.filter(group=group).for_month(month.year, month.month))
+    current = [lesson for lesson in lessons if not lesson.is_archived]
     return RegionContent(
         context={
-            "group": group,
-            "month_str": month_str,
-            "month_label": f"{today:%m.%Y}",
-            "lessons_count": len(lessons),
-            "planned_count": planned_count,
-            "cancelled_count": cancelled_count,
-            "sheet_url": f"{sheet_base}?month={month_str}",
+            "month": month,
+            "lessons_count": len(current),
+            "planned_count": sum(1 for x in current if x.status == LessonStatus.PLANNED),
+            "rescheduled_count": sum(1 for x in current if x.status == LessonStatus.RESCHEDULED),
+            "cancelled_count": sum(1 for x in current if x.status == LessonStatus.CANCELLED),
+            "sheet_url": sheet_url(group.pk, month),
             "open_month_url": (
-                reverse("attendance:open_month", args=[group.pk])
-                if can_manage_lessons(user) and not group.is_archived
+                reverse("attendance:group_attendance_open_month", args=[group.pk])
+                if can_manage_lessons(user, group)
                 else None
             ),
         },
-        history_records=list(Lesson.all_objects.filter(group=group)),
+        history_records=lessons,
+        withheld_fields=lesson_withheld_fields(user),
     )
 
 
 def student_attendance_region(student: Student, user: AbstractBaseUser) -> RegionContent | None:
-    """Recent attendance marks for ``student``, scoped to groups ``user`` can see."""
-    if not can_view_attendance(user):
+    """The student's latest marks in groups ``user`` may see; their changes join
+    the card's history."""
+    if not can_view_any_attendance(user):
         return None
     allowed_groups = visible_groups(Group.all_objects.all(), user)
     marks = list(
-        Attendance.objects.filter(
-            enrollment__student=student,
-            lesson__group__in=allowed_groups,
-        )
+        Attendance.objects.filter(enrollment__student=student, lesson__group__in=allowed_groups)
         .select_related("lesson", "lesson__group", "lesson__group__level", "lesson__group__teacher")
-        .order_by("-lesson__date", "-pk")[:12]
+        .order_by("-lesson__date", "-pk")[:RECENT_MARKS]
     )
     counts = {
-        "present": sum(1 for m in marks if m.status == AttendanceStatus.PRESENT),
-        "absent": sum(1 for m in marks if m.status == AttendanceStatus.ABSENT),
-        "excused": sum(1 for m in marks if m.status == AttendanceStatus.EXCUSED),
+        status: sum(1 for mark in marks if mark.status == status)
+        for status in AttendanceStatus.values
     }
     return RegionContent(
-        context={
-            "marks": marks,
-            "counts": counts,
-            "today": datetime.date.today(),
-        },
+        context={"marks": marks, "counts": counts, "recent_limit": RECENT_MARKS},
+        history_records=marks,
     )

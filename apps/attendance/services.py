@@ -1,7 +1,30 @@
-"""Transactional services for lessons and attendance (SPEC §5.6, §5.4.1).
+"""Changes to lessons and attendance that must not race (SPEC §5.6, §5.4.1).
 
-Lock order extends ``apps.groups.services``:
-``enrollment -> student -> group -> lesson -> attendance``.
+Every function runs in one transaction and first locks the rows its rules
+depend on. Locks extend the order of ``apps.groups.services`` (bookings,
+rooms and teachers are never touched here), so concurrent calls cannot
+deadlock::
+
+    enrollment → student → group → lesson → attendance
+
+Lessons of one group are always locked after the group, and a set of
+lessons in ``pk`` order. Whoever changes which lessons of a month take place
+holds the group lock, so the billable flags (``billing.assign_billability``)
+are recomputed from a stable set.
+
+* ``open_month``: group (not archived), the month's lessons;
+* ``cancel_lesson``: group (not archived), the month's lessons, the
+  lesson's attendance marks (archived: a cancelled lesson has no marks, and
+  returning it to the plan does not bring them back);
+* ``reschedule_lesson`` / ``replan_lesson``: group (not archived), the
+  month's lessons;
+* ``set_attendance``: enrollment, group (not archived), lesson (not
+  cancelled), the mark itself.
+
+Refusals are ``ValidationError`` keyed by the model field they are about
+(``group``, ``lesson``, ``enrollment``, ``status``, ``rescheduled_to_date``),
+which the forms use for their fields too. History rows are attributed to
+``by``.
 """
 
 from __future__ import annotations
@@ -17,11 +40,12 @@ from django.utils.translation import gettext as _
 from apps.groups.models import Enrollment, Group
 from apps.groups.weekdays import from_mask
 
-from .models import Attendance, Lesson, LessonStatus
+from .billing import assign_billability
+from .models import Attendance, AttendanceStatus, Lesson, LessonStatus, enrollment_covers
 
 Actor = AbstractBaseUser | None
 
-BILLABLE_LESSONS_PER_MONTH = 12
+ONE_DAY = datetime.timedelta(days=1)
 
 
 def month_dates_for_group(group: Group, *, year: int, month: int) -> list[datetime.date]:
@@ -32,154 +56,204 @@ def month_dates_for_group(group: Group, *, year: int, month: int) -> list[dateti
     end = datetime.date(year, month, last_day)
     if group.end_date is not None:
         end = min(end, group.end_date)
-    if start > end:
-        return []
     dates: list[datetime.date] = []
-    cur = start
-    one_day = datetime.timedelta(days=1)
-    while cur <= end:
-        if cur.weekday() in weekdays:
-            dates.append(cur)
-        cur += one_day
+    day = start
+    while day <= end:
+        if day.weekday() in weekdays:
+            dates.append(day)
+        day += ONE_DAY
     return dates
 
 
 def open_month(group: Group, *, year: int, month: int, by: Actor) -> list[Lesson]:
-    """Generate lessons for ``group`` in ``(year, month)`` (up to 12 billable)."""
-    with transaction.atomic():
-        locked_group = Group.all_objects.select_for_update().filter(pk=group.pk).first()
-        if locked_group is None or locked_group.is_archived:
-            raise ValidationError({"group": _("An archived group cannot have lessons opened.")})
+    """Create the lessons of ``group`` in ``(year, month)`` that do not exist yet.
 
+    Locks: group, then the month's lessons. Returns the new lessons; the
+    billable flags of the whole month are recomputed.
+    """
+    with transaction.atomic():
+        locked_group = _lock_open_group(group.pk)
         dates = month_dates_for_group(locked_group, year=year, month=month)
         if not dates:
             raise ValidationError(
-                {"month": _("There are no scheduled lessons for this group in this month.")}
+                {"billing_month": _("There are no scheduled lessons for this group in this month.")}
             )
-
         billing_month = datetime.date(year, month, 1)
-        existing_lessons = list(
-            Lesson.objects.select_for_update().filter(group=locked_group, date__in=dates)
+        month_lessons = _lock_month_lessons(locked_group, billing_month)
+        taken = set(
+            Lesson.objects.filter(group=locked_group, date__in=dates).values_list("date", flat=True)
         )
-        existing_by_date = {lesson.date: lesson for lesson in existing_lessons}
-        billable_count = Lesson.objects.filter(
-            group=locked_group, billing_month=billing_month, is_billable=True
-        ).count()
-
-        created: list[Lesson] = []
-        for lesson_date in dates:
-            if lesson_date in existing_by_date:
-                continue
-            # ASSUMPTION(Q-04): all scheduled dates in the month are created so
-            # attendance can be marked on every class day; only the first 12
-            # per billing month are billable (SPEC §5.8).
-            is_billable = billable_count < BILLABLE_LESSONS_PER_MONTH
-            if is_billable:
-                billable_count += 1
-            lesson = Lesson(
+        created = [
+            Lesson(
                 group=locked_group,
-                date=lesson_date,
+                date=day,
                 start_time=locked_group.start_time,
                 duration_minutes=locked_group.duration_minutes,
                 status=LessonStatus.PLANNED,
                 billing_month=billing_month,
-                is_billable=is_billable,
             )
+            for day in dates
+            if day not in taken
+        ]
+        changed = assign_billability([*month_lessons, *created])
+        for lesson in created:
             lesson.full_clean()
             lesson.save_as(by)
-            created.append(lesson)
+        for lesson in month_lessons:
+            if lesson in changed:
+                lesson.save_as(by)
     return created
 
 
 def cancel_lesson(lesson: Lesson, *, by: Actor) -> Lesson:
-    """Mark ``lesson`` as cancelled."""
+    """Cancel ``lesson``; its attendance marks go to the archive.
+
+    Locks: group, the month's lessons, the lesson's marks.
+    """
     with transaction.atomic():
-        locked = Lesson.objects.select_for_update().get(pk=lesson.pk)
-        locked.status = LessonStatus.CANCELLED
-        locked.rescheduled_to_date = None
-        locked.rescheduled_to_time = None
-        locked.full_clean()
-        locked.save_as(by)
+        locked, month_lessons = _lock_lesson_with_month(lesson)
+        _transition(locked, LessonStatus.CANCELLED)
+        _save_with_month(locked, month_lessons, by)
+        marks = Attendance.objects.select_for_update().filter(lesson=locked).order_by("pk")
+        for mark in marks:
+            mark.archive(by=by)
     return locked
 
 
 def reschedule_lesson(
     lesson: Lesson,
     *,
-    to_date: datetime.date,
-    to_time: datetime.time | None = None,
+    rescheduled_to_date: datetime.date,
+    rescheduled_to_time: datetime.time | None = None,
     by: Actor,
 ) -> Lesson:
-    """Reschedule ``lesson`` to ``to_date`` (and optionally ``to_time``)."""
+    """Move ``lesson`` to another day (and time). It stays in its billing month.
+
+    Locks: group, the month's lessons.
+    """
     with transaction.atomic():
-        locked = Lesson.objects.select_for_update().get(pk=lesson.pk)
-        locked.status = LessonStatus.RESCHEDULED
-        locked.rescheduled_to_date = to_date
-        locked.rescheduled_to_time = to_time
-        locked.full_clean()
-        locked.save_as(by)
+        locked, month_lessons = _lock_lesson_with_month(lesson)
+        _transition(locked, LessonStatus.RESCHEDULED)
+        locked.rescheduled_to_date = rescheduled_to_date
+        locked.rescheduled_to_time = rescheduled_to_time
+        _save_with_month(locked, month_lessons, by)
     return locked
 
 
-def restore_lesson_planned(lesson: Lesson, *, by: Actor) -> Lesson:
-    """Return a cancelled or rescheduled ``lesson`` back to planned."""
+def replan_lesson(lesson: Lesson, *, by: Actor) -> Lesson:
+    """Return a cancelled or rescheduled ``lesson`` to its planned day and time.
+
+    Locks: group, the month's lessons. Marks archived by a cancellation stay
+    archived: attendance is marked again.
+    """
     with transaction.atomic():
-        locked = Lesson.objects.select_for_update().get(pk=lesson.pk)
-        locked.status = LessonStatus.PLANNED
-        locked.rescheduled_to_date = None
-        locked.rescheduled_to_time = None
-        locked.full_clean()
-        locked.save_as(by)
+        locked, month_lessons = _lock_lesson_with_month(lesson)
+        _transition(locked, LessonStatus.PLANNED)
+        _save_with_month(locked, month_lessons, by)
     return locked
 
 
-def mark_attendance(
+def set_attendance(
     lesson: Lesson,
     enrollment: Enrollment,
     *,
-    status: str,
-    note: str = "",
+    status: AttendanceStatus | None,
     by: Actor,
-) -> Attendance:
-    """Create or update an attendance mark for ``enrollment`` at ``lesson``."""
+) -> Attendance | None:
+    """Set the mark of ``enrollment`` at ``lesson`` to ``status``; ``None`` clears it.
+
+    Idempotent: setting the status a mark already has changes nothing.
+    Locks: enrollment, group (not archived), lesson (not cancelled), the mark.
+    A mark is set only on a day the enrollment covers (``enrollment_covers``).
+    """
     with transaction.atomic():
-        locked_enrollment = Enrollment.objects.select_for_update().get(pk=enrollment.pk)
-        locked_lesson = Lesson.objects.select_for_update().get(pk=lesson.pk)
-
-        if locked_lesson.status == LessonStatus.CANCELLED:
-            raise ValidationError({"status": _("Cannot mark attendance for a cancelled lesson.")})
-        if locked_enrollment.group_id != locked_lesson.group_id:
+        locked_enrollment = Enrollment.all_objects.select_for_update().get(pk=enrollment.pk)
+        _lock_open_group(locked_enrollment.group_id)
+        locked_lesson = Lesson.all_objects.select_for_update().get(pk=lesson.pk)
+        if locked_lesson.group_id != locked_enrollment.group_id:
             raise ValidationError({"enrollment": _("The enrollment belongs to another group.")})
-
-        attendance = (
+        if locked_lesson.is_archived or locked_lesson.status == LessonStatus.CANCELLED:
+            raise ValidationError({"lesson": _("Cannot mark attendance for a cancelled lesson.")})
+        mark = (
             Attendance.objects.select_for_update()
             .filter(lesson=locked_lesson, enrollment=locked_enrollment)
             .first()
         )
-        if attendance is None:
-            attendance = Attendance(
-                lesson=locked_lesson,
-                enrollment=locked_enrollment,
-                status=status,
-                note=note,
+        if status is None:
+            if mark is not None:
+                mark.archive(by=by)
+            return None
+        if not enrollment_covers(locked_enrollment, locked_lesson.effective_date):
+            raise ValidationError(
+                {"enrollment": _("The student did not study in the group on this day.")}
             )
+        if mark is None:
+            mark = Attendance(lesson=locked_lesson, enrollment=locked_enrollment, status=status)
+        elif mark.status == status:
+            return mark
         else:
-            attendance.status = status
-            attendance.note = note
-        attendance.full_clean()
-        attendance.save_as(by)
-    return attendance
+            mark.status = status
+        mark.full_clean()
+        mark.save_as(by)
+    return mark
 
 
-def clear_attendance(lesson: Lesson, enrollment: Enrollment, *, by: Actor) -> bool:
-    """Archive an existing attendance mark if present."""
-    with transaction.atomic():
-        attendance = (
-            Attendance.objects.select_for_update()
-            .filter(lesson=lesson, enrollment=enrollment)
-            .first()
+# --- helpers ----------------------------------------------------------------
+
+
+def _lock_open_group(pk: int) -> Group:
+    group = Group.all_objects.select_for_update().get(pk=pk)
+    if group.is_archived:
+        raise ValidationError({"group": _("The group is in the archive: its lessons are closed.")})
+    return group
+
+
+def _lock_month_lessons(group: Group, billing_month: datetime.date | None) -> list[Lesson]:
+    return list(
+        Lesson.objects.select_for_update()
+        .filter(group=group, billing_month=billing_month)
+        .order_by("pk")
+    )
+
+
+def _lock_lesson_with_month(lesson: Lesson) -> tuple[Lesson, list[Lesson]]:
+    """Lock the group, then every lesson of ``lesson``'s billing month (it
+    included); returns the locked ``lesson`` and the month's lessons."""
+    stored = Lesson.objects.filter(pk=lesson.pk).values("group_id", "billing_month").first()
+    if stored is None:
+        raise ValidationError({"lesson": _("The lesson is in the archive.")})
+    group = _lock_open_group(stored["group_id"])
+    month_lessons = _lock_month_lessons(group, stored["billing_month"])
+    locked = next((row for row in month_lessons if row.pk == lesson.pk), None)
+    if locked is None:  # moved to another month between the read and the lock
+        raise ValidationError({"lesson": _("The lesson changed meanwhile: try again.")})
+    return locked, month_lessons
+
+
+def _transition(lesson: Lesson, status: LessonStatus) -> None:
+    """Move ``lesson`` to ``status`` if ``LESSON_TRANSITIONS`` allows it."""
+    if status not in lesson.allowed_statuses:
+        raise ValidationError(
+            {
+                "status": _("A lesson that is “%(current)s” cannot become “%(new)s”.")
+                % {
+                    "current": lesson.get_status_display(),
+                    "new": LessonStatus(status).label,
+                }
+            }
         )
-        if attendance is None:
-            return False
-        attendance.archive(by=by)
-    return True
+    lesson.status = status
+    if status != LessonStatus.RESCHEDULED:
+        lesson.rescheduled_to_date = None
+        lesson.rescheduled_to_time = None
+
+
+def _save_with_month(lesson: Lesson, month_lessons: list[Lesson], by: Actor) -> None:
+    """Validate and save the changed ``lesson`` (one history row), then the
+    other lessons of its month whose billable flag the change moved."""
+    lesson.full_clean()
+    changed = assign_billability(month_lessons)
+    lesson.save_as(by)
+    for other in changed:
+        if other is not lesson:
+            other.save_as(by)

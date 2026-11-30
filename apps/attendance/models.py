@@ -7,11 +7,16 @@ import datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import Case, F, Q, When
 from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import AuditedModel, unique_among_not_archived
+from apps.core.models import (
+    ArchivableQuerySet,
+    AuditedModel,
+    NotArchivedManager,
+    unique_among_not_archived,
+)
 from apps.groups.models import DEFAULT_DURATION_MINUTES, Enrollment, Group
 from apps.groups.timespans import MINUTES_PER_DAY
 
@@ -20,6 +25,45 @@ class LessonStatus(models.TextChoices):
     PLANNED = "planned", pgettext_lazy("lesson status", "Planned")
     CANCELLED = "cancelled", pgettext_lazy("lesson status", "Cancelled")
     RESCHEDULED = "rescheduled", pgettext_lazy("lesson status", "Rescheduled")
+
+
+# Which status a lesson may move to from each status (``services._transition``
+# enforces it; the sheet offers only these actions).
+LESSON_TRANSITIONS: dict[str, frozenset[str]] = {
+    LessonStatus.PLANNED: frozenset({LessonStatus.CANCELLED, LessonStatus.RESCHEDULED}),
+    LessonStatus.RESCHEDULED: frozenset(
+        {LessonStatus.PLANNED, LessonStatus.CANCELLED, LessonStatus.RESCHEDULED}
+    ),
+    LessonStatus.CANCELLED: frozenset({LessonStatus.PLANNED}),
+}
+
+
+class LessonQuerySet(ArchivableQuerySet):
+    def with_effective_date(self) -> LessonQuerySet:
+        """Annotate ``effective_on``: the day the lesson takes place (a
+        rescheduled lesson: the day it moved to)."""
+        return self.annotate(
+            effective_on=Case(
+                When(
+                    status=LessonStatus.RESCHEDULED,
+                    rescheduled_to_date__isnull=False,
+                    then=F("rescheduled_to_date"),
+                ),
+                default=F("date"),
+            )
+        )
+
+    def for_month(self, year: int, month: int) -> LessonQuerySet:
+        """Lessons that take place in ``(year, month)``, by their actual date,
+        in the order they take place. The attendance sheet and the card
+        regions use this one definition of «the lessons of a month»."""
+        first = datetime.date(year, month, 1)
+        next_first = datetime.date(year + month // 12, month % 12 + 1, 1)
+        return (
+            self.with_effective_date()
+            .filter(effective_on__gte=first, effective_on__lt=next_first)
+            .order_by("effective_on", "start_time", "pk")
+        )
 
 
 class Lesson(AuditedModel):
@@ -46,10 +90,11 @@ class Lesson(AuditedModel):
     rescheduled_to_date = models.DateField(_("rescheduled to date"), null=True, blank=True)
     rescheduled_to_time = models.TimeField(_("rescheduled to time"), null=True, blank=True)
     billing_month = models.DateField(_("billing month"), null=True, blank=True)
-    # ASSUMPTION(Q-04): all scheduled dates in a month are created so teachers
-    # can mark attendance on every class day; up to 12 per billing month are
-    # billable (SPEC §5.8).
+    # Set only by ``apps.attendance.billing.assign_billability``.
     is_billable = models.BooleanField(_("billable"), default=True)
+
+    objects = NotArchivedManager.from_queryset(LessonQuerySet)()
+    all_objects = models.Manager.from_queryset(LessonQuerySet)()
 
     class Meta(AuditedModel.Meta):
         verbose_name = _("lesson")
@@ -82,6 +127,11 @@ class Lesson(AuditedModel):
             return self.rescheduled_to_time
         return self.start_time
 
+    @property
+    def allowed_statuses(self) -> frozenset[str]:
+        """Statuses this lesson may move to now (``LESSON_TRANSITIONS``)."""
+        return LESSON_TRANSITIONS[self.status]
+
     def clean(self) -> None:
         super().clean()
         if self.status == LessonStatus.RESCHEDULED:
@@ -100,6 +150,18 @@ class Lesson(AuditedModel):
         else:
             self.rescheduled_to_date = None
             self.rescheduled_to_time = None
+
+
+def enrollment_covers(enrollment: Enrollment, day: datetime.date) -> bool:
+    """Whether the student studied in the group on ``day``: the enrollment is
+    not archived and ``day`` lies between its first lesson and last day.
+
+    ASSUMPTION(Q-07): attendance is marked only within these dates; the sheet
+    shows other cells empty and inactive, and ``set_attendance`` refuses them.
+    """
+    if enrollment.is_archived or day < enrollment.start_date:
+        return False
+    return enrollment.end_date is None or day <= enrollment.end_date
 
 
 class AttendanceStatus(models.TextChoices):

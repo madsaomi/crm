@@ -1,21 +1,60 @@
-"""Lessons and attendance (apps.attendance): generation, marking, permissions, regions."""
+"""Lessons and attendance (apps.attendance): billing rule, models, services,
+access by role, endpoints, leaks, card regions and query counts.
+
+Review tags: S6-OOD-NN, S6-CA-NN, S6-API-NN (plans/reviews/06-review-1.md).
+"""
 
 import datetime
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.roles import Role
 from apps.attendance import services
+from apps.attendance.billing import BILLABLE_LESSONS_PER_MONTH, assign_billability
+from apps.attendance.card_regions import group_attendance_region, student_attendance_region
 from apps.attendance.models import Attendance, AttendanceStatus, Lesson, LessonStatus
 from apps.catalog.models import Branch, Direction, Level, Room
+from apps.core.money import format_sum
 from apps.groups.models import Group
-from apps.groups.services import enroll, save_group
+from apps.groups.services import enroll, leave, save_group
 from apps.groups.weekdays import MWF
-from apps.students.models import Student
+from apps.students.models import Contact, ContactKind, Student
+from apps.students.phones import format_phone
 
-pytestmark = pytest.mark.django_db
+D = datetime.date
+T = datetime.time
+# September 2026, Mon/Wed/Fri: 13 class days.
+COURSE_START = D(2026, 9, 1)
+COURSE_END = D(2026, 12, 31)
+SEPTEMBER = [D(2026, 9, d) for d in (2, 4, 7, 9, 11, 14, 16, 18, 21, 23, 25, 28, 30)]
+
+URLS = {
+    "sheet": "attendance:group_attendance",
+    "open_month": "attendance:group_attendance_open_month",
+    "mark": "attendance:group_attendance_mark",
+    "cancel": "attendance:lesson_cancel",
+    "reschedule": "attendance:lesson_reschedule",
+    "replan": "attendance:lesson_replan",
+}
+
+PRICE = 690_000
+CONTRACT = "LS5-101"
+PHONE = "+998901234567"
+
+
+def url(name: str, pk: int) -> str:
+    return reverse(URLS[name], args=[pk])
+
+
+def sheet(group, month: str = "2026-09") -> str:
+    return f"{url('sheet', group.pk)}?month={month}"
+
+
+# --- fixtures -------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -24,225 +63,575 @@ def world(make_user):
     direction = Direction.objects.create(name="Kids English")
     level = Level.objects.create(direction=direction, name="Kids 5-6")
     room = Room.objects.create(branch=branch, name="101", capacity=12)
+    other_room = Room.objects.create(branch=branch, name="102", capacity=12)
     teacher = make_user("aysulu", Role.TEACHER, first_name="Aysulu")
     other_teacher = make_user("bekzod", Role.TEACHER, first_name="Bekzod")
     manager = make_user("mgr", Role.MANAGER, first_name="Dilnoza")
     supporter = make_user("sup", Role.SUPPORTER, first_name="Malika")
     admin = make_user("boss", Role.ADMIN)
-    group = Group(
-        direction=direction,
-        level=level,
-        teacher=teacher,
-        room=room,
-        weekdays=MWF,
-        start_time=datetime.time(9, 0),
-        duration_minutes=90,
-        start_date=datetime.date(2026, 9, 1),
-        end_date=datetime.date(2026, 12, 31),
-        capacity=12,
-        monthly_price=690_000,
-    )
-    group = save_group(group, by=manager)
+
+    def make_group(*, teacher=teacher, room=room, start=COURSE_START, end=COURSE_END):
+        group = Group(
+            direction=direction,
+            level=level,
+            teacher=teacher,
+            room=room,
+            weekdays=MWF,
+            start_time=T(9, 0),
+            duration_minutes=90,
+            start_date=start,
+            end_date=end,
+            capacity=12,
+            monthly_price=PRICE,
+        )
+        return save_group(group, by=manager)
+
+    group = make_group()
     student = Student.objects.create(last_name="Иванов", first_name="Тимур")
+    Contact.objects.create(student=student, phone=PHONE, kind=ContactKind.OWN)
     enrollment = enroll(
-        student,
-        group,
-        contract_number="LS5-101",
-        start_date=datetime.date(2026, 9, 2),
-        by=manager,
+        student, group, contract_number=CONTRACT, start_date=D(2026, 9, 2), by=manager
     )
     return {
-        "branch": branch,
-        "direction": direction,
-        "level": level,
         "room": room,
+        "other_room": other_room,
         "teacher": teacher,
         "other_teacher": other_teacher,
         "manager": manager,
         "supporter": supporter,
         "admin": admin,
         "group": group,
+        "make_group": make_group,
         "student": student,
         "enrollment": enrollment,
     }
 
 
-def test_open_month_generates_scheduled_lessons_and_is_idempotent(world):
-    # September 2026 MWF: 2, 4, 7, 9, 11, 14, 16, 18, 21, 23, 25, 28, 30 -> 13 dates
-    created = services.open_month(world["group"], year=2026, month=9, by=world["manager"])
-    assert len(created) == 13
-    assert sum(1 for lesson in created if lesson.is_billable) == 12
-    assert created[-1].is_billable is False
-    assert all(lesson.billing_month == datetime.date(2026, 9, 1) for lesson in created)
+@pytest.fixture
+def september(world):
+    return services.open_month(world["group"], year=2026, month=9, by=world["manager"])
 
-    # Re-opening the same month creates nothing new
-    again = services.open_month(world["group"], year=2026, month=9, by=world["manager"])
-    assert again == []
+
+def billable_dates(group, month=COURSE_START):
+    return [
+        lesson.date
+        for lesson in Lesson.objects.filter(group=group, billing_month=month, is_billable=True)
+    ]
+
+
+def post_mark(client, group, lesson, enrollment, status, *, htmx=True):
+    extra = {"HTTP_HX_REQUEST": "true"} if htmx else {}
+    data = {"lesson": lesson.pk, "enrollment": enrollment.pk, "status": status}
+    return client.post(url("mark", group.pk), data, **extra)
+
+
+# --- the billing rule, without a database (S6-OOD-01, S6-CA-04, S6-API-06) ---------
+
+
+def _lessons(dates):
+    return [
+        Lesson(pk=i + 1, date=day, start_time=T(9, 0), status=LessonStatus.PLANNED)
+        for i, day in enumerate(dates)
+    ]
+
+
+def test_assign_billability_marks_the_first_12_by_date():
+    lessons = _lessons(SEPTEMBER)
+    changed = assign_billability(reversed(lessons))
+    assert [lesson.is_billable for lesson in lessons] == [True] * 12 + [False]
+    assert changed == [lessons[-1]]  # the default is billable; only the 13th changed
+    assert BILLABLE_LESSONS_PER_MONTH == 12
+
+
+def test_assign_billability_cancelled_lesson_frees_a_place():
+    lessons = _lessons(SEPTEMBER)
+    lessons[2].status = LessonStatus.CANCELLED
+    assign_billability(lessons)
+    assert lessons[2].is_billable is False
+    assert lessons[12].is_billable is True  # Q-05
+
+
+def test_assign_billability_ranks_rescheduled_lesson_by_its_new_day():
+    lessons = _lessons(SEPTEMBER)
+    lessons[0].status = LessonStatus.RESCHEDULED
+    lessons[0].rescheduled_to_date = D(2026, 10, 1)
+    assign_billability(lessons)
+    assert lessons[0].is_billable is False
+    assert lessons[12].is_billable is True
+
+
+def test_assign_billability_never_bills_archived_lessons():
+    lessons = _lessons(SEPTEMBER[:3])
+    lessons[1].archived_at = datetime.datetime(2026, 9, 1, tzinfo=datetime.UTC)
+    assign_billability(lessons)
+    assert [lesson.is_billable for lesson in lessons] == [True, False, True]
+
+
+# --- open_month -------------------------------------------------------------------
+
+
+def test_open_month_creates_every_class_day_and_bills_12(world, september):
+    assert [lesson.date for lesson in september] == SEPTEMBER
+    assert billable_dates(world["group"]) == SEPTEMBER[:12]
+    assert all(lesson.billing_month == D(2026, 9, 1) for lesson in september)
+    assert services.open_month(world["group"], year=2026, month=9, by=world["manager"]) == []
     assert Lesson.objects.filter(group=world["group"]).count() == 13
 
 
-def test_open_month_respects_course_dates_and_refuses_empty_month(world):
+def test_open_month_partial_reopen_keeps_billing_by_date(world, september):
+    # S6-OOD-01: a lesson re-created on reopening takes its place by date.
+    september[0].archive(by=world["manager"])
+    services.open_month(world["group"], year=2026, month=9, by=world["manager"])
+    assert billable_dates(world["group"]) == SEPTEMBER[:12]
+    assert not Lesson.objects.get(group=world["group"], date=SEPTEMBER[12]).is_billable
+
+
+def test_open_month_course_starting_and_ending_mid_month(world):
+    group = world["make_group"](
+        teacher=world["other_teacher"],
+        room=world["other_room"],
+        start=D(2026, 9, 15),
+        end=D(2026, 12, 11),
+    )
+    sept = services.open_month(group, year=2026, month=9, by=world["manager"])
+    assert sept[0].date == D(2026, 9, 16)
+    dec = services.open_month(group, year=2026, month=12, by=world["manager"])
+    assert dec[-1].date == D(2026, 12, 11)
+
+
+def test_open_month_refuses_empty_month_and_archived_group(world):
     with pytest.raises(ValidationError):
         services.open_month(world["group"], year=2026, month=8, by=world["manager"])
+    world["group"].archive(by=world["manager"])
+    with pytest.raises(ValidationError) as error:
+        services.open_month(world["group"], year=2026, month=9, by=world["manager"])
+    assert "group" in error.value.message_dict
 
 
-def test_cancel_reschedule_and_restore_lesson(world):
-    lessons = services.open_month(world["group"], year=2026, month=10, by=world["manager"])
-    lesson = lessons[0]
+# --- lesson status changes and billability ---------------------------------------
 
-    cancelled = services.cancel_lesson(lesson, by=world["manager"])
-    assert cancelled.status == LessonStatus.CANCELLED
+
+def test_cancelling_the_third_lesson_bills_the_thirteenth(world, september):
+    services.cancel_lesson(september[2], by=world["manager"])
+    assert billable_dates(world["group"]) == SEPTEMBER[:2] + SEPTEMBER[3:]
+    services.replan_lesson(september[2], by=world["manager"])
+    assert billable_dates(world["group"]) == SEPTEMBER[:12]
+
+
+def test_rescheduling_across_the_month_boundary(world, september):
+    moved = services.reschedule_lesson(
+        september[0], rescheduled_to_date=D(2026, 10, 1), by=world["manager"]
+    )
+    assert moved.billing_month == D(2026, 9, 1)  # stays in its billing month (Q-05)
+    assert billable_dates(world["group"]) == SEPTEMBER[1:]
+    october = Lesson.objects.filter(group=world["group"]).for_month(2026, 10)
+    assert list(october) == [moved]
+    assert moved not in Lesson.objects.filter(group=world["group"]).for_month(2026, 9)
+
+
+def test_transitions_refuse_what_the_map_does_not_allow(world, september):
+    # S6-OOD-11
+    services.cancel_lesson(september[0], by=world["manager"])
     with pytest.raises(ValidationError):
-        services.mark_attendance(
-            cancelled, world["enrollment"], status=AttendanceStatus.PRESENT, by=world["manager"]
+        services.cancel_lesson(september[0], by=world["manager"])
+    with pytest.raises(ValidationError):
+        services.replan_lesson(september[1], by=world["manager"])
+    with pytest.raises(ValidationError):
+        services.reschedule_lesson(
+            september[0], rescheduled_to_date=D(2026, 9, 3), by=world["manager"]
         )
 
-    restored = services.restore_lesson_planned(cancelled, by=world["manager"])
-    assert restored.status == LessonStatus.PLANNED
 
-    new_date = lesson.date + datetime.timedelta(days=1)
-    moved = services.reschedule_lesson(
-        restored, to_date=new_date, to_time=datetime.time(11, 0), by=world["manager"]
-    )
-    assert moved.status == LessonStatus.RESCHEDULED
-    assert moved.effective_date == new_date
-    assert moved.effective_time == datetime.time(11, 0)
-
-
-def test_mark_and_clear_attendance_and_group_mismatch(world):
-    lessons = services.open_month(world["group"], year=2026, month=10, by=world["manager"])
-    lesson = lessons[0]
-
-    mark = services.mark_attendance(
+def test_cancel_archives_marks_and_replan_does_not_bring_them_back(world, september):
+    # S6-OOD-04, S6-CA-02
+    lesson = september[0]
+    services.set_attendance(
         lesson, world["enrollment"], status=AttendanceStatus.PRESENT, by=world["teacher"]
     )
-    assert mark.status == AttendanceStatus.PRESENT
+    services.cancel_lesson(lesson, by=world["manager"])
+    assert not Attendance.objects.filter(lesson=lesson).exists()
+    assert Attendance.all_objects.filter(lesson=lesson).archived().count() == 1
+    services.replan_lesson(lesson, by=world["manager"])
+    assert not Attendance.objects.filter(lesson=lesson).exists()
 
-    updated = services.mark_attendance(
-        lesson, world["enrollment"], status=AttendanceStatus.EXCUSED, by=world["teacher"]
-    )
-    assert updated.pk == mark.pk
-    assert updated.status == AttendanceStatus.EXCUSED
 
-    assert services.clear_attendance(lesson, world["enrollment"], by=world["teacher"]) is True
-    assert Attendance.objects.filter(lesson=lesson, enrollment=world["enrollment"]).count() == 0
-
-    other_group = Group(
-        direction=world["direction"],
-        level=world["level"],
-        teacher=world["other_teacher"],
-        room=world["room"],
-        weekdays=MWF,
-        start_time=datetime.time(14, 0),
-        duration_minutes=90,
-        start_date=datetime.date(2026, 9, 1),
-        capacity=12,
-        monthly_price=690_000,
-    )
-    other_group = save_group(other_group, by=world["manager"])
-    other_lessons = services.open_month(other_group, year=2026, month=10, by=world["manager"])
+def test_status_changes_refuse_an_archived_group(world, september):
+    world["group"].archive(by=world["manager"])
     with pytest.raises(ValidationError):
-        services.mark_attendance(
-            other_lessons[0],
-            world["enrollment"],
-            status=AttendanceStatus.PRESENT,
-            by=world["manager"],
+        services.cancel_lesson(september[0], by=world["manager"])
+
+
+# --- models -------------------------------------------------------------------------
+
+
+def test_lesson_unique_per_group_and_date_among_not_archived(world, september):
+    duplicate = Lesson(
+        group=world["group"], date=SEPTEMBER[0], start_time=T(9, 0), billing_month=D(2026, 9, 1)
+    )
+    with pytest.raises(ValidationError):
+        duplicate.full_clean()
+    september[0].archive(by=world["manager"])
+    duplicate.full_clean()
+
+
+def test_attendance_unique_and_remarkable_after_archive(world, september):
+    lesson, enrollment = september[0], world["enrollment"]
+    first = services.set_attendance(
+        lesson, enrollment, status=AttendanceStatus.PRESENT, by=world["teacher"]
+    )
+    with pytest.raises(ValidationError):
+        Attendance(
+            lesson=lesson, enrollment=enrollment, status=AttendanceStatus.ABSENT
+        ).full_clean()
+    services.set_attendance(lesson, enrollment, status=None, by=world["teacher"])
+    again = services.set_attendance(
+        lesson, enrollment, status=AttendanceStatus.ABSENT, by=world["teacher"]
+    )
+    assert again.pk != first.pk
+    assert Attendance.all_objects.filter(lesson=lesson, enrollment=enrollment).count() == 2
+
+
+def test_attendance_clean_refuses_another_groups_lesson(world):
+    other = world["make_group"](teacher=world["other_teacher"], room=world["other_room"])
+    other_lesson = services.open_month(other, year=2026, month=9, by=world["manager"])[0]
+    mark = Attendance(
+        lesson=other_lesson, enrollment=world["enrollment"], status=AttendanceStatus.PRESENT
+    )
+    with pytest.raises(ValidationError) as error:
+        mark.full_clean()
+    assert "enrollment" in error.value.message_dict
+    with pytest.raises(ValidationError):
+        services.set_attendance(
+            other_lesson, world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
         )
 
 
-def test_permissions_across_roles(client, world):
-    lessons = services.open_month(world["group"], year=2026, month=10, by=world["manager"])
-    lesson = lessons[0]
-    sheet_url = f"{reverse('attendance:group_attendance', args=[world['group'].pk])}?month=2026-10"
-    open_url = reverse("attendance:open_month", args=[world["group"].pk])
-    mark_url = reverse("attendance:mark_attendance", args=[world["group"].pk])
-    cancel_url = reverse("attendance:lesson_cancel", args=[lesson.pk])
-    reschedule_url = reverse("attendance:lesson_reschedule", args=[lesson.pk])
+def test_lesson_clean_reschedule_rules(world, september):
+    lesson = september[0]
+    lesson.status = LessonStatus.RESCHEDULED
+    with pytest.raises(ValidationError) as error:
+        lesson.full_clean()
+    assert "rescheduled_to_date" in error.value.message_dict
+    lesson.rescheduled_to_date = lesson.date
+    lesson.rescheduled_to_time = lesson.start_time
+    with pytest.raises(ValidationError):
+        lesson.full_clean()
+    lesson.rescheduled_to_time = T(11, 0)
+    lesson.full_clean()  # same day, another time
+    lesson.status = LessonStatus.PLANNED
+    lesson.full_clean()
+    assert lesson.rescheduled_to_date is None and lesson.rescheduled_to_time is None
 
-    # Anonymous -> login redirect
-    assert client.get(sheet_url).status_code == 302
-    assert client.get(reschedule_url).status_code == 302
 
-    # Other teacher -> 404 (not in visible_groups)
-    client.force_login(world["other_teacher"])
-    assert client.get(sheet_url).status_code == 404
-    assert client.post(open_url, {"month": "2026-11"}).status_code == 403
+# --- set_attendance -----------------------------------------------------------------
 
-    # Own teacher -> can view and mark, cannot open month or cancel
-    client.force_login(world["teacher"])
-    assert client.get(sheet_url).status_code == 200
-    assert client.post(open_url, {"month": "2026-11"}).status_code == 403
-    assert client.post(cancel_url).status_code == 403
-    resp = client.post(
-        mark_url,
-        {
-            "lesson_id": lesson.pk,
-            "enrollment_id": world["enrollment"].pk,
-            "status": AttendanceStatus.PRESENT,
-            "month": "2026-10",
-        },
-        HTTP_HX_REQUEST="true",
+
+def test_set_attendance_is_idempotent_and_writes_history(world, september):
+    lesson, enrollment, by = september[0], world["enrollment"], world["teacher"]
+    mark = services.set_attendance(lesson, enrollment, status=AttendanceStatus.PRESENT, by=by)
+    services.set_attendance(lesson, enrollment, status=AttendanceStatus.PRESENT, by=by)
+    assert mark.history.count() == 1
+    services.set_attendance(lesson, enrollment, status=AttendanceStatus.EXCUSED, by=by)
+    services.set_attendance(lesson, enrollment, status=None, by=by)
+    history = list(Attendance.history.filter(id=mark.pk).order_by("history_date"))
+    assert [row.status for row in history] == ["present", "excused", "excused"]
+    assert history[-1].archived_at is not None
+    assert all(row.history_user == by for row in history)
+
+
+def test_set_attendance_refuses_cancelled_lesson_and_archived_group(world, september):
+    services.cancel_lesson(september[0], by=world["manager"])
+    with pytest.raises(ValidationError):
+        services.set_attendance(
+            september[0], world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
+        )
+    world["group"].archive(by=world["manager"])
+    with pytest.raises(ValidationError):
+        services.set_attendance(
+            september[1], world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
+        )
+
+
+def test_set_attendance_only_within_enrollment_dates(world, september):
+    # ASSUMPTION(Q-07): before the first lesson and after the last day: refused.
+    late = enroll(
+        Student.objects.create(last_name="Петров", first_name="Али"),
+        world["group"],
+        contract_number="LS5-102",
+        start_date=D(2026, 9, 14),
+        by=world["manager"],
     )
-    assert resp.status_code == 200
-    assert Attendance.objects.filter(
-        lesson=lesson, enrollment=world["enrollment"], status=AttendanceStatus.PRESENT
-    ).exists()
+    with pytest.raises(ValidationError) as error:
+        services.set_attendance(
+            september[0], late, status=AttendanceStatus.PRESENT, by=world["manager"]
+        )
+    assert "enrollment" in error.value.message_dict
+    leave(world["enrollment"], end_date=D(2026, 9, 9), left_reason="moved", by=world["manager"])
+    gone = world["enrollment"]
+    gone.refresh_from_db()
+    services.set_attendance(september[3], gone, status=AttendanceStatus.PRESENT, by=world["admin"])
+    with pytest.raises(ValidationError):
+        services.set_attendance(
+            september[4], gone, status=AttendanceStatus.PRESENT, by=world["admin"]
+        )
 
-    # Toggling same status clears it
-    resp = client.post(
-        mark_url,
-        {
-            "lesson_id": lesson.pk,
-            "enrollment_id": world["enrollment"].pk,
-            "status": AttendanceStatus.PRESENT,
-            "month": "2026-10",
-        },
-        HTTP_HX_REQUEST="true",
+
+# --- access by role (S6-OOD-07, S6-API-01, S6-API-08) ---------------------------------
+
+ROLES = ("admin", "manager", "supporter", "teacher", "other_teacher", "anon")
+
+# action -> expected status per role, in the order of ROLES
+MATRIX = {
+    "sheet": (200, 200, 200, 200, 404, 302),
+    "mark": (200, 200, 403, 200, 404, 302),
+    "open_month": (302, 302, 403, 403, 404, 302),
+    "cancel": (302, 302, 403, 403, 404, 302),
+    "reschedule_get": (200, 200, 403, 403, 404, 302),
+    "reschedule_post": (302, 302, 403, 403, 404, 302),
+    "replan": (302, 302, 403, 403, 404, 302),
+}
+
+
+def _request(client, world, september, action):
+    group, lesson = world["group"], september[0]
+    if action == "sheet":
+        return client.get(sheet(group))
+    if action == "mark":
+        return post_mark(client, group, lesson, world["enrollment"], "present")
+    if action == "open_month":
+        return client.post(url("open_month", group.pk), {"billing_month": "2026-10"})
+    if action == "cancel":
+        return client.post(url("cancel", lesson.pk))
+    if action == "reschedule_get":
+        return client.get(url("reschedule", lesson.pk))
+    if action == "reschedule_post":
+        return client.post(url("reschedule", lesson.pk), {"rescheduled_to_date": "2026-09-03"})
+    if action == "replan":
+        cancelled = september[1]
+        services.cancel_lesson(cancelled, by=world["manager"])
+        return client.post(url("replan", cancelled.pk))
+    raise AssertionError(action)
+
+
+@pytest.mark.parametrize("action", MATRIX)
+@pytest.mark.parametrize("role", ROLES)
+def test_role_matrix(client, world, september, role, action):
+    if role != "anon":
+        client.force_login(world[role])
+    response = _request(client, world, september, action)
+    assert response.status_code == MATRIX[action][ROLES.index(role)]
+    if role == "anon":
+        assert reverse("login") in response["Location"]
+
+
+def test_archived_group_sheet_is_read_only(client, world, september):
+    # S6-OOD-09
+    services.set_attendance(
+        september[0], world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
     )
-    assert resp.status_code == 200
-    assert not Attendance.objects.filter(lesson=lesson, enrollment=world["enrollment"]).exists()
-
-    # Supporter -> can view, cannot mark or manage
-    client.force_login(world["supporter"])
-    assert client.get(sheet_url).status_code == 200
+    world["group"].archive(by=world["manager"])
+    client.force_login(world["manager"])
+    response = client.get(sheet(world["group"]))
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "mark-trigger" not in html
+    assert url("open_month", world["group"].pk) not in html
+    assert url("cancel", september[1].pk) not in html
+    assert "mark-present" in html
     assert (
-        client.post(
-            mark_url,
-            {
-                "lesson_id": lesson.pk,
-                "enrollment_id": world["enrollment"].pk,
-                "status": AttendanceStatus.ABSENT,
-            },
-        ).status_code
+        post_mark(client, world["group"], september[1], world["enrollment"], "present").status_code
         == 403
     )
 
-    # Manager -> can open month, cancel, reschedule, restore
+
+# --- endpoints (S6-API-03, S6-API-04, S6-API-07, S6-API-15) ----------------------------
+
+
+def test_post_only_routes_refuse_get(client, world, september):
     client.force_login(world["manager"])
-    assert client.post(open_url, {"month": "2026-11"}).status_code == 302
-    assert Lesson.objects.filter(group=world["group"], date__month=11).count() > 0
-    assert client.post(cancel_url).status_code == 302
-    lesson.refresh_from_db()
-    assert lesson.status == LessonStatus.CANCELLED
+    for name, pk in (
+        ("open_month", world["group"].pk),
+        ("mark", world["group"].pk),
+        ("cancel", september[0].pk),
+        ("replan", september[0].pk),
+    ):
+        assert client.get(url(name, pk)).status_code == 405, name
 
 
-def test_card_regions_and_query_count(client, world, django_assert_num_queries):
-    lessons = services.open_month(world["group"], year=2026, month=10, by=world["manager"])
-    services.mark_attendance(
-        lessons[0], world["enrollment"], status=AttendanceStatus.ABSENT, by=world["manager"]
+def test_mark_endpoint_set_clear_and_plain_post(client, world, september):
+    client.force_login(world["teacher"])
+    group, lesson, enrollment = world["group"], september[0], world["enrollment"]
+    response = post_mark(client, group, lesson, enrollment, "absent")
+    assert response.status_code == 200
+    assert "mark-absent" in response.content.decode()
+    assert Attendance.objects.get(lesson=lesson, enrollment=enrollment).status == "absent"
+    response = post_mark(client, group, lesson, enrollment, "absent")  # idempotent
+    assert Attendance.objects.get(lesson=lesson, enrollment=enrollment).status == "absent"
+    assert post_mark(client, group, lesson, enrollment, "clear").status_code == 200
+    assert not Attendance.objects.filter(lesson=lesson, enrollment=enrollment).exists()
+    response = post_mark(client, group, lesson, enrollment, "present", htmx=False)
+    assert response.status_code == 302
+    assert response["Location"] == sheet(group)
+
+
+def test_mark_endpoint_refusals(client, world, september):
+    client.force_login(world["manager"])
+    group, enrollment = world["group"], world["enrollment"]
+    # A wrong status: the cell comes back with its message.
+    response = post_mark(client, group, september[0], enrollment, "maybe")
+    assert response.status_code == 400
+    assert 'role="alert"' in response.content.decode()
+    # A cancelled lesson: refused by the service, also shown in the cell.
+    services.cancel_lesson(september[1], by=world["manager"])
+    response = post_mark(client, group, september[1], enrollment, "present")
+    assert response.status_code == 400
+    assert 'role="alert"' in response.content.decode()
+    # A lesson of another group: 404.
+    other = world["make_group"](teacher=world["other_teacher"], room=world["other_room"])
+    other_lesson = services.open_month(other, year=2026, month=9, by=world["manager"])[0]
+    assert post_mark(client, group, other_lesson, enrollment, "present").status_code == 404
+    # Ids that are not numbers: 400, not 500.
+    response = client.post(
+        url("mark", group.pk),
+        {"lesson": "abc", "enrollment": "1; drop", "status": "present"},
+        HTTP_HX_REQUEST="true",
     )
+    assert response.status_code == 400
+
+
+def test_open_month_form_refuses_a_bad_month(client, world):
     client.force_login(world["manager"])
+    response = client.post(url("open_month", world["group"].pk), {"billing_month": "2026-13"})
+    assert response.status_code == 302
+    assert not Lesson.objects.filter(group=world["group"]).exists()
+    response = client.post(url("open_month", world["group"].pk), {"billing_month": "2026-09"})
+    assert response["Location"] == sheet(world["group"])
+    assert Lesson.objects.filter(group=world["group"]).count() == 13
+    assert client.get(f"{url('sheet', world['group'].pk)}?month=nope").status_code == 400
 
-    group_resp = client.get(world["group"].get_absolute_url())
-    assert group_resp.status_code == 200
-    assert "group-attendance" in group_resp.content.decode()
 
-    student_resp = client.get(world["student"].get_absolute_url())
-    assert student_resp.status_code == 200
-    assert "student-attendance" in student_resp.content.decode()
+def test_reschedule_form_errors_land_on_model_fields(client, world, september):
+    client.force_login(world["manager"])
+    lesson = september[0]
+    response = client.post(
+        url("reschedule", lesson.pk),
+        {"rescheduled_to_date": lesson.date.isoformat(), "rescheduled_to_time": "09:00"},
+    )
+    assert response.status_code == 200
+    assert "rescheduled_to_date" in response.context["form"].errors
 
-    sheet_url = f"{reverse('attendance:group_attendance', args=[world['group'].pk])}?month=2026-10"
-    with django_assert_num_queries(7) as captured:
-        resp = client.get(sheet_url)
-        assert resp.status_code == 200
-    assert len(captured) == 7
+
+# --- leaks: teachers see no contract, price or phone (S6-API-14) ------------------------
+
+
+def test_teacher_pages_do_not_leak_money_contracts_or_phones(client, world, september):
+    services.set_attendance(
+        september[0], world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
+    )
+    client.force_login(world["teacher"])
+    pages = [
+        client.get(sheet(world["group"])),
+        post_mark(client, world["group"], september[1], world["enrollment"], "absent"),
+        client.get(world["group"].get_absolute_url()),
+        client.get(world["student"].get_absolute_url()),
+    ]
+    for response in pages:
+        assert response.status_code == 200
+        html = response.content.decode()
+        for secret in (CONTRACT, format_sum(PRICE), PHONE, format_phone(PHONE)):
+            assert secret not in html, secret
+    # «Extra» lessons and the billing fields are money.
+    assert "Доп." not in pages[0].content.decode()
+    region = group_attendance_region(world["group"], world["teacher"])
+    assert region.withheld_fields[Lesson] >= {"is_billable", "billing_month"}
+
+
+def test_manager_sees_extra_lessons(client, world, september):
+    client.force_login(world["manager"])
+    assert "Доп." in client.get(sheet(world["group"])).content.decode()
+
+
+# --- card regions ---------------------------------------------------------------------
+
+
+def test_student_region_shows_only_the_teachers_own_groups(world, september):
+    other = world["make_group"](teacher=world["other_teacher"], room=world["other_room"])
+    other_lesson = services.open_month(other, year=2026, month=9, by=world["manager"])[0]
+    elsewhere = enroll(
+        world["student"],
+        other,
+        contract_number=CONTRACT,
+        start_date=D(2026, 9, 2),
+        by=world["manager"],
+    )
+    services.set_attendance(
+        other_lesson, elsewhere, status=AttendanceStatus.ABSENT, by=world["admin"]
+    )
+    services.set_attendance(
+        september[0], world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
+    )
+    teacher_marks = student_attendance_region(world["student"], world["teacher"]).context["marks"]
+    assert {mark.lesson.group_id for mark in teacher_marks} == {world["group"].pk}
+    manager_marks = student_attendance_region(world["student"], world["manager"]).context["marks"]
+    assert len(manager_marks) == 2
+
+
+def test_group_region_hidden_from_another_teacher_and_open_month_from_readers(world):
+    assert group_attendance_region(world["group"], world["other_teacher"]) is None
+    for role in ("teacher", "supporter"):
+        assert (
+            group_attendance_region(world["group"], world[role]).context["open_month_url"] is None
+        )
+    assert group_attendance_region(world["group"], world["manager"]).context["open_month_url"]
+
+
+def test_open_month_button_hidden_on_the_sheet_from_teacher_and_supporter(client, world):
+    open_url = url("open_month", world["group"].pk)
+    for role, shown in (("teacher", False), ("supporter", False), ("manager", True)):
+        client.force_login(world[role])
+        assert (open_url in client.get(sheet(world["group"])).content.decode()) is shown, role
+
+
+def test_regions_render_on_cards(client, world, september):
+    client.force_login(world["manager"])
+    assert "group-attendance" in client.get(world["group"].get_absolute_url()).content.decode()
+    assert "student-attendance" in client.get(world["student"].get_absolute_url()).content.decode()
+
+
+# --- query count (S6-API-15) ------------------------------------------------------------
+
+
+def _sheet_queries(client, group) -> int:
+    with CaptureQueriesContext(connection) as captured:
+        assert client.get(sheet(group)).status_code == 200
+    return len(captured)
+
+
+def test_sheet_query_count_does_not_grow_with_students_and_lessons(client, world):
+    small = world["make_group"](teacher=world["other_teacher"], room=world["other_room"])
+    services.open_month(small, year=2026, month=9, by=world["manager"])
+    Lesson.objects.filter(group=small).exclude(date=SEPTEMBER[0]).update(
+        archived_at=datetime.datetime(2026, 9, 1, tzinfo=datetime.UTC)
+    )
+    enroll(
+        Student.objects.create(last_name="А", first_name="Б"),
+        small,
+        contract_number="LS5-201",
+        start_date=D(2026, 9, 2),
+        by=world["manager"],
+    )
+    services.open_month(world["group"], year=2026, month=9, by=world["manager"])
+    for i in range(3):
+        enrollment = enroll(
+            Student.objects.create(last_name=f"Ученик{i}", first_name="Х"),
+            world["group"],
+            contract_number=f"LS5-30{i}",
+            start_date=D(2026, 9, 2),
+            by=world["manager"],
+        )
+        lesson = Lesson.objects.filter(group=world["group"]).first()
+        services.set_attendance(lesson, enrollment, status="present", by=world["manager"])
+    client.force_login(world["manager"])
+    one_by_one = _sheet_queries(client, small)
+    many = _sheet_queries(client, world["group"])
+    assert one_by_one == many

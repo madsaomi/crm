@@ -4,12 +4,13 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 15:50+0500\n"
+"POT-Creation-Date: 2026-11-30 17:20+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: apps/accounts/admin.py:17 apps/accounts/admin.py:21
 msgid "CRM"
@@ -52,188 +53,226 @@ msgstr "Преподаватель"
 msgid "Supporter"
 msgstr "Саппорт"
 
-#: apps/attendance/apps.py:8 templates/attendance/group_attendance.html:3
-#: templates/attendance/group_attendance.html:10
+#: apps/attendance/apps.py:8 apps/attendance/views.py:211
+#: templates/attendance/group_attendance.html:3
 #: templates/attendance/group_attendance_region.html:5
 #: templates/attendance/student_attendance_region.html:5
 msgid "Attendance"
 msgstr "Посещаемость"
 
-#: apps/attendance/forms.py:13
+#: apps/attendance/forms.py:30 apps/attendance/forms.py:36
+msgid "Month"
+msgstr "Месяц"
+
+#: apps/attendance/forms.py:45 templates/attendance/_cell.html:24
+msgid "Clear"
+msgstr "Снять"
+
+#: apps/attendance/forms.py:54
 msgid "New date"
 msgstr "Новая дата"
 
-#: apps/attendance/forms.py:17
+#: apps/attendance/forms.py:58
 msgid "New time"
 msgstr "Новое время"
 
-#: apps/attendance/forms.py:20
+#: apps/attendance/forms.py:61
 msgid "Leave empty to keep the group's regular time."
 msgstr "Оставьте пустым, чтобы сохранить обычное время группы."
 
-#: apps/attendance/models.py:20
+#: apps/attendance/models.py:25
 msgctxt "lesson status"
 msgid "Planned"
 msgstr "По плану"
 
-#: apps/attendance/models.py:21
+#: apps/attendance/models.py:26
 msgctxt "lesson status"
 msgid "Cancelled"
 msgstr "Отменено"
 
-#: apps/attendance/models.py:22
+#: apps/attendance/models.py:27
 msgctxt "lesson status"
 msgid "Rescheduled"
 msgstr "Перенесено"
 
-#: apps/attendance/models.py:34 apps/groups/models.py:133
+#: apps/attendance/models.py:78 apps/groups/models.py:133
 #: apps/groups/models.py:443
 msgid "group"
 msgstr "группа"
 
-#: apps/attendance/models.py:36 apps/groups/models.py:308
+#: apps/attendance/models.py:80 apps/groups/models.py:308
 msgid "date"
 msgstr "дата"
 
-#: apps/attendance/models.py:37 apps/groups/models.py:97
+#: apps/attendance/models.py:81 apps/groups/models.py:97
 #: apps/groups/models.py:309
 msgid "start time"
 msgstr "время начала"
 
-#: apps/attendance/models.py:39 apps/groups/models.py:99
+#: apps/attendance/models.py:83 apps/groups/models.py:99
 msgid "duration, minutes"
 msgstr "длительность, минут"
 
-#: apps/attendance/models.py:44 apps/attendance/models.py:122
+#: apps/attendance/models.py:88 apps/attendance/models.py:185
 #: apps/groups/models.py:115 apps/groups/models.py:453
 msgid "status"
 msgstr "статус"
 
-#: apps/attendance/models.py:46
+#: apps/attendance/models.py:90
 msgid "rescheduled to date"
 msgstr "перенесено на дату"
 
-#: apps/attendance/models.py:47
+#: apps/attendance/models.py:91
 msgid "rescheduled to time"
 msgstr "перенесено на время"
 
-#: apps/attendance/models.py:48
+#: apps/attendance/models.py:92
 msgid "billing month"
 msgstr "расчётный месяц"
 
-#: apps/attendance/models.py:52
+#: apps/attendance/models.py:94
 msgid "billable"
 msgstr "оплачиваемое"
 
-#: apps/attendance/models.py:55 apps/attendance/models.py:113
+#: apps/attendance/models.py:100 apps/attendance/models.py:177
 msgid "lesson"
 msgstr "занятие"
 
-#: apps/attendance/models.py:56
+#: apps/attendance/models.py:101
 msgid "lessons"
 msgstr "занятия"
 
-#: apps/attendance/models.py:63
+#: apps/attendance/models.py:108
 msgid "A lesson for this group on this date already exists."
 msgstr "Занятие для этой группы на эту дату уже существует."
 
-#: apps/attendance/models.py:90
+#: apps/attendance/models.py:140
 msgid "Specify the new date for the lesson."
 msgstr "Укажите новую дату занятия."
 
-#: apps/attendance/models.py:96
+#: apps/attendance/models.py:148
 msgid "Choose a new date or time for the lesson."
 msgstr "Выберите новую дату или время для занятия."
 
-#: apps/attendance/models.py:104
+#: apps/attendance/models.py:168
 msgctxt "attendance status"
 msgid "Present"
 msgstr "Был"
 
-#: apps/attendance/models.py:105
+#: apps/attendance/models.py:169
 msgctxt "attendance status"
 msgid "Absent"
 msgstr "Не был"
 
-#: apps/attendance/models.py:106
+#: apps/attendance/models.py:170
 msgctxt "attendance status"
 msgid "Excused"
 msgstr "Отпросился"
 
-#: apps/attendance/models.py:117 apps/groups/models.py:475
+#: apps/attendance/models.py:181 apps/groups/models.py:475
 msgid "enrollment"
 msgstr "зачисление"
 
-#: apps/attendance/models.py:124 apps/groups/models.py:125
+#: apps/attendance/models.py:186 apps/groups/models.py:125
 #: apps/students/models.py:51 apps/students/models.py:102
 msgid "note"
 msgstr "заметка"
 
-#: apps/attendance/models.py:127
+#: apps/attendance/models.py:189
 msgid "attendance"
 msgstr "посещаемость"
 
-#: apps/attendance/models.py:128
+#: apps/attendance/models.py:190
 msgid "attendances"
 msgstr "посещаемость"
 
-#: apps/attendance/models.py:135
+#: apps/attendance/models.py:197
 msgid "Attendance for this student at this lesson is already marked."
 msgstr "Посещаемость для этого ученика на этом занятии уже отмечена."
 
-#: apps/attendance/models.py:146 apps/attendance/services.py:155
+#: apps/attendance/models.py:212 apps/attendance/services.py:174
 msgid "The enrollment belongs to another group."
 msgstr "Зачисление относится к другой группе."
 
-#: apps/attendance/services.py:52
-msgid "An archived group cannot have lessons opened."
-msgstr "Для архивной группы нельзя открыть занятия."
-
-#: apps/attendance/services.py:57
+#: apps/attendance/services.py:79
 msgid "There are no scheduled lessons for this group in this month."
 msgstr "В этом месяце нет занятий по расписанию группы."
 
-#: apps/attendance/services.py:151
+#: apps/attendance/services.py:176
 msgid "Cannot mark attendance for a cancelled lesson."
 msgstr "Нельзя отметить посещаемость на отменённом занятии."
 
-# --- groups (step 4) ---
-#: apps/attendance/views.py:156 apps/attendance/views.py:323
-#: apps/groups/apps.py:7 apps/groups/apps.py:24
-#: templates/groups/student_groups_region.html:4
-msgid "Groups"
-msgstr "Группы"
+#: apps/attendance/services.py:188
+msgid "The student did not study in the group on this day."
+msgstr "В этот день ученик не учился в группе."
 
-#: apps/attendance/views.py:179
+#: apps/attendance/services.py:207
+msgid "The group is in the archive: its lessons are closed."
+msgstr "Группа в архиве: её занятия закрыты."
+
+#: apps/attendance/services.py:224
+msgid "The lesson is in the archive."
+msgstr "Занятие в архиве."
+
+#: apps/attendance/services.py:229
+msgid "The lesson changed meanwhile: try again."
+msgstr "Занятие тем временем изменили: попробуйте ещё раз."
+
+#: apps/attendance/services.py:238
+#, python-format
+msgid "A lesson that is “%(current)s” cannot become “%(new)s”."
+msgstr "Занятие «%(current)s» нельзя перевести в «%(new)s»."
+
+#: apps/attendance/views.py:95
+msgid "Move"
+msgstr "Перенести"
+
+#: apps/attendance/views.py:103
+msgid "Back to plan"
+msgstr "Вернуть в план"
+
+#: apps/attendance/views.py:111
+msgid "Cancel lesson"
+msgstr "Отменить занятие"
+
+#: apps/attendance/views.py:155 apps/attendance/views.py:245
+msgid "Choose a month as YYYY-MM."
+msgstr "Укажите месяц в виде ГГГГ-ММ."
+
+#: apps/attendance/views.py:260
 #, python-format
 msgid "Opened %(month)s: created %(count)s lesson(s)."
 msgstr "Месяц %(month)s открыт: создано занятий — %(count)s."
 
-#: apps/attendance/views.py:185
+#: apps/attendance/views.py:266
 #, python-format
 msgid "All scheduled lessons for %(month)s are already open."
 msgstr "Все занятия за %(month)s уже открыты."
 
-#: apps/attendance/views.py:215
-msgid "Choose a valid attendance status."
-msgstr "Выберите корректный статус посещаемости."
+#: apps/attendance/views.py:287
+msgid "Choose a lesson and a student of this group."
+msgstr "Выберите занятие и ученика этой группы."
 
-#: apps/attendance/views.py:257
+#: apps/attendance/views.py:297
+msgid "Choose a valid attendance mark."
+msgstr "Выберите допустимую отметку."
+
+#: apps/attendance/views.py:371
 #, python-format
 msgid "Lesson %(date)s cancelled."
 msgstr "Занятие %(date)s отменено."
 
-#: apps/attendance/views.py:268
+#: apps/attendance/views.py:377
 #, python-format
-msgid "Lesson %(date)s restored to planned."
+msgid "Lesson %(date)s is back to plan."
 msgstr "Занятие %(date)s возвращено в план."
 
-#: apps/attendance/views.py:312
+#: apps/attendance/views.py:415
 #, python-format
 msgid "Lesson %(date)s rescheduled."
 msgstr "Занятие %(date)s перенесено."
 
-#: apps/attendance/views.py:319
+#: apps/attendance/views.py:422
 #, python-format
 msgid "Reschedule lesson %(date)s"
 msgstr "Перенести занятие %(date)s"
@@ -488,6 +527,12 @@ msgstr "%(amount)s сум"
 msgid "Dashboard"
 msgstr "Главная"
 
+# --- groups (step 4) ---
+#: apps/groups/apps.py:7 apps/groups/apps.py:24
+#: templates/groups/student_groups_region.html:4
+msgid "Groups"
+msgstr "Группы"
+
 #: apps/groups/enrollment_table.py:43
 msgid "Transfer"
 msgstr "Перевести"
@@ -506,7 +551,7 @@ msgid "No students in this group yet."
 msgstr "В группе пока нет учеников."
 
 #: apps/groups/enrollment_table.py:126 apps/groups/views.py:142
-#: templates/attendance/student_attendance_region.html:22
+#: templates/attendance/student_attendance_region.html:23
 msgid "Group"
 msgstr "Группа"
 
@@ -525,7 +570,8 @@ msgstr "Другие дни"
 
 #: apps/groups/forms.py:41
 msgid "Only for “Other days”: tick each day of the week, Sunday included."
-msgstr "Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
+msgstr ""
+"Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
 
 #: apps/groups/forms.py:43
 msgid "Price per month, UZS"
@@ -815,8 +861,12 @@ msgstr "Кабинет в это время занят группой «%(group)
 
 #: apps/groups/services.py:116
 #, python-format
-msgid "The first lesson in the new group must be after %(date)s, the first lesson in the current one."
-msgstr "Первое занятие в новой группе должно быть позже %(date)s — первого занятия в текущей."
+msgid ""
+"The first lesson in the new group must be after %(date)s, the first lesson "
+"in the current one."
+msgstr ""
+"Первое занятие в новой группе должно быть позже %(date)s — первого занятия в "
+"текущей."
 
 #: apps/groups/services.py:169
 msgid "The group is in the archive: restore it first."
@@ -828,7 +878,8 @@ msgid "The group has %(count)s students: seats cannot be fewer."
 msgstr "В группе %(count)s учеников: мест не может быть меньше."
 
 #: apps/groups/services.py:192
-msgid "Students still study in this group: transfer them or mark them as left first."
+msgid ""
+"Students still study in this group: transfer them or mark them as left first."
 msgstr "В группе ещё учатся ученики: сначала переведите или отчислите их."
 
 #: apps/groups/services.py:224
@@ -976,7 +1027,7 @@ msgid "Past"
 msgstr "Прошедшие"
 
 #: apps/schedule/views.py:172 apps/schedule/views.py:177
-#: templates/attendance/student_attendance_region.html:21
+#: templates/attendance/student_attendance_region.html:22
 #: templates/schedule/booking_detail.html:9 templates/schedule/grid.html:24
 msgid "Date"
 msgstr "Дата"
@@ -1094,12 +1145,17 @@ msgid "Or start a new family"
 msgstr "Или создать новую семью"
 
 #: apps/students/forms.py:30
-msgid "Type a name, e.g. the parents' surname, to create a family with this student. Add brothers and sisters to it from their own forms."
-msgstr "Введите название, например фамилию родителей, чтобы создать семью с этим учеником. Братьев и сестёр добавьте в неё из их карточек."
+msgid ""
+"Type a name, e.g. the parents' surname, to create a family with this "
+"student. Add brothers and sisters to it from their own forms."
+msgstr ""
+"Введите название, например фамилию родителей, чтобы создать семью с этим "
+"учеником. Братьев и сестёр добавьте в неё из их карточек."
 
 #: apps/students/forms.py:83
 msgid "Choose an existing family or start a new one, not both."
-msgstr "Выберите существующую семью или создайте новую, но не то и другое сразу."
+msgstr ""
+"Выберите существующую семью или создайте новую, но не то и другое сразу."
 
 #: apps/students/models.py:20
 msgid "School pupil"
@@ -1316,8 +1372,8 @@ msgstr "Удалено"
 msgid "Nothing here yet."
 msgstr "Пока ничего нет."
 
-#: apps/ui/views.py:308 templates/schedule/room_heading.html:3
-#: templates/ui/detail_actions.html:5
+#: apps/ui/views.py:308 templates/attendance/group_attendance.html:9
+#: templates/schedule/room_heading.html:3 templates/ui/detail_actions.html:5
 msgid "Archived"
 msgstr "В архиве"
 
@@ -1330,8 +1386,7 @@ msgstr "В архив"
 msgid "Move this record to the archive?"
 msgstr "Перенести запись в архив?"
 
-#: apps/ui/views.py:368 templates/attendance/group_attendance.html:64
-#: templates/ui/detail_actions.html:19
+#: apps/ui/views.py:368 templates/ui/detail_actions.html:19
 msgid "Restore"
 msgstr "Восстановить"
 
@@ -1367,60 +1422,90 @@ msgstr "Русский"
 msgid "English"
 msgstr "English"
 
-#: templates/attendance/_cell.html:15 templates/attendance/_cell.html:16
-#: templates/attendance/student_attendance_region.html:8
+#: templates/attendance/_cell.html:3 templates/attendance/_cell.html:16
+#: templates/attendance/student_attendance_region.html:9
 msgid "Present"
 msgstr "Был"
 
-#: templates/attendance/_cell.html:27 templates/attendance/_cell.html:28
-#: templates/attendance/student_attendance_region.html:10
+#: templates/attendance/_cell.html:3 templates/attendance/_cell.html:16
+#: templates/attendance/student_attendance_region.html:11
 msgid "Absent"
 msgstr "Не был"
 
-#: templates/attendance/_cell.html:39 templates/attendance/_cell.html:40
-#: templates/attendance/student_attendance_region.html:12
+#: templates/attendance/_cell.html:3 templates/attendance/_cell.html:16
+#: templates/attendance/student_attendance_region.html:13
 msgid "Excused"
 msgstr "Отпросился"
 
+#: templates/attendance/_cell.html:3
+msgid "not marked"
+msgstr "без отметки"
+
+#: templates/attendance/_cell.html:9
+#, python-format
+msgid "%(student)s, %(date)s: %(status_label)s"
+msgstr "%(student)s, %(date)s: %(status_label)s"
+
+#: templates/attendance/_mark.html:2
+msgctxt "attendance mark letter"
+msgid "P"
+msgstr "Б"
+
+#: templates/attendance/_mark.html:2
+msgctxt "attendance mark letter"
+msgid "A"
+msgstr "Н"
+
+#: templates/attendance/_mark.html:2
+msgctxt "attendance mark letter"
+msgid "E"
+msgstr "О"
+
 #: templates/attendance/group_attendance.html:14
+msgid "Months"
+msgstr "Месяцы"
+
+#: templates/attendance/group_attendance.html:15
 msgid "Previous month"
 msgstr "Предыдущий месяц"
 
-#: templates/attendance/group_attendance.html:16
+#: templates/attendance/group_attendance.html:17
 msgid "Next month"
 msgstr "Следующий месяц"
 
-#: templates/attendance/group_attendance.html:22
-#: templates/attendance/group_attendance.html:105
+#: templates/attendance/group_attendance.html:23
+#: templates/attendance/group_attendance.html:112
 #: templates/attendance/group_attendance_region.html:11
 msgid "Open month"
 msgstr "Открыть месяц"
 
-#: templates/attendance/group_attendance.html:40
+#: templates/attendance/group_attendance.html:47
+#, python-format
+msgid "Lesson %(date)s: actions"
+msgstr "Занятие %(date)s: действия"
+
+#: templates/attendance/group_attendance.html:68
 msgid "Cancelled"
 msgstr "Отменено"
 
-#: templates/attendance/group_attendance.html:43
+#: templates/attendance/group_attendance.html:71
 msgid "Rescheduled"
 msgstr "Перенесено"
 
-#: templates/attendance/group_attendance.html:49
-msgid "Extra (13th+)"
-msgstr "Доп. (13-е+)"
+#: templates/attendance/group_attendance.html:72
+#, python-format
+msgid "from %(date)s"
+msgstr "с %(date)s"
 
-#: templates/attendance/group_attendance.html:54
-msgid "Move"
-msgstr "Перенести"
+#: templates/attendance/group_attendance.html:77
+msgid "Extra"
+msgstr "Доп."
 
-#: templates/attendance/group_attendance.html:58 templates/ui/form.html:20
-msgid "Cancel"
-msgstr "Отмена"
-
-#: templates/attendance/group_attendance.html:99
+#: templates/attendance/group_attendance.html:107
 msgid "No lessons have been opened for this month yet."
 msgstr "Занятия на этот месяц ещё не открыты."
 
-#: templates/attendance/group_attendance.html:111
+#: templates/attendance/group_attendance.html:118
 msgid "There are no enrolled students in this group yet."
 msgstr "В этой группе пока нет зачисленных учеников."
 
@@ -1431,46 +1516,41 @@ msgstr "Открыть ведомость"
 #: templates/attendance/group_attendance_region.html:19
 #, python-format
 msgid ""
-"\n"
-"        %(month)s: %(planned)s planned lesson(s), %(cancelled)s cancelled.\n"
-"      "
-msgstr ""
-"\n"
-"        %(month)s: запланировано %(planned)s, отменено %(cancelled)s.\n"
-"      "
+"%(month)s: %(planned)s planned, %(rescheduled)s rescheduled, %(cancelled)s "
+"cancelled."
+msgstr "%(month)s: по плану %(planned)s, перенесено %(rescheduled)s, отменено %(cancelled)s."
 
-#: templates/attendance/group_attendance_region.html:23
+#: templates/attendance/group_attendance_region.html:21
 #, python-format
-msgid ""
-"\n"
-"        No lessons opened for %(month)s yet.\n"
-"      "
-msgstr ""
-"\n"
-"        Занятия за %(month)s ещё не открыты.\n"
-"      "
+msgid "No lessons opened for %(month)s yet."
+msgstr "Занятия на %(month)s ещё не открыты."
 
-#: templates/attendance/student_attendance_region.html:23
+#: templates/attendance/student_attendance_region.html:8
+#, python-format
+msgid "Last %(count)s marks"
+msgstr "Последние %(count)s отметок"
+
+#: templates/attendance/student_attendance_region.html:24
 msgid "Mark"
 msgstr "Отметка"
 
-#: templates/attendance/student_attendance_region.html:42
+#: templates/attendance/student_attendance_region.html:43
 msgid "No attendance marks yet."
 msgstr "Отметок посещаемости пока нет."
 
-#: templates/base.html:7 templates/base.html:17
+#: templates/base.html:7 templates/base.html:20
 msgid "Learning Center CRM"
 msgstr "CRM учебного центра"
 
-#: templates/base.html:20
+#: templates/base.html:23
 msgid "Sections"
 msgstr "Разделы"
 
-#: templates/base.html:36
+#: templates/base.html:39
 msgid "Language"
 msgstr "Язык"
 
-#: templates/base.html:54
+#: templates/base.html:57
 msgid "Sign out"
 msgstr "Выйти"
 
@@ -1700,6 +1780,10 @@ msgstr "Добавить телефон"
 msgid "Save"
 msgstr "Сохранить"
 
+#: templates/ui/form.html:20
+msgid "Cancel"
+msgstr "Отмена"
+
 #: templates/ui/list.html:12
 msgid "Search"
 msgstr "Поиск"
@@ -1732,3 +1816,9 @@ msgstr "Далее"
 #: templates/ui/list.html:75
 msgid "Nothing matches these filters."
 msgstr "По этим фильтрам ничего не найдено."
+
+#~ msgid "An archived group cannot have lessons opened."
+#~ msgstr "Для архивной группы нельзя открыть занятия."
+
+#~ msgid "Extra (13th+)"
+#~ msgstr "Доп. (13-е+)"

@@ -24,6 +24,7 @@ const icons = [
   "chevron-left",
   "chevron-right",
   "compass", // directions
+  "dots", // a column's actions menu (attendance sheet)
   "door", // rooms
   "id-badge-2", // staff
   "layout-grid", // schedule grid

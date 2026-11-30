@@ -75,6 +75,10 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* Alpine shows these once it has started (popup menus stay hidden until then). */
+  [x-cloak] {
+    display: none !important;
+  }
 }
 
 @layer components {
@@ -229,6 +233,44 @@
   }
   .sheet-num {
     @apply text-right tabular-nums;
+  }
+
+  /* --- popup menus (the attendance cell and column menus) ----------------- */
+  /* Placed `fixed` from its trigger's rect, so a scrolling sheet and its
+     sticky header and column never clip or cover it. */
+  .menu {
+    @apply fixed z-50 min-w-44 rounded-lg border border-line bg-surface py-1 text-sm shadow-lg;
+  }
+  .menu-item {
+    @apply flex w-full items-center gap-2 px-3 py-1.5 text-left text-ink hover:bg-hover focus-visible:bg-accent-soft focus-visible:outline-none;
+  }
+  .menu-item-danger {
+    @apply text-danger;
+  }
+  .menu-sep {
+    @apply my-1 border-t border-line;
+  }
+
+  /* --- attendance marks: one letter in a sheet cell ----------------------- */
+  /* The cell's trigger: the whole cell is the button. */
+  .mark-trigger {
+    @apply inline-flex h-7 w-full min-w-9 items-center justify-center rounded hover:bg-hover;
+  }
+  .mark {
+    @apply inline-flex size-6 items-center justify-center rounded text-xs font-semibold;
+  }
+  .mark-present {
+    @apply bg-success-soft text-success;
+  }
+  .mark-absent {
+    @apply bg-danger-pill text-danger-ink;
+  }
+  .mark-excused {
+    @apply bg-accent-soft text-accent;
+  }
+  /* A cell outside the student's dates or of a cancelled lesson. */
+  .cell-off {
+    @apply bg-hover;
   }
 
   /* --- schedule blocks ---------------------------------------------------- */

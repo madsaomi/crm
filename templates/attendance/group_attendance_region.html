@@ -7,7 +7,7 @@
       {% if region.open_month_url and region.lessons_count == 0 %}
         <form method="post" action="{{ region.open_month_url }}">
           {% csrf_token %}
-          <input type="hidden" name="month" value="{{ region.month_str }}">
+          <input type="hidden" name="billing_month" value="{{ region.month|date:'Y-m' }}">
           <button type="submit" class="btn btn-sm">{% translate "Open month" %}</button>
         </form>
       {% endif %}
@@ -16,13 +16,9 @@
   </div>
   <p class="mt-3 text-sm text-muted">
     {% if region.lessons_count %}
-      {% blocktranslate with month=region.month_label planned=region.planned_count cancelled=region.cancelled_count %}
-        {{ month }}: {{ planned }} planned lesson(s), {{ cancelled }} cancelled.
-      {% endblocktranslate %}
+      {% blocktranslate with month=region.month|date:"m.Y" planned=region.planned_count rescheduled=region.rescheduled_count cancelled=region.cancelled_count %}{{ month }}: {{ planned }} planned, {{ rescheduled }} rescheduled, {{ cancelled }} cancelled.{% endblocktranslate %}
     {% else %}
-      {% blocktranslate with month=region.month_label %}
-        No lessons opened for {{ month }} yet.
-      {% endblocktranslate %}
+      {% blocktranslate with month=region.month|date:"m.Y" %}No lessons opened for {{ month }} yet.{% endblocktranslate %}
     {% endif %}
   </p>
 </section>

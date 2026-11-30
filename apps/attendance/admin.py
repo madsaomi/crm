@@ -2,29 +2,16 @@
 
 from django.contrib import admin
 
-from apps.core.admin import AuditedModelAdmin
+from apps.core.admin import ReadOnlyAuditedAdmin
 
 from .models import Attendance, Lesson
 
 
-class _ReadOnlyAuditedAdmin(AuditedModelAdmin):
-    actions = ()
-
-    def has_add_permission(self, request) -> bool:
-        return False
-
-    def has_change_permission(self, request, obj=None) -> bool:
-        return False
-
-    def has_delete_permission(self, request, obj=None) -> bool:
-        return False
-
-
 @admin.register(Lesson)
-class LessonAdmin(_ReadOnlyAuditedAdmin):
+class LessonAdmin(ReadOnlyAuditedAdmin):
     pass
 
 
 @admin.register(Attendance)
-class AttendanceAdmin(_ReadOnlyAuditedAdmin):
+class AttendanceAdmin(ReadOnlyAuditedAdmin):
     pass

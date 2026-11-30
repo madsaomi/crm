@@ -1,0 +1,49 @@
+"""Which lessons of a billing month are paid for (SPEC §5.8).
+
+The one place that knows the rule «a month is 12 lessons». ``assign_billability``
+is pure: it sees only the lessons it is given and touches no database, so the
+services call it under the group lock with every lesson of the billing month
+and save just the rows whose flag changed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from .models import Lesson, LessonStatus
+
+# ASSUMPTION(Q-04): a month is billed as 12 lessons even when the calendar has
+# 13 class days. Every class day gets a lesson (attendance is marked on all of
+# them); only the first 12 by date are billable, the rest are «extra».
+BILLABLE_LESSONS_PER_MONTH = 12
+
+
+def assign_billability(lessons: Iterable[Lesson]) -> list[Lesson]:
+    """Set ``is_billable`` on ``lessons`` (one group, one billing month).
+
+    The first ``BILLABLE_LESSONS_PER_MONTH`` lessons that will take place,
+    ranked by their actual date and time (a rescheduled lesson by the day it
+    moved to), are billable; everything else is not.
+    ASSUMPTION(Q-05): a cancelled lesson frees its place, so the next lesson
+    of the month becomes billable. Archived lessons are never billable.
+
+    Returns the lessons whose flag changed (new, unsaved lessons included when
+    their flag differs from the default).
+    """
+    lessons = list(lessons)
+    taking_place = sorted(
+        (
+            lesson
+            for lesson in lessons
+            if not lesson.is_archived and lesson.status != LessonStatus.CANCELLED
+        ),
+        key=lambda lesson: (lesson.effective_date, lesson.effective_time, lesson.pk or 0),
+    )
+    billable = {id(lesson) for lesson in taking_place[:BILLABLE_LESSONS_PER_MONTH]}
+    changed = []
+    for lesson in lessons:
+        flag = id(lesson) in billable
+        if lesson.is_billable != flag:
+            lesson.is_billable = flag
+            changed.append(lesson)
+    return changed
