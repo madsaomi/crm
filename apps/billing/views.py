@@ -38,6 +38,7 @@ from apps.ui.views import (
     ScreenMixin,
     SectionAccessMixin,
     WriteRequiredMixin,
+    redirect_back,
     safe_next_url,
 )
 
@@ -79,6 +80,8 @@ def _back(request: HttpRequest, fallback: str) -> str:
 
 
 class GroupScreen(BillingSection):
+    # The header marks «Groups» on a group's money pages, as on its attendance sheet.
+    section_key = "groups"
     request: HttpRequest
     kwargs: dict[str, Any]
 
@@ -131,7 +134,9 @@ class ChargeMonthView(GroupScreen, WriteRequiredMixin, View):
         form = BillingMonthForm(request.POST)
         if not form.is_valid():
             messages.error(request, _first_error(form))
-            return HttpResponseRedirect(_back(request, group.get_absolute_url()))
+            return redirect_back(
+                request, _back(request, group.get_absolute_url()), keep_query=False
+            )
         month = form.cleaned_data["billing_month"]
         try:
             run = services.charge_month(group, billing_month=month, by=request.user)
@@ -160,7 +165,9 @@ class ChargeMonthView(GroupScreen, WriteRequiredMixin, View):
                     )
                     % {"names": ", ".join(str(e.student) for e in run.transfers)},
                 )
-        return HttpResponseRedirect(_back(request, links.group_charges_url(group.pk, month)))
+        return redirect_back(
+            request, _back(request, links.group_charges_url(group.pk, month)), keep_query=False
+        )
 
 
 class EnrollmentScreen(BillingSection):
@@ -205,8 +212,10 @@ class ChargeEnrollmentView(EnrollmentScreen, WriteRequiredMixin, View):
                     "sum": format_sum(charge.amount),
                 },
             )
-        return HttpResponseRedirect(
-            _back(request, links.group_charges_url(enrollment.group_id, month))
+        return redirect_back(
+            request,
+            _back(request, links.group_charges_url(enrollment.group_id, month)),
+            keep_query=False,
         )
 
 
@@ -369,7 +378,9 @@ class RemoveDiscountView(EnrollmentScreen, WriteRequiredMixin, View):
         enrollment = self.enrollment
         if services.remove_discount(enrollment, by=request.user):
             messages.success(request, _("Discount removed."))
-        return HttpResponseRedirect(_back(request, enrollment.student.get_absolute_url()))
+        return redirect_back(
+            request, _back(request, enrollment.student.get_absolute_url()), keep_query=False
+        )
 
 
 class PaymentCreateView(BillingFormView):

@@ -226,6 +226,36 @@ def test_thirteenth_lesson_is_not_charged(world):
     assert "billing_month" in error.value.message_dict
 
 
+def test_thirteenth_lesson_student_has_no_trial_next_month(world):
+    enrollment = world["enrol"](world["student"](studied_before=False), start=EXTRA_LESSON)
+    attendance.open_month(world["group"], year=2026, month=10, by=world["manager"])
+    charge = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=world["manager"])
+    assert (charge.lessons, charge.trial) == (12, False)
+
+
+def test_cancelled_first_lesson_keeps_the_trial(world):
+    """The first month is the calendar month of the start, not the first billable lesson."""
+    lesson = Lesson.objects.get(group=world["group"], date=SEPT_LESSONS[0])
+    attendance.cancel_lesson(lesson, by=world["manager"])
+    charge = charge_one(world, SEPT_LESSONS[0], studied_before=False)
+    assert (charge.lessons, charge.trial, charge.amount) == (11, True, 630_000)
+
+
+def test_start_on_a_day_without_lesson_before_the_first_keeps_the_trial(world):
+    charge = charge_one(world, D(2026, 9, 1), studied_before=False)  # Tue, course start
+    assert (charge.lessons, charge.trial) == (11, True)
+
+
+def test_transfer_from_the_first_of_the_month_is_left_for_the_manager(world):
+    manager = world["manager"]
+    other = world["make_group"](weekdays=TTS, start_time=T(14, 0))
+    attendance.open_month(other, year=2026, month=10, by=manager)
+    old = world["enrol"](world["student"]())
+    new = transfer(old, other, start_date=OCTOBER, by=manager)  # Thu: other's first lesson
+    run = services.charge_month(other, billing_month=OCTOBER, by=manager)
+    assert run.transfers == [new]
+
+
 def test_zero_charge_when_trial_is_the_last_billable_lesson(world):
     charge = charge_one(world, SEPT_LESSONS[-1], studied_before=False)
     assert (charge.lessons, charge.trial, charge.amount) == (0, True, 0)
@@ -678,6 +708,18 @@ def test_manager_actions_change_data(client, billed):
     assert charge_of(billed["enrollment"]).amount == 1_000
     assert Payment.objects.filter(student=billed["pupil"]).count() == 2
     assert Discount.objects.get(enrollment=billed["enrollment"]).kind == DiscountKind.FAMILY
+
+
+@pytest.mark.parametrize("action", ["charge_one", "discount_remove", "charge_month"])
+def test_htmx_posts_redirect_the_page_not_the_button(client, billed, action):
+    """Row actions post with hx-post: the answer is HX-Redirect, not a 302
+    whose page htmx would swap into the button."""
+    client.force_login(billed["manager"])
+    method, path, data = _requests(billed)[action]
+    next_url = billed["pupil"].get_absolute_url()
+    response = client.post(path, {**data, "next": next_url}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+    assert response["HX-Redirect"] == next_url
 
 
 def test_form_errors_are_shown_next_to_fields(client, billed):

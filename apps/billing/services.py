@@ -265,9 +265,11 @@ def studies_in(enrollment: Enrollment, lessons: Sequence[Lesson]) -> bool:
 
 
 def is_first_month(enrollment: Enrollment, lessons: Sequence[Lesson]) -> bool:
-    """The month of the student's first lesson: it starts on or after the
-    month's first billable lesson."""
-    return enrollment.start_date >= lessons[0].effective_on
+    """Whether the billing month of ``lessons`` is the student's first: the
+    first lesson falls in that calendar month or later (with ``studies_in``:
+    before the month's last billable lesson). A cancelled first lesson of the
+    month or a start on a day without a lesson does not move it."""
+    return enrollment.start_date >= lessons[0].billing_month
 
 
 def _passed(enrollment: Enrollment, lessons: Iterable[Lesson]) -> int:

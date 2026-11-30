@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 23:18+0500\n"
+"POT-Creation-Date: 2026-11-30 23:28+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -199,7 +199,7 @@ msgstr "посещаемость"
 msgid "Attendance for this student at this lesson is already marked."
 msgstr "Посещаемость для этого ученика на этом занятии уже отмечена."
 
-#: apps/attendance/models.py:246 apps/attendance/services.py:237
+#: apps/attendance/models.py:246 apps/attendance/services.py:240
 msgid "The enrollment belongs to another group."
 msgstr "Зачисление относится к другой группе."
 
@@ -208,36 +208,36 @@ msgstr "Зачисление относится к другой группе."
 msgid "Choose a date between %(first)s and %(last)s."
 msgstr "Выберите дату с %(first)s по %(last)s год."
 
-#: apps/attendance/services.py:99
+#: apps/attendance/services.py:102
 msgid "There are no scheduled lessons for this group in this month."
 msgstr "В этом месяце нет занятий по расписанию группы."
 
-#: apps/attendance/services.py:239
+#: apps/attendance/services.py:242
 msgid "Cannot mark attendance for a cancelled lesson."
 msgstr "Нельзя отметить посещаемость на отменённом занятии."
 
-#: apps/attendance/services.py:251
+#: apps/attendance/services.py:254
 msgid "The student did not study in the group on this day."
 msgstr "В этот день ученик не учился в группе."
 
-#: apps/attendance/services.py:270
+#: apps/attendance/services.py:273
 msgid "The group is in the archive: its lessons are closed."
 msgstr "Группа в архиве: её занятия закрыты."
 
-#: apps/attendance/services.py:287
+#: apps/attendance/services.py:290
 msgid "The lesson is in the archive."
 msgstr "Занятие в архиве."
 
-#: apps/attendance/services.py:292
+#: apps/attendance/services.py:295
 msgid "The lesson changed meanwhile: try again."
 msgstr "Занятие тем временем изменили: попробуйте ещё раз."
 
-#: apps/attendance/services.py:301
+#: apps/attendance/services.py:304
 #, python-format
 msgid "A lesson that is “%(current)s” cannot become “%(new)s”."
 msgstr "Занятие «%(current)s» нельзя перевести в «%(new)s»."
 
-#: apps/attendance/services.py:327
+#: apps/attendance/services.py:330
 #, python-format
 msgid "The group already has a lesson on %(date)s."
 msgstr "У группы уже есть занятие %(date)s."
@@ -306,7 +306,7 @@ msgstr "Перенести занятие %(date)s"
 msgid "Money"
 msgstr "Деньги"
 
-#: apps/billing/apps.py:24 apps/billing/views.py:501
+#: apps/billing/apps.py:24 apps/billing/views.py:512
 msgid "Debtors"
 msgstr "Должники"
 
@@ -547,11 +547,11 @@ msgstr ""
 "Сначала откройте %(month)s в посещаемости: начисление считается по занятиям "
 "месяца."
 
-#: apps/billing/services.py:335
+#: apps/billing/services.py:337
 msgid "The enrollment is in the archive."
 msgstr "Зачисление в архиве."
 
-#: apps/billing/services.py:347 apps/groups/models.py:198
+#: apps/billing/services.py:349 apps/groups/models.py:198
 msgid "The group is in the archive."
 msgstr "Группа в архиве."
 
@@ -563,22 +563,22 @@ msgstr "Перерасчёт"
 msgid "Charge"
 msgstr "Начислить"
 
-#: apps/billing/views.py:111
+#: apps/billing/views.py:114
 #, python-format
 msgid "Charges: %(group)s"
 msgstr "Начисления: %(group)s"
 
-#: apps/billing/views.py:146
+#: apps/billing/views.py:151
 #, python-format
 msgid "Charged for %(month)s: %(count)s student(s)."
 msgstr "Начислено за %(month)s: учеников — %(count)s."
 
-#: apps/billing/views.py:151
+#: apps/billing/views.py:156
 #, python-format
 msgid "Everyone is already charged for %(month)s."
 msgstr "За %(month)s уже начислено всем."
 
-#: apps/billing/views.py:158
+#: apps/billing/views.py:163
 #, python-format
 msgid ""
 "Transferred this month, not charged automatically: %(names)s. Check their "
@@ -587,32 +587,32 @@ msgstr ""
 "Переведены в этом месяце, автоматически не начислено: %(names)s. Проверьте "
 "их начисления."
 
-#: apps/billing/views.py:201
+#: apps/billing/views.py:208
 #, python-format
 msgid "%(student)s charged for %(month)s: %(sum)s."
 msgstr "%(student)s: начислено за %(month)s — %(sum)s."
 
-#: apps/billing/views.py:281
+#: apps/billing/views.py:290
 #, python-format
 msgid "Charge recalculated: %(old)s → %(new)s."
 msgstr "Перерасчёт сделан: %(old)s → %(new)s."
 
-#: apps/billing/views.py:290
+#: apps/billing/views.py:299
 #, python-format
 msgid "%(student)s · %(group)s"
 msgstr "%(student)s · %(group)s"
 
-#: apps/billing/views.py:292
+#: apps/billing/views.py:301
 #, python-format
 msgid "Month %(month)s: %(lessons)s lesson(s), now %(sum)s."
 msgstr "Месяц %(month)s: занятий — %(lessons)s, сейчас %(sum)s."
 
-#: apps/billing/views.py:300
+#: apps/billing/views.py:309
 #, python-format
 msgid "Recalculate charge %(month)s"
 msgstr "Перерасчёт начисления за %(month)s"
 
-#: apps/billing/views.py:349
+#: apps/billing/views.py:358
 msgid ""
 "Discount saved. Charges already made keep their sums: recalculate them if "
 "needed."
@@ -620,37 +620,37 @@ msgstr ""
 "Скидка сохранена. Уже сделанные начисления не меняются: при необходимости "
 "сделайте перерасчёт."
 
-#: apps/billing/views.py:358
+#: apps/billing/views.py:367
 #, python-format
 msgid "Discount: %(student)s"
 msgstr "Скидка: %(student)s"
 
-#: apps/billing/views.py:371
+#: apps/billing/views.py:380
 msgid "Discount removed."
 msgstr "Скидка снята."
 
-#: apps/billing/views.py:403
+#: apps/billing/views.py:414
 #, python-format
 msgid "Payment received: %(sum)s."
 msgstr "Оплата принята: %(sum)s."
 
-#: apps/billing/views.py:410
+#: apps/billing/views.py:421
 #, python-format
 msgid "Receive payment: %(student)s"
 msgstr "Приём оплаты: %(student)s"
 
-#: apps/billing/views.py:428
+#: apps/billing/views.py:439
 #, python-format
 msgid "from %(sum)s"
 msgstr "от %(sum)s"
 
-#: apps/billing/views.py:463 apps/catalog/views.py:43 apps/catalog/views.py:47
+#: apps/billing/views.py:474 apps/catalog/views.py:43 apps/catalog/views.py:47
 #: apps/groups/views.py:116 apps/schedule/views.py:169 apps/staff/views.py:78
 #: templates/schedule/grid.html:15
 msgid "Branch"
 msgstr "Филиал"
 
-#: apps/billing/views.py:469 apps/groups/enrollment_table.py:126
+#: apps/billing/views.py:480 apps/groups/enrollment_table.py:126
 #: apps/groups/views.py:142
 #: templates/attendance/student_attendance_region.html:23
 #: templates/billing/student_billing_region.html:27
@@ -658,23 +658,23 @@ msgstr "Филиал"
 msgid "Group"
 msgstr "Группа"
 
-#: apps/billing/views.py:475 apps/billing/views.py:483
+#: apps/billing/views.py:486 apps/billing/views.py:494
 msgid "Debt"
 msgstr "Долг"
 
-#: apps/billing/views.py:481 apps/groups/enrollment_table.py:99
+#: apps/billing/views.py:492 apps/groups/enrollment_table.py:99
 #: apps/groups/forms.py:167 templates/attendance/group_attendance.html:34
 #: templates/billing/_charges_table.html:10
 msgid "Student"
 msgstr "Ученик"
 
 # --- groups (step 4) ---
-#: apps/billing/views.py:482 apps/groups/apps.py:7 apps/groups/apps.py:24
+#: apps/billing/views.py:493 apps/groups/apps.py:7 apps/groups/apps.py:24
 #: templates/groups/student_groups_region.html:4
 msgid "Groups"
 msgstr "Группы"
 
-#: apps/billing/views.py:486
+#: apps/billing/views.py:497
 msgid "Nobody owes money."
 msgstr "Должников нет."
 
@@ -1180,8 +1180,8 @@ msgstr "учебник выдан"
 msgid "enrollments"
 msgstr "зачисления"
 
-#: apps/groups/models.py:483 apps/groups/services.py:110
-#: apps/groups/services.py:353
+#: apps/groups/models.py:483 apps/groups/services.py:111
+#: apps/groups/services.py:354
 msgid "The student already studies in this group."
 msgstr "Ученик уже учится в этой группе."
 
@@ -1213,7 +1213,7 @@ msgstr "Курс заканчивается %(date)s."
 msgid "The room is taken at this time by group “%(group)s”."
 msgstr "Кабинет в это время занят группой «%(group)s»."
 
-#: apps/groups/services.py:117
+#: apps/groups/services.py:118
 #, python-format
 msgid ""
 "The first lesson in the new group must be after %(date)s, the first lesson "
@@ -1222,33 +1222,33 @@ msgstr ""
 "Первое занятие в новой группе должно быть позже %(date)s — первого занятия в "
 "текущей."
 
-#: apps/groups/services.py:170
+#: apps/groups/services.py:171
 msgid "The group is in the archive: restore it first."
 msgstr "Группа в архиве: сначала восстановите её."
 
-#: apps/groups/services.py:177
+#: apps/groups/services.py:178
 #, python-format
 msgid "The group has %(count)s students: seats cannot be fewer."
 msgstr "В группе %(count)s учеников: мест не может быть меньше."
 
-#: apps/groups/services.py:193
+#: apps/groups/services.py:194
 msgid ""
 "Students still study in this group: transfer them or mark them as left first."
 msgstr "В группе ещё учатся ученики: сначала переведите или отчислите их."
 
-#: apps/groups/services.py:225
+#: apps/groups/services.py:226
 msgid "The booking is in the archive: restore it first."
 msgstr "Бронь в архиве: сначала восстановите её."
 
-#: apps/groups/services.py:232
+#: apps/groups/services.py:233
 msgid "A room cannot be booked for a past date."
 msgstr "Нельзя забронировать кабинет на прошедшую дату."
 
-#: apps/groups/services.py:321
+#: apps/groups/services.py:322
 msgid "The student is in the archive: restore them first."
 msgstr "Ученик в архиве: сначала восстановите его."
 
-#: apps/groups/services.py:333
+#: apps/groups/services.py:334
 msgid "The student no longer studies in this group."
 msgstr "Ученик больше не учится в этой группе."
 
