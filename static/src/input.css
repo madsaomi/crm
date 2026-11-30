@@ -29,6 +29,9 @@
   --color-danger-ink: #991b1b;
   --color-success: #047857;
   --color-success-soft: #ecfdf5;
+  /* Something to act on (a message asking for an action): amber, 7:1 on its soft. */
+  --color-warning: #92400e;
+  --color-warning-soft: #fffbeb;
 
   /* Data sheets (lists, the enrollments table, the schedule grid). */
   --color-sheet-head: #f1f5f9;

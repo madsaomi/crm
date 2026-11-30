@@ -43,6 +43,26 @@ def _charge_actions(charge: Charge) -> list[Action]:
     return [_recalculate(charge), _cancel(links.archive_charge_url(charge.pk))]
 
 
+def _discount_actions(enrollment: Enrollment, has_discount: bool) -> list[Action]:
+    """Give or change the discount; remove it (POST, confirmed). The URLs carry
+    no ``next``: ``row_actions.html`` adds it once."""
+    edit = RowAction(
+        label=_("Change discount") if has_discount else _("Give discount"),
+        url_for=lambda e: links.discount_url(e.pk),
+    )
+    actions = [(edit, edit.url(enrollment))]
+    if has_discount:
+        remove = RowAction(
+            label=_("Remove"),
+            url_for=lambda e: links.remove_discount_url(e.pk),
+            method="post",
+            style="btn btn-danger",
+            confirm=_("Remove the discount?"),
+        )
+        actions.append((remove, remove.url(enrollment)))
+    return actions
+
+
 def _cancel(url: str) -> Action:
     label = pgettext_lazy("money row action", "Cancel")
     return RowAction(label=label, url_for=lambda _row: url, style="btn btn-danger"), url
@@ -141,9 +161,7 @@ class StudentMoney:
     has_actions: bool
 
 
-def student_money(
-    student: Student, *, can_change: bool, can_restore: bool, next_url: str
-) -> StudentMoney:
+def student_money(student: Student, *, can_change: bool, can_restore: bool) -> StudentMoney:
     """The balance, the active enrollments with their discounts (and the 15%
     hint or warning), every charge and payment of ``student`` — cancelled
     (archived) ones too, muted, with their reason."""
@@ -163,10 +181,9 @@ def student_money(
             "enrollment": enrollment,
             "discount": discounts.get(enrollment.pk),
             "notice": notices[enrollment.pk],
-            "discount_url": links.discount_url(enrollment.pk, next_url=next_url),
-            "remove_url": (
-                links.remove_discount_url(enrollment.pk) if enrollment.pk in discounts else None
-            ),
+            "actions": _discount_actions(enrollment, enrollment.pk in discounts)
+            if can_change
+            else [],
         }
         for enrollment in enrollments
     ]

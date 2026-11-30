@@ -62,7 +62,6 @@ def student_billing_region(student: Student, user: AbstractBaseUser) -> RegionCo
                 student,
                 can_change=can_change,
                 can_restore=can_restore_money(user),
-                next_url=card_url,
             ),
             # ASSUMPTION(Q-14): an archived student with a debt can still pay.
             "can_change": can_change,

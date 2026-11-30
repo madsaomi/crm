@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 03:54+0500\n"
+"POT-Creation-Date: 2026-12-01 04:06+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -62,7 +62,7 @@ msgstr "Посещаемость"
 
 #: apps/attendance/forms.py:22 apps/attendance/forms.py:28
 #: apps/billing/forms.py:18 apps/billing/forms.py:24
-#: templates/billing/student_billing_region.html:69
+#: templates/billing/student_billing_region.html:60
 msgid "Month"
 msgstr "Месяц"
 
@@ -301,7 +301,7 @@ msgstr "Перенести занятие %(date)s"
 msgid "Money"
 msgstr "Деньги"
 
-#: apps/billing/apps.py:24 apps/billing/views.py:681
+#: apps/billing/apps.py:24 apps/billing/views.py:685
 msgid "Debtors"
 msgstr "Должники"
 
@@ -310,7 +310,7 @@ msgstr "Должники"
 msgid "Reason"
 msgstr "Причина"
 
-#: apps/billing/forms.py:34 templates/billing/_charges_table.html:16
+#: apps/billing/forms.py:34 templates/billing/_charges_table.html:17
 #: templates/billing/student_billing_region.html:28
 msgid "Discount"
 msgstr "Скидка"
@@ -358,12 +358,12 @@ msgstr "Укажите новую сумму."
 #: apps/billing/forms.py:96 apps/schedule/views.py:172
 #: apps/schedule/views.py:177
 #: templates/attendance/student_attendance_region.html:22
-#: templates/billing/student_billing_region.html:105
+#: templates/billing/student_billing_region.html:96
 #: templates/schedule/booking_detail.html:9 templates/schedule/grid.html:24
 msgid "Date"
 msgstr "Дата"
 
-#: apps/billing/forms.py:100 templates/billing/student_billing_region.html:106
+#: apps/billing/forms.py:100 templates/billing/student_billing_region.html:97
 msgid "Payment method"
 msgstr "Способ оплаты"
 
@@ -555,7 +555,9 @@ msgstr "Зачисление в архиве: сначала восстанов�
 msgid ""
 "The trial lesson is already in the charge for %(month)s. Charge %(this)s "
 "again instead of restoring."
-msgstr "Пробное уже учтено в начислении за %(month)s. Вместо восстановления начислите %(this)s заново."
+msgstr ""
+"Пробное уже учтено в начислении за %(month)s. Вместо восстановления "
+"начислите %(this)s заново."
 
 #: apps/billing/services.py:370 apps/billing/services.py:374
 msgid "The payment is already cancelled."
@@ -595,17 +597,33 @@ msgstr "Начисление в архиве."
 msgid "Recalculate"
 msgstr "Перерасчёт"
 
-#: apps/billing/tables.py:47
+#: apps/billing/tables.py:50
+msgid "Change discount"
+msgstr "Изменить скидку"
+
+#: apps/billing/tables.py:50
+msgid "Give discount"
+msgstr "Дать скидку"
+
+#: apps/billing/tables.py:56
+msgid "Remove"
+msgstr "Снять"
+
+#: apps/billing/tables.py:60
+msgid "Remove the discount?"
+msgstr "Снять скидку?"
+
+#: apps/billing/tables.py:67
 msgctxt "money row action"
 msgid "Cancel"
 msgstr "Отменить"
 
-#: apps/billing/tables.py:53 apps/ui/views.py:368
+#: apps/billing/tables.py:73 apps/ui/views.py:368
 #: templates/ui/detail_actions.html:19
 msgid "Restore"
 msgstr "Восстановить"
 
-#: apps/billing/tables.py:56
+#: apps/billing/tables.py:76
 msgid "Restore this record? It counts in the balance again."
 msgstr "Восстановить запись? Она снова войдёт в баланс."
 
@@ -703,7 +721,11 @@ msgstr ""
 msgid "Cancel the charge"
 msgstr "Отменить начисление"
 
-#: apps/billing/views.py:465
+#: apps/billing/views.py:420 apps/billing/views.py:570
+msgid "Back"
+msgstr "Назад"
+
+#: apps/billing/views.py:467
 msgid ""
 "Discount saved. Charges already made keep their sums: recalculate them if "
 "needed."
@@ -711,74 +733,74 @@ msgstr ""
 "Скидка сохранена. Уже сделанные начисления не меняются: при необходимости "
 "сделайте перерасчёт."
 
-#: apps/billing/views.py:473
+#: apps/billing/views.py:475
 #, python-format
 msgid "Discount: %(student)s"
 msgstr "Скидка: %(student)s"
 
-#: apps/billing/views.py:491
+#: apps/billing/views.py:493
 msgid "Discount removed."
 msgstr "Скидка снята."
 
-#: apps/billing/views.py:524
+#: apps/billing/views.py:526
 #, python-format
 msgid "Payment received: %(sum)s."
 msgstr "Оплата принята: %(sum)s."
 
-#: apps/billing/views.py:530
+#: apps/billing/views.py:532
 #, python-format
 msgid "Receive payment: %(student)s"
 msgstr "Приём оплаты: %(student)s"
 
-#: apps/billing/views.py:557
+#: apps/billing/views.py:559
 msgid "Payment cancelled."
 msgstr "Оплата отменена."
 
-#: apps/billing/views.py:564
+#: apps/billing/views.py:566
 #, python-format
 msgid "Cancel payment: %(payment)s"
 msgstr "Отмена оплаты: %(payment)s"
 
-#: apps/billing/views.py:566
+#: apps/billing/views.py:568
 msgid "Cancel the payment"
 msgstr "Отменить оплату"
 
-#: apps/billing/views.py:606
+#: apps/billing/views.py:610
 #, python-format
 msgid "from %(sum)s"
 msgstr "от %(sum)s"
 
-#: apps/billing/views.py:643 apps/catalog/views.py:43 apps/catalog/views.py:47
+#: apps/billing/views.py:647 apps/catalog/views.py:43 apps/catalog/views.py:47
 #: apps/groups/views.py:116 apps/schedule/views.py:169 apps/staff/views.py:78
 #: templates/schedule/grid.html:15
 msgid "Branch"
 msgstr "Филиал"
 
-#: apps/billing/views.py:649 apps/groups/enrollment_table.py:126
+#: apps/billing/views.py:653 apps/groups/enrollment_table.py:126
 #: apps/groups/views.py:142
 #: templates/attendance/student_attendance_region.html:23
 #: templates/billing/student_billing_region.html:27
-#: templates/billing/student_billing_region.html:70
+#: templates/billing/student_billing_region.html:61
 msgid "Group"
 msgstr "Группа"
 
-#: apps/billing/views.py:655 apps/billing/views.py:663
+#: apps/billing/views.py:659 apps/billing/views.py:667
 msgid "Debt"
 msgstr "Долг"
 
-#: apps/billing/views.py:661 apps/groups/enrollment_table.py:99
+#: apps/billing/views.py:665 apps/groups/enrollment_table.py:99
 #: apps/groups/forms.py:167 templates/attendance/group_attendance.html:34
-#: templates/billing/_charges_table.html:14
+#: templates/billing/_charges_table.html:15
 msgid "Student"
 msgstr "Ученик"
 
 # --- groups (step 4) ---
-#: apps/billing/views.py:662 apps/groups/apps.py:7 apps/groups/apps.py:24
+#: apps/billing/views.py:666 apps/groups/apps.py:7 apps/groups/apps.py:24
 #: templates/groups/student_groups_region.html:4
 msgid "Groups"
 msgstr "Группы"
 
-#: apps/billing/views.py:666
+#: apps/billing/views.py:670
 msgid "Nobody owes money."
 msgstr "Должников нет."
 
@@ -1938,8 +1960,8 @@ msgid "Actions for lesson %(date)s"
 msgstr "Действия с занятием %(date)s"
 
 #: templates/attendance/group_attendance.html:64
-#: templates/billing/student_billing_region.html:79
-#: templates/billing/student_billing_region.html:116
+#: templates/billing/student_billing_region.html:70
+#: templates/billing/student_billing_region.html:107
 msgid "Cancelled"
 msgstr "Отменено"
 
@@ -2020,70 +2042,70 @@ msgstr ""
 "%(month)s ещё не открыт в посещаемости: начисления считаются по занятиям "
 "месяца."
 
-#: templates/billing/_charges_table.html:15
+#: templates/billing/_charges_table.html:16
 msgid "Lessons"
 msgstr "Занятий"
 
-#: templates/billing/_charges_table.html:17
-#: templates/billing/student_billing_region.html:71
-#: templates/billing/student_billing_region.html:107
+#: templates/billing/_charges_table.html:18
+#: templates/billing/student_billing_region.html:62
+#: templates/billing/student_billing_region.html:98
 msgid "Sum"
 msgstr "Сумма"
 
-#: templates/billing/_charges_table.html:18
+#: templates/billing/_charges_table.html:19
 #: templates/billing/student_billing_region.html:29
-#: templates/billing/student_billing_region.html:72
-#: templates/billing/student_billing_region.html:109
+#: templates/billing/student_billing_region.html:63
+#: templates/billing/student_billing_region.html:100
 #: templates/groups/enrollments_table.html:12 templates/ui/list.html:44
 msgid "Actions"
 msgstr "Действия"
 
-#: templates/billing/_charges_table.html:26
+#: templates/billing/_charges_table.html:27
 msgid "Transferred this month: check the charge"
 msgstr "Переведён в этом месяце: проверьте начисление"
 
-#: templates/billing/_charges_table.html:29
-#: templates/billing/student_billing_region.html:79
+#: templates/billing/_charges_table.html:30
+#: templates/billing/student_billing_region.html:70
 msgid "trial"
 msgstr "пробное"
 
-#: templates/billing/_charges_table.html:33
-#: templates/billing/student_billing_region.html:84
+#: templates/billing/_charges_table.html:34
+#: templates/billing/student_billing_region.html:75
 msgid "recalculated"
 msgstr "перерасчёт"
 
-#: templates/billing/_charges_table.html:38
+#: templates/billing/_charges_table.html:39
 msgid "Not charged"
 msgstr "Не начислено"
 
-#: templates/billing/_charges_table.html:48
+#: templates/billing/_charges_table.html:49
 msgid "Charge"
 msgstr "Начислить"
 
-#: templates/billing/_charges_table.html:59
+#: templates/billing/_charges_table.html:60
 msgid "Total charged"
 msgstr "Всего начислено"
 
-#: templates/billing/_charges_table.html:67
+#: templates/billing/_charges_table.html:68
 msgid "No students study in the group this month."
 msgstr "В этом месяце в группе нет учеников."
 
-#: templates/billing/form.html:7
+#: templates/billing/form.html:9
 msgid "Hint"
 msgstr "Подсказка"
 
-#: templates/billing/form.html:7
+#: templates/billing/form.html:9
 #, python-format
 msgid ""
 "This is a second enrollment of the student or the family: it qualifies for "
 "the 15%% discount."
 msgstr "Это второе зачисление ученика или семьи: положена скидка 15%%."
 
-#: templates/billing/form.html:9
+#: templates/billing/form.html:11
 msgid "Check"
 msgstr "Проверьте"
 
-#: templates/billing/form.html:9
+#: templates/billing/form.html:11
 #, python-format
 msgid ""
 "The 15%% discount no longer applies: the student or the family has no other "
@@ -2095,7 +2117,7 @@ msgstr ""
 #: templates/billing/group_billing_region.html:5
 #: templates/billing/group_charges.html:3
 #: templates/billing/group_charges.html:11
-#: templates/billing/student_billing_region.html:63
+#: templates/billing/student_billing_region.html:54
 msgid "Charges"
 msgstr "Начисления"
 
@@ -2138,7 +2160,7 @@ msgstr "оплачено"
 msgid "charged"
 msgstr "начислено"
 
-#: templates/billing/student_billing_region.html:22
+#: templates/billing/student_billing_region.html:21
 msgid "Discounts"
 msgstr "Скидки"
 
@@ -2152,35 +2174,23 @@ msgstr "Положена скидка 15%%"
 msgid "15%% no longer applies"
 msgstr "15%% больше не положена"
 
-#: templates/billing/student_billing_region.html:45
-msgid "Change discount"
-msgstr "Изменить скидку"
+#: templates/billing/student_billing_region.html:51
+msgid "No active enrollments: no discounts."
+msgstr "Нет действующих зачислений — скидок нет."
 
-#: templates/billing/student_billing_region.html:45
-msgid "Give discount"
-msgstr "Дать скидку"
-
-#: templates/billing/student_billing_region.html:47
-msgid "Remove the discount?"
-msgstr "Снять скидку?"
-
-#: templates/billing/student_billing_region.html:50
-msgid "Remove"
-msgstr "Снять"
-
-#: templates/billing/student_billing_region.html:96
+#: templates/billing/student_billing_region.html:87
 msgid "No charges yet."
 msgstr "Начислений пока нет."
 
-#: templates/billing/student_billing_region.html:99
+#: templates/billing/student_billing_region.html:90
 msgid "Payments"
 msgstr "Оплаты"
 
-#: templates/billing/student_billing_region.html:108
+#: templates/billing/student_billing_region.html:99
 msgid "Received by"
 msgstr "Принял"
 
-#: templates/billing/student_billing_region.html:134
+#: templates/billing/student_billing_region.html:125
 msgid "No payments yet."
 msgstr "Оплат пока нет."
 
@@ -2402,13 +2412,9 @@ msgstr "Телефонов пока нет."
 msgid "Add a phone"
 msgstr "Добавить телефон"
 
-#: templates/ui/form.html:19
+#: templates/ui/form.html:20
 msgid "Save"
 msgstr "Сохранить"
-
-#: templates/ui/form.html:21
-msgid "Back"
-msgstr "Назад"
 
 #: templates/ui/form.html:21
 msgid "Cancel"

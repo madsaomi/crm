@@ -16,7 +16,7 @@
       <span class="px-2 text-sm font-medium tabular-nums">{{ table.month|date:"m.Y" }}</span>
       {% if next_month_url %}<a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>{% endif %}
     </nav>
-    {% if table.transfers_missing %}<span class="text-sm text-muted">{% blocktranslate count count=table.transfers_missing %}{{ count }} transfer waits: charge it in its row{% plural %}{{ count }} transfers wait: charge them in their rows{% endblocktranslate %}</span>{% endif %}
+    {% if table.transfers_missing %}<span class="badge badge-alert">{% blocktranslate count count=table.transfers_missing %}{{ count }} transfer waits: charge it in its row{% plural %}{{ count }} transfers wait: charge them in their rows{% endblocktranslate %}</span>{% endif %}
     {% if can_charge and table.missing %}
       <form method="post" action="{{ charge_month_url }}">
         {% csrf_token %}
@@ -28,7 +28,5 @@
   </div>
 </div>
 {% include "components/messages.html" %}
-<div class="card card-padded">
-  {% include "billing/_charges_table.html" with table=table has_actions=has_actions next=next %}
-</div>
+{% include "billing/_charges_table.html" with table=table has_actions=has_actions next=next framed=True %}
 {% endblock %}

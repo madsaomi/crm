@@ -1,7 +1,8 @@
+{# Django messages by level: error red (role="alert"), warning amber (asks for an action), info accent (neutral news), success and the rest green. #}
 {% if messages %}
 <ul class="mb-4 space-y-2" aria-live="polite">
   {% for message in messages %}
-    <li class="rounded-lg px-3 py-2 text-sm {% if message.level_tag == 'error' %}bg-danger-soft text-danger{% else %}bg-success-soft text-success{% endif %}"
+    <li class="rounded-lg px-3 py-2 text-sm {% if message.level_tag == 'error' %}bg-danger-soft text-danger{% elif message.level_tag == 'warning' %}bg-warning-soft text-warning{% elif message.level_tag == 'info' %}bg-accent-soft text-accent{% else %}bg-success-soft text-success{% endif %}"
         {% if message.level_tag == 'error' %}role="alert"{% endif %}>{{ message }}</li>
   {% endfor %}
 </ul>

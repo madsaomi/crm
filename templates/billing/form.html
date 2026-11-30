@@ -2,12 +2,14 @@
 {% load i18n %}
 {# A money form (apps.billing.views.BillingFormView): ui/form.html with what the form is about (intro) and the 15% hint or warning (notice). #}
 {% block form_intro %}
-  {% for line in intro %}<p class="mb-1 text-sm text-muted">{{ line }}</p>{% endfor %}
-  {% if notice == "hint" %}
-    <p class="mb-4 mt-2 text-sm"><span class="badge">{% translate "Hint" %}</span> {% translate "This is a second enrollment of the student or the family: it qualifies for the 15% discount." %}</p>
-  {% elif notice == "warning" %}
-    <p class="mb-4 mt-2 text-sm" role="alert"><span class="badge badge-alert">{% translate "Check" %}</span> {% translate "The 15% discount no longer applies: the student or the family has no other active enrollment before this one." %}</p>
-  {% elif intro %}
-    <div class="mb-4"></div>
+  {% if intro or notice %}
+    <div class="mb-4 space-y-1">
+      {% for line in intro %}<p class="text-sm text-muted">{{ line }}</p>{% endfor %}
+      {% if notice == "hint" %}
+        <p class="pt-1 text-sm"><span class="badge">{% translate "Hint" %}</span> {% translate "This is a second enrollment of the student or the family: it qualifies for the 15% discount." %}</p>
+      {% elif notice == "warning" %}
+        <p class="pt-1 text-sm" role="alert"><span class="badge badge-alert">{% translate "Check" %}</span> {% translate "The 15% discount no longer applies: the student or the family has no other active enrollment before this one." %}</p>
+      {% endif %}
+    </div>
   {% endif %}
 {% endblock %}

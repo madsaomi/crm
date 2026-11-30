@@ -205,7 +205,7 @@ class ChargeMonthView(ChargeActionMixin, GroupScreen, WriteRequiredMixin, View):
                 )
             if run.transfers:
                 # ASSUMPTION(Q-09): transfers this month are left for the manager.
-                messages.info(
+                messages.warning(
                     request,
                     _(
                         "Transferred this month, not charged automatically: %(names)s. "
@@ -400,7 +400,7 @@ class ArchiveChargeView(ChargeFormView):
             message = _("The trial lesson is freed: charge %(month)s.") % {
                 "month": f"{month:%m.%Y}"
             }
-        messages.info(self.request, message)
+        messages.warning(self.request, message)  # asks for an action
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
@@ -416,6 +416,8 @@ class ArchiveChargeView(ChargeFormView):
                 ),
             ],
             submit_label=_("Cancel the charge"),
+            submit_style="btn-danger",
+            cancel_label=_("Back"),
         )
         return context
 
@@ -564,6 +566,8 @@ class ArchivePaymentView(BillingFormView):
             page_title=_("Cancel payment: %(payment)s") % {"payment": payment},
             intro=[str(payment.student), payment.get_method_display()],
             submit_label=_("Cancel the payment"),
+            submit_style="btn-danger",
+            cancel_label=_("Back"),
         )
         return context
 

@@ -1717,3 +1717,117 @@ def test_cancel_forms_go_back_with_back_not_cancel_S7_OOD_24(client, billed):
     assert f'class="btn">{gettext("Cancel")}</a>' not in content
     other_form = client.get(reverse("billing:student_payment", args=[billed["pupil"].pk]))
     assert f'class="btn">{gettext("Cancel")}</a>' in other_form.content.decode()
+
+
+# --- UI polish after the interface check ------------------------------------------
+
+
+def test_cancel_forms_submit_in_red(client, billed):
+    client.force_login(billed["manager"])
+    for path in (
+        reverse("billing:charge_archive", args=[billed["charge"].pk]),
+        reverse("billing:payment_archive", args=[billed["payment"].pk]),
+    ):
+        content = client.get(path).content.decode()
+        assert '<button type="submit" class="btn btn-danger">' in content
+    form = client.get(reverse("billing:student_payment", args=[billed["pupil"].pk]))
+    assert '<button type="submit" class="btn btn-primary">' in form.content.decode()
+
+
+def test_back_label_only_where_a_form_asks_for_it():
+    """``submit_label`` alone keeps «Cancel»; only ``cancel_label`` changes it."""
+    from django.contrib.auth.models import AnonymousUser
+    from django.template.loader import render_to_string
+    from django.test import RequestFactory
+    from django.utils.translation import gettext
+
+    request = RequestFactory().get("/")
+    request.user = AnonymousUser()
+    html = render_to_string(
+        "ui/form.html",
+        {"submit_label": "Сделать", "cancel_url": "/back/", "page_title": "x", "list_url": "/"},
+        request=request,
+    )
+    assert f'class="btn">{gettext("Cancel")}</a>' in html
+    html = render_to_string(
+        "ui/form.html",
+        {
+            "submit_label": "Сделать",
+            "cancel_label": "Назад!",
+            "cancel_url": "/",
+            "page_title": "x",
+            "list_url": "/",
+        },
+        request=request,
+    )
+    assert 'class="btn">Назад!</a>' in html
+
+
+@pytest.mark.parametrize(
+    ("level", "css"),
+    [
+        ("error", "bg-danger-soft text-danger"),
+        ("warning", "bg-warning-soft text-warning"),
+        ("info", "bg-accent-soft text-accent"),
+        ("success", "bg-success-soft text-success"),
+    ],
+)
+def test_messages_have_a_style_per_level(level, css):
+    from django.contrib.messages import constants
+    from django.contrib.messages.storage.base import Message
+    from django.template.loader import render_to_string
+
+    message = Message(getattr(constants, level.upper()), "Текст")
+    html = render_to_string("components/messages.html", {"messages": [message]})
+    assert css in html
+
+
+def test_messages_asking_for_action_are_warnings(client, world):
+    manager = world["manager"]
+    enrollment, october = _october_trial_then_september_first(world)
+    client.force_login(manager)
+    response = client.post(
+        reverse("billing:charge_archive", args=[october.pk]),
+        {"archive_reason": "Ошибка"},
+        follow=True,
+    )
+    levels = [m.level_tag for m in response.context["messages"]]
+    assert levels == ["success", "warning"]
+    other = world["make_group"](weekdays=TTS, start_time=T(16, 0))
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    transfer(
+        world["enrol"](world["student"]("Перевод")), other, start_date=D(2026, 9, 15), by=manager
+    )
+    response = client.post(
+        reverse("billing:group_charge_month", args=[other.pk]),
+        {"billing_month": "2026-09"},
+        follow=True,
+    )
+    assert [m.level_tag for m in response.context["messages"]] == ["warning"]
+
+
+def test_discount_actions_go_through_row_actions_with_one_next(client, billed):
+    client.force_login(billed["manager"])
+    card_url = billed["pupil"].get_absolute_url()
+    content = client.get(card_url).content.decode()
+    discount = reverse("billing:enrollment_discount", args=[billed["enrollment"].pk])
+    assert f'href="{discount}?next=' in content
+    assert f"{discount}?next={card_url}?next" not in content
+    remove = reverse("billing:enrollment_discount_remove", args=[billed["enrollment"].pk])
+    assert f'hx-post="{remove}"' in content
+
+
+def test_student_without_enrollments_sees_an_empty_discounts_line(client, world):
+    from django.utils.translation import gettext
+
+    client.force_login(world["manager"])
+    pupil = world["student"]("Без групп")
+    content = client.get(pupil.get_absolute_url()).content.decode()
+    assert gettext("No active enrollments: no discounts.") in content
+
+
+def test_group_charges_page_uses_the_sheet_frame(client, billed):
+    client.force_login(billed["manager"])
+    content = client.get(links.group_charges_url(billed["group"].pk, SEPTEMBER)).content.decode()
+    assert '<div class="card sheet-frame">' in content
+    assert "sheet-boxed" not in content

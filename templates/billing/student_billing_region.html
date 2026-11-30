@@ -18,8 +18,8 @@
     <span class="text-muted">· {% translate "paid" %} {{ money.balance.paid_display }} · {% translate "charged" %} {{ money.balance.charged_display }}</span>
   </p>
 
+  <h3 class="mt-4 text-sm font-semibold">{% translate "Discounts" %}</h3>
   {% if money.enrollments %}
-    <h3 class="mt-4 text-sm font-semibold">{% translate "Discounts" %}</h3>
     <div class="sheet-boxed mt-2">
       <table class="sheet">
         <thead>
@@ -40,24 +40,15 @@
                 {% if row.notice == "warning" %}<div><span class="badge badge-alert">{% translate "15% no longer applies" %}</span></div>{% endif %}
               </td>
               {% if region.can_change %}
-                <td class="w-px whitespace-nowrap">
-                  <div class="flex justify-end gap-2">
-                    <a href="{{ row.discount_url }}" class="btn btn-sm">{% if row.discount %}{% translate "Change discount" %}{% else %}{% translate "Give discount" %}{% endif %}</a>
-                    {% if row.remove_url %}
-                      <form method="post" action="{{ row.remove_url }}" hx-post="{{ row.remove_url }}" hx-confirm="{% translate 'Remove the discount?' %}">
-                        {% csrf_token %}
-                        <input type="hidden" name="next" value="{{ region.next }}">
-                        <button type="submit" class="btn btn-danger btn-sm">{% translate "Remove" %}</button>
-                      </form>
-                    {% endif %}
-                  </div>
-                </td>
+                <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
               {% endif %}
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">{% translate "No active enrollments: no discounts." %}</p>
   {% endif %}
 
   <h3 class="mt-4 text-sm font-semibold">{% translate "Charges" %}</h3>
@@ -93,7 +84,7 @@
       </table>
     </div>
   {% else %}
-    <p class="mt-2 text-sm text-muted">{% translate "No charges yet." %}</p>
+    <p class="mt-3 text-sm text-muted">{% translate "No charges yet." %}</p>
   {% endif %}
 
   <h3 class="mt-4 text-sm font-semibold">{% translate "Payments" %}</h3>
@@ -131,7 +122,7 @@
       </table>
     </div>
   {% else %}
-    <p class="mt-2 text-sm text-muted">{% translate "No payments yet." %}</p>
+    <p class="mt-3 text-sm text-muted">{% translate "No payments yet." %}</p>
   {% endif %}
 </section>
 {% endwith %}

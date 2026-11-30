@@ -44,8 +44,8 @@ def restore_charge_url(charge_pk: int) -> str:
     return reverse("billing:charge_restore", args=[charge_pk])
 
 
-def discount_url(enrollment_pk: int, *, next_url: str | None = None) -> str:
-    return _query(reverse("billing:enrollment_discount", args=[enrollment_pk]), next=next_url)
+def discount_url(enrollment_pk: int) -> str:
+    return reverse("billing:enrollment_discount", args=[enrollment_pk])
 
 
 def remove_discount_url(enrollment_pk: int) -> str:
