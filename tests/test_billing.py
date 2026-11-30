@@ -159,6 +159,26 @@ def test_billable_count(passed, trial, lessons):
     assert billable_count(passed=passed, trial=trial) == lessons
 
 
+@pytest.mark.parametrize(
+    ("price", "lessons", "amount"),
+    [
+        (285_000, 4, 95_000),
+        (255_000, 4, 85_000),
+        (1_620_000, 7, 945_000),
+        (225_000, 4, 75_000),
+        (165_000, 4, 55_000),
+    ],
+)
+def test_month_amount_does_not_lose_a_thousand_S7_OOD_01(price, lessons, amount):
+    """Dividing by 12 first gave 94 999.99… → 90 000 (S7-OOD-01, S7-CA-01)."""
+    assert month_amount(price, lessons) == amount
+
+
+def test_month_amount_exact_with_discounts_S7_OOD_01():
+    assert month_amount(285_000, 4, DiscountTerms(fixed_price=285_000)) == 95_000
+    assert month_amount(300_000, 4, DiscountTerms(percent=5)) == 95_000  # 95 000 exactly
+
+
 def test_full_month_is_the_price():
     assert month_amount(PRICE, 12) == PRICE
 
