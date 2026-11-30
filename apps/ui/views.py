@@ -194,6 +194,8 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
     search_fields: tuple[str, ...] = ()
     filters: tuple[ListFilter, ...] = ()
     create_url_name: str | None = None
+    # Text of the add button (default «Add»), e.g. "Book a room".
+    create_label: str | None = None
     empty_text: str = gettext_lazy("Nothing here yet.")
     select_related: tuple[str, ...] = ()
     prefetch_related: tuple[str, ...] = ()
@@ -285,6 +287,7 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
                 reverse(create_url_name) if (self.can_write(user) and create_url_name) else None
             ),
             empty_text=self.empty_text,
+            create_label=self.create_label,
         )
         return context
 

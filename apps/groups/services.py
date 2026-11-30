@@ -1,4 +1,5 @@
-"""Changes to groups and enrollments that must not race (SPEC §5.5, §5.9).
+"""Changes to groups, room bookings and enrollments that must not race
+(SPEC §5.5, §5.9).
 
 Every function runs in one transaction and first locks the rows the rules
 it checks depend on, so two managers acting at the same moment are
@@ -6,37 +7,54 @@ serialised by the database. Locks are always taken in this order (each
 function takes the ones it needs, skipping the rest), so concurrent calls
 cannot deadlock::
 
-    enrollment → student → group → room → teacher
+    enrollment → student → group → booking → room → teacher
 
 * ``enroll``: student (not archived), group (open, a free seat);
 * ``transfer``: enrollment (still active), student, target group;
 * ``leave``: enrollment;
 * ``save_group``: the group itself when editing (seats not below its
-  students), room and teacher (no overlapping schedule);
+  students), room and teacher (no overlapping group, no future booking of
+  the room at its time);
 * ``archive_group``: group (no active students);
-* ``restore_group``: group, room and teacher (no overlapping schedule).
+* ``restore_group``: group, room and teacher (as ``save_group``);
+* ``save_booking``: the booking itself when editing, room (no running group
+  and no other booking at that time; no new or moved booking in the past);
+* ``archive_booking``: booking;
+* ``restore_booking``: booking, room (as ``save_booking``).
+
+``save_group`` and ``save_booking`` read today's date once and pass it to
+the overlap rules (``apps.groups.occupancy``: bookings before today block
+nothing). ``restore_group`` and ``restore_booking`` go through the model's
+``restore()``, whose ``validate_restore()`` hook reads the date itself
+(the framework calls it without arguments), still under the locks. The room
+row is the one lock groups and bookings share: whatever checks the
+occupancy of a room holds it, so a group and a booking saved for the same
+room at the same moment cannot both pass.
 
 Refusals are ``ValidationError``. Where a refusal is about one field it is
 keyed by the name of that model field (``student``, ``group``,
-``start_date``, ``contract_number``, ``left_reason``, ``capacity``), which
-the forms use for their fields too, so the message lands next to the field.
-History rows are attributed to ``by``.
+``start_date``, ``contract_number``, ``left_reason``, ``capacity``,
+``room``), which the forms use for their fields too, so the message lands
+next to the field. History rows are attributed to ``by``.
 """
 
 from __future__ import annotations
 
 import datetime
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.catalog.models import Room
 from apps.students.models import Student
 
-from .models import Enrollment, EnrollmentStatus, Group
+from .models import Enrollment, EnrollmentStatus, Group, RoomBooking
+from .occupancy import moves_into_the_past
 from .seats import count_enrolled
 
 ONE_DAY = datetime.timedelta(days=1)
@@ -145,13 +163,13 @@ def save_group(group: Group, *, by: Actor) -> Group:
     the locked row (an archived group is refused; restore it first), so a
     form loaded before someone archived the group cannot bring it back.
     """
+    today = timezone.localdate()
     with transaction.atomic():
-        save_kwargs = {}
-        if group.pk is not None:
-            locked = _lock_group(group.pk)
-            if locked.is_archived:
-                raise ValidationError(_("The group is in the archive: restore it first."))
-            enrolled = count_enrolled(locked)
+        stored, save_kwargs = _lock_for_edit(
+            group, archived_message=_("The group is in the archive: restore it first.")
+        )
+        if stored is not None:
+            enrolled = count_enrolled(stored)
             if group.capacity < enrolled:
                 raise ValidationError(
                     {
@@ -159,10 +177,8 @@ def save_group(group: Group, *, by: Actor) -> Group:
                         % {"count": enrolled}
                     }
                 )
-            group.archived_at, group.archived_by_id = None, None
-            save_kwargs["update_fields"] = _content_fields(Group)
         _lock_schedule(group)
-        group.validate_schedule()
+        group.validate_schedule(today=today)
         group.save_as(by, **save_kwargs)
     return group
 
@@ -194,6 +210,49 @@ def restore_group(group: Group, *, by: Actor) -> bool:
     return restored
 
 
+def save_booking(booking: RoomBooking, *, by: Actor) -> RoomBooking:
+    """Save ``booking`` after re-checking, with the room locked, that no running
+    group and no other booking takes the room at that time.
+
+    A new booking records ``by`` as who booked it. An edit writes the
+    booking's own fields only and refuses an archived booking (restore it
+    first), like ``save_group``.
+    """
+    today = timezone.localdate()
+    with transaction.atomic():
+        stored, save_kwargs = _lock_for_edit(
+            booking, archived_message=_("The booking is in the archive: restore it first.")
+        )
+        if stored is not None:
+            booking.created_by_id = stored.created_by_id  # who booked it never changes
+        elif booking.created_by_id is None:
+            booking.created_by = by
+        if moves_into_the_past(booking, stored=stored, today=today):
+            raise ValidationError({"date": _("A room cannot be booked for a past date.")})
+        _lock_rows(Room, [booking.room_id])
+        booking.validate_schedule(today=today)
+        booking.save_as(by, **save_kwargs)
+    return booking
+
+
+def archive_booking(booking: RoomBooking, *, by: Actor) -> bool:
+    """Archive ``booking``; ``True`` if it changed."""
+    with transaction.atomic():
+        archived = _lock_one(RoomBooking, booking.pk).archive(by=by)
+    booking.refresh_from_db()
+    return archived
+
+
+def restore_booking(booking: RoomBooking, *, by: Actor) -> bool:
+    """Bring ``booking`` back from the archive if the room is still free then."""
+    with transaction.atomic():
+        locked = _lock_one(RoomBooking, booking.pk)
+        _lock_rows(Room, [locked.room_id])
+        restored = locked.restore(by=by)
+    booking.refresh_from_db()
+    return restored
+
+
 # --- helpers ---------------------------------------------------------------
 
 _NOT_EDITED = frozenset({"archived_at", "archived_by", "created_at"})
@@ -218,6 +277,24 @@ def _lock_rows(model, pks) -> list:
 
 def _lock_one(model, pk):
     return model._base_manager.select_for_update().get(pk=pk)
+
+
+def _lock_for_edit(record, *, archived_message: str) -> tuple[Any, dict[str, Any]]:
+    """For an edit (``record.pk`` set): lock the stored row, refuse it if it is
+    archived, and keep the archive state out of the write. Returns the locked
+    stored row and the ``save()`` arguments of the edit; ``(None, {})`` for a
+    new record.
+
+    The archive state comes from the locked row, so a form loaded before
+    someone archived the record cannot bring it back by saving.
+    """
+    if record.pk is None:
+        return None, {}
+    stored = _lock_one(type(record), record.pk)
+    if stored.is_archived:
+        raise ValidationError(archived_message)
+    record.archived_at, record.archived_by_id = None, None
+    return stored, {"update_fields": _content_fields(type(record))}
 
 
 def _lock_enrollment(pk: int) -> Enrollment:

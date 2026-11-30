@@ -1,0 +1,171 @@
+"""Who takes a room (or a teacher) when: the overlap rules between groups and
+one-off room bookings (SPEC §5.9), in one place.
+
+The date window lives here and only here: a booking dated before ``today``
+is history and blocks nothing, in either direction. A group is not refused
+for a past booking, and a past booking can still be edited (its reason, say)
+whatever groups now run at that time. ``today`` is always passed in, never
+read from the clock in this module: ``apps.groups.services`` read it once per
+call, and the models' ``clean()`` / ``validate_restore()`` hooks (the
+framework's entry points) read it there.
+
+Each function answers for one record what it clashes with. They return
+the clashing rows; ``Group.validate_schedule`` and
+``RoomBooking.validate_schedule`` turn them into messages. Days and dates
+are compared in the database; times in Python on the few candidates left
+(time arithmetic is not portable across databases).
+
+The models import this module inside their methods (it imports them).
+"""
+
+from __future__ import annotations
+
+# Import cycle, on purpose: this module reads ``Group`` and ``RoomBooking``
+# at import time, and the models' ``group_conflicts`` / ``booking_conflicts``
+# delegate here with a local ``from . import occupancy`` inside the method,
+# so ``models`` never imports this module while it is still loading.
+import datetime
+
+from django.db.models import Q
+from django.db.models.functions import ExtractIsoWeekDay
+from django.utils.translation import gettext
+
+from .models import Group, GroupStatus, RoomBooking
+from .timespans import spans_overlap
+from .weekdays import from_mask
+
+
+def is_history(booking: RoomBooking, *, today: datetime.date) -> bool:
+    """A booking before ``today`` is over: it neither blocks nor is blocked."""
+    return booking.date < today
+
+
+def moves_into_the_past(
+    booking: RoomBooking, *, stored: RoomBooking | None, today: datetime.date
+) -> bool:
+    """Whether saving ``booking`` would book a past date: a new booking before
+    ``today``, or an edit that moves a booking (room, date or times) onto such
+    a date. Editing a past booking in place (its reason) is allowed."""
+    if booking.date is None or not is_history(booking, today=today):
+        return False
+    if stored is None:
+        return True
+    return _slot(stored) != _slot(booking)
+
+
+def room_taken_message(group: Group) -> str:
+    """The refusal naming the group that takes the room at that time."""
+    return gettext("The room is taken at this time by group “%(group)s”.") % {"group": group}
+
+
+# --- what a group clashes with -----------------------------------------------
+
+
+def groups_clashing_with_group(group: Group) -> list[Group]:
+    """Other groups (not archived, not finished) sharing ``group``'s room or
+    teacher on a common weekday, at an overlapping time, within overlapping
+    course dates. Groups are weekly: this does not depend on today."""
+    if not _group_books_time(group):
+        return []
+    candidates = (
+        Group.objects.exclude(status=GroupStatus.FINISHED)
+        .filter(Q(room_id=group.room_id) | Q(teacher_id=group.teacher_id))
+        .meeting_on_any(group.weekdays)
+        .filter(Q(end_date__isnull=True) | Q(end_date__gte=group.start_date))
+        .select_related("teacher", "level")
+        .order_by("start_time", "pk")
+    )
+    if group.pk is not None:
+        candidates = candidates.exclude(pk=group.pk)
+    if group.end_date is not None:
+        candidates = candidates.filter(start_date__lte=group.end_date)
+    return [other for other in candidates if _overlap(group, other)]
+
+
+def bookings_clashing_with_group(group: Group, *, today: datetime.date) -> list[RoomBooking]:
+    """Bookings of ``group``'s room from ``today`` on (not archived) that fall
+    on a lesson day of the course at an overlapping time."""
+    if not _group_books_time(group):
+        return []
+    bookings = RoomBooking.objects.filter(
+        room_id=group.room_id, date__gte=max(today, group.start_date)
+    )
+    if group.end_date is not None:
+        bookings = bookings.filter(date__lte=group.end_date)
+    iso_weekdays = [day + 1 for day in from_mask(group.weekdays)]
+    bookings = (
+        bookings.annotate(iso_weekday=ExtractIsoWeekDay("date"))
+        .filter(iso_weekday__in=iso_weekdays)
+        .order_by("date", "start_time", "pk")
+    )
+    return [booking for booking in bookings if _overlap(group, booking)]
+
+
+# --- what a booking clashes with ---------------------------------------------
+
+
+def groups_clashing_with_booking(booking: RoomBooking, *, today: datetime.date) -> list[Group]:
+    """Groups running on ``booking``'s date in its room, meeting that weekday,
+    at an overlapping time; none for a booking in the past."""
+    if not _booking_books_time(booking, today=today):
+        return []
+    groups = (
+        Group.objects.running_on(booking.date)
+        .filter(room_id=booking.room_id)
+        .meeting_on_any(1 << booking.date.weekday())
+        .select_related("teacher", "level")
+        .order_by("start_time", "pk")
+    )
+    return [group for group in groups if _overlap(booking, group)]
+
+
+def bookings_clashing_with_booking(
+    booking: RoomBooking, *, today: datetime.date
+) -> list[RoomBooking]:
+    """Other bookings (not archived) of the room that day at an overlapping
+    time; none for a booking in the past."""
+    if not _booking_books_time(booking, today=today):
+        return []
+    others = RoomBooking.objects.filter(
+        room_id=booking.room_id,
+        date=booking.date,
+        start_time__lt=booking.end_time,
+        end_time__gt=booking.start_time,
+    )
+    if booking.pk is not None:
+        others = others.exclude(pk=booking.pk)
+    return list(others)
+
+
+# --- helpers -----------------------------------------------------------------
+
+
+def _slot(booking: RoomBooking) -> tuple:
+    return (booking.room_id, booking.date, booking.start_time, booking.end_time)
+
+
+def _overlap(one: Group | RoomBooking, other: Group | RoomBooking) -> bool:
+    return spans_overlap(one.start_minute, one.end_minute, other.start_minute, other.end_minute)
+
+
+def _group_books_time(group: Group) -> bool:
+    """A finished or archived group, or one not filled in yet, takes no time."""
+    if group.status == GroupStatus.FINISHED or group.is_archived:
+        return False
+    return None not in (
+        group.room_id,
+        group.teacher_id,
+        group.weekdays or None,
+        group.start_time,
+        group.duration_minutes,
+        group.start_date,
+    )
+
+
+def _booking_books_time(booking: RoomBooking, *, today: datetime.date) -> bool:
+    """An archived, past or incomplete booking takes no time."""
+    if booking.is_archived:
+        return False
+    if None in (booking.room_id, booking.date, booking.start_time, booking.end_time):
+        return False
+    return booking.start_time < booking.end_time and not is_history(booking, today=today)

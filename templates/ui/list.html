@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{{ page_title|capfirst }}{% endblock %}
 {% block section_content %}
-{% include "components/page_header.html" with title=page_title|capfirst add_url=create_url %}
+{% include "components/page_header.html" with title=page_title|capfirst add_url=create_url add_label=create_label %}
 {% include "components/messages.html" %}
 
 {% if searchable or filters or archive_toggle %}
@@ -75,6 +75,6 @@
   {% translate "Nothing matches these filters." as nothing_found %}
   {% include "components/empty_state.html" with text=nothing_found %}
 {% else %}
-  {% include "components/empty_state.html" with text=empty_text add_url=create_url %}
+  {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
 {% endif %}
 {% endblock %}

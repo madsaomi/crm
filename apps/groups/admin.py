@@ -6,7 +6,7 @@ from django.contrib import admin
 from apps.core.admin import AuditedModelAdmin
 
 from . import services
-from .models import Enrollment, Group
+from .models import Enrollment, Group, RoomBooking
 
 
 @admin.register(Group)
@@ -38,3 +38,17 @@ class EnrollmentAdmin(AuditedModelAdmin):
 
     def has_delete_permission(self, request, obj=None) -> bool:
         return False
+
+
+@admin.register(RoomBooking)
+class RoomBookingAdmin(AuditedModelAdmin):
+    """Save, archive and restore under the room lock, as the CRM screens do."""
+
+    def save_model(self, request, obj: RoomBooking, form, change: bool) -> None:
+        services.save_booking(obj, by=request.user)
+
+    def _archive_one(self, obj: RoomBooking, by) -> bool:
+        return services.archive_booking(obj, by=by)
+
+    def _restore_one(self, obj: RoomBooking, by) -> bool:
+        return services.restore_booking(obj, by=by)

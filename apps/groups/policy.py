@@ -10,10 +10,12 @@ see in the history of groups and enrollments (prices, contract numbers).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Model, QuerySet
 
-from apps.accounts.roles import Role, can_act_as
+from apps.accounts.roles import Role, can_act_as, user_role
 from apps.students.models import Student
 
 from .models import Enrollment, Group
@@ -29,6 +31,25 @@ def visible_groups(queryset: QuerySet, user: AbstractBaseUser) -> QuerySet:
     if can_act_as(user, Role.TEACHER):
         return queryset.filter(teacher=user)
     return queryset.none()
+
+
+def openable_group_ids(group_ids: Iterable[int], user: AbstractBaseUser) -> set[int]:
+    """Which of ``group_ids`` ``user`` may open (their cards), in one query.
+
+    Screens that show groups beyond the reader's scope (the schedule grid
+    shows every group to everyone) link only these.
+    """
+    groups = visible_groups(Group.all_objects.filter(pk__in=list(group_ids)), user)
+    return set(groups.values_list("pk", flat=True))
+
+
+def is_teacher(user: AbstractBaseUser) -> bool:
+    """Whether ``user`` has the teacher role (administrators do not count).
+
+    Screens that offer "only my groups" offer it to teachers: their own groups
+    are ``visible_groups`` for them.
+    """
+    return user_role(user) == Role.TEACHER
 
 
 def teacher_students(teacher: AbstractBaseUser) -> QuerySet:
