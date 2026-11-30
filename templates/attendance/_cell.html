@@ -1,7 +1,7 @@
 {% load i18n %}
-{# One cell of the attendance sheet. Context: lesson, enrollment, mark, status, markable, student_name, cell_id, mark_url; after a choice also refocus and error. #}
+{# One cell of the attendance sheet. Context: lesson, enrollment, mark, status, markable, off, student_name, cell_id, mark_url; after a choice also refocus and error. #}
 {% if status == "present" %}{% translate "Present" as status_label %}{% elif status == "absent" %}{% translate "Absent" as status_label %}{% elif status == "excused" %}{% translate "Excused" as status_label %}{% else %}{% translate "not marked" as status_label %}{% endif %}
-<td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if not markable and lesson.status == 'cancelled' %} cell-off{% elif not markable and not mark %} cell-off{% endif %}">
+<td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if off %} cell-off{% endif %}">
   {% if markable %}
     <div x-data="popupMenu({% if refocus %}true{% endif %})" @keydown.escape.prevent.stop="close()" @click.outside="close(false)" @scroll.window.capture="close(false)">
       <button type="button" x-ref="trigger" class="mark-trigger" @click="toggle()"

@@ -95,7 +95,7 @@
               {% endif %}
             </th>
             {% for cell in row.cells %}
-              {% include "attendance/_cell.html" with lesson=cell.lesson enrollment=cell.enrollment mark=cell.mark status=cell.status markable=cell.markable student_name=cell.student_name cell_id=cell.cell_id %}
+              {% include "attendance/_cell.html" with lesson=cell.lesson enrollment=cell.enrollment mark=cell.mark status=cell.status markable=cell.markable off=cell.off student_name=cell.student_name cell_id=cell.cell_id %}
             {% endfor %}
           </tr>
         {% endfor %}

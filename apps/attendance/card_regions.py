@@ -57,9 +57,16 @@ def student_attendance_region(student: Student, user: AbstractBaseUser) -> Regio
     if not can_view_any_attendance(user):
         return None
     allowed_groups = visible_groups(Group.all_objects.all(), user)
+    in_scope = {"enrollment__student": student, "lesson__group__in": allowed_groups}
     marks = list(
-        Attendance.objects.filter(enrollment__student=student, lesson__group__in=allowed_groups)
+        Attendance.objects.filter(**in_scope)
         .select_related("lesson", "lesson__group", "lesson__group__level", "lesson__group__teacher")
+        .order_by("-lesson__date", "-pk")[:RECENT_MARKS]
+    )
+    # Removed marks are archived: their changes stay in the card's history.
+    history_marks = list(
+        Attendance.all_objects.filter(**in_scope)
+        .select_related("lesson")
         .order_by("-lesson__date", "-pk")[:RECENT_MARKS]
     )
     counts = {
@@ -68,5 +75,5 @@ def student_attendance_region(student: Student, user: AbstractBaseUser) -> Regio
     }
     return RegionContent(
         context={"marks": marks, "counts": counts, "recent_limit": RECENT_MARKS},
-        history_records=marks,
+        history_records=history_marks,
     )

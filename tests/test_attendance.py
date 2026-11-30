@@ -546,6 +546,53 @@ def test_teacher_pages_do_not_leak_money_contracts_or_phones(client, world, sept
     assert region.withheld_fields[Lesson] >= {"is_billable", "billing_month"}
 
 
+def test_manager_sees_the_secrets_the_teacher_does_not(client, world):
+    # Positive control for the leak test: each string is one the pages render.
+    client.force_login(world["manager"])
+    group_html = client.get(world["group"].get_absolute_url()).content.decode()
+    assert CONTRACT in group_html
+    assert format_sum(PRICE) in group_html
+    student_html = client.get(world["student"].get_absolute_url()).content.decode()
+    assert PHONE in student_html or format_phone(PHONE) in student_html
+
+
+def test_cells_are_grey_only_outside_dates_or_when_cancelled(client, world, september):
+    late = enroll(
+        Student.objects.create(last_name="Петров", first_name="Али"),
+        world["group"],
+        contract_number="LS5-102",
+        start_date=D(2026, 9, 14),
+        by=world["manager"],
+    )
+    services.cancel_lesson(september[6], by=world["manager"])
+    client.force_login(world["supporter"])  # reads only: no menus, still not grey
+    response = client.get(sheet(world["group"]))
+    cells = {
+        (cell["enrollment"].pk, cell["lesson"].pk): cell
+        for row in response.context["rows"]
+        for cell in row["cells"]
+    }
+    enrollment = world["enrollment"]
+    assert not cells[(enrollment.pk, september[0].pk)]["off"]
+    assert cells[(enrollment.pk, september[6].pk)]["off"]
+    assert cells[(late.pk, september[0].pk)]["off"]
+    assert not cells[(late.pk, september[7].pk)]["off"]
+    html = response.content.decode()
+    assert f'id="cell-{enrollment.pk}-{september[0].pk}" class="px-1 text-center' in html
+    assert "mark-trigger" not in html
+    assert html.count("cell-off") == len(lessons_off := [c for c in cells.values() if c["off"]])
+    assert lessons_off
+
+
+def test_student_card_history_keeps_removed_marks(world, september):
+    lesson, by = september[0], world["teacher"]
+    services.set_attendance(lesson, world["enrollment"], status=AttendanceStatus.PRESENT, by=by)
+    services.set_attendance(lesson, world["enrollment"], status=None, by=by)
+    region = student_attendance_region(world["student"], world["manager"])
+    assert region.context["marks"] == []
+    assert len(region.history_records) == 1
+
+
 def test_manager_sees_extra_lessons(client, world, september):
     client.force_login(world["manager"])
     assert "Доп." in client.get(sheet(world["group"])).content.decode()

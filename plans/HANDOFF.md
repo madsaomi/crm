@@ -80,7 +80,7 @@
 **Статус:** на проверке (круг 2).
 **Сделано (plans/reviews/06-review-1.md, пункты 1–10):**
 1. `apps/attendance/billing.py`: `BILLABLE_LESSONS_PER_MONTH` и чистая `assign_billability(lessons)` — неархивные неотменённые занятия расчётного месяца по фактической дате/времени, первые 12 оплачиваемые. Вызывается под блокировкой группы из `open_month`, `cancel_lesson`, `reschedule_lesson`, `replan_lesson`; сохраняются только строки, у которых флаг поменялся. `ASSUMPTION(Q-04)`/`(Q-05)` только там.
-2. Тесты: `tests/test_attendance.py` — 75 тестов (было 6): функция без БД, модели, open_month, сервисы, матрица «6 ролей × 7 действий», эндпоинты, утечки (договор, цена через `format_sum`, телефон), регионы, число запросов 1×1 = N×M.
+2. Тесты: `tests/test_attendance.py` — 78 тестов (было 6): функция без БД, модели, open_month, сервисы, матрица «6 ролей × 7 действий», эндпоинты, утечки (договор, цена через `format_sum`, телефон), регионы, число запросов 1×1 = N×M.
 3. Отмена архивирует отметки занятия; «Вернуть в план» их не возвращает.
 4. Порядок блокировок `enrollment → student → group → lesson → attendance` в docstring модуля и списком по функциям; все изменения занятий блокируют группу и отказывают для архивной.
 5. `set_attendance(lesson, enrollment, *, status: AttendanceStatus | None, by)` вместо mark/clear; идемпотентен; шаблон шлёт `clear`, если отметка уже стоит.
@@ -91,7 +91,9 @@
 10. `LESSON_TRANSITIONS` + `_transition` (повторная отмена — отказ), `ReadOnlyAuditedAdmin` в `apps/core/admin.py` (на нём `EnrollmentAdmin`, `LessonAdmin`, `AttendanceAdmin`), `timezone.localdate()`, `sheet_url()` в одном месте, `status: AttendanceStatus`, счётчики региона раздельно (по плану / перенесено / отменено).
 **Не сделано / осталось:** ручная проверка в браузере на живом сервере не выполнена (агенту не разрешили войти в dev-базу). Поведение меню проверено на статическом макете с настоящими `app.css`, `menu.js`, Alpine: открытие, стрелки, Esc с возвратом фокуса, меню не обрезается рамкой листа. Возврат фокуса после HTMX-замены ячейки на живом сервере не проверен.
 **Тронутые файлы:** `apps/attendance/{billing,models,services,policy,forms,views,urls,card_regions,admin}.py`, `apps/core/admin.py`, `apps/groups/admin.py`, `templates/attendance/*` (новые `_mark.html`, `_mark_item.html`), `templates/base.html`, `static/src/input.css`, `static/css/app.css`, `static/js/menu.js`, `static/icons/dots.svg`, `scripts/copy-vendor.mjs`, `locale/ru/LC_MESSAGES/django.po` (makemessages перенёс строки; длинные строки переформатированы), `tests/test_attendance.py`, `plans/STATUS.md`, `plans/HANDOFF.md`.
-**Проверки:** ruff ✓ · format ✓ · makemigrations ✓ (миграций нет) · compilemessages ✓ · pytest 516 passed · npm run build ✓.
+**Проверки:** ruff ✓ · format ✓ · makemigrations ✓ (миграций нет) · compilemessages ✓ · pytest 519 passed · npm run build ✓.
+**Дополнительно после самопроверки:** серым (`cell-off`) показываются только ячейки отменённого занятия и вне дат зачисления, а не все ячейки у того, кто только читает; история карточки ученика включает снятые (архивные) отметки; тест утечек дополнен положительным контролем под менеджером.
+**Для ревьюера:** `<meta name="htmx-config">` в `base.html` — изменение общего слоя: ответ 400 теперь перерисовывается на любой странице (других HTMX-ответов 400 в проекте сейчас нет). Код доработки — одним коммитом, не по пунктам. `plans/QUESTIONS.md` и `plans/tasks/07-billing.md` изменены не мной и не закоммичены.
 **Решения и допущения:**
 - `ASSUMPTION(Q-04)`, `ASSUMPTION(Q-05)` — в `billing.py`: отменённое освобождает место; перенесённое остаётся в своём расчётном месяце и ранжируется по новой дате.
 - `ASSUMPTION(Q-07)` — `models.enrollment_covers`: отметка только в датах зачисления (по датам, а не по статусу: ушедшему можно отметить прошлые занятия до последнего дня). Одна функция и для сервиса, и для неактивных ячеек. На листе строки — зачисления, пересекающиеся с месяцем.

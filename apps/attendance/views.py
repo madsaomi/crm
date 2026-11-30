@@ -126,17 +126,18 @@ def cell_context(
     student_name: str,
 ) -> dict[str, Any]:
     """What ``_cell.html`` needs for one cell of the sheet."""
-    markable = (
-        can_mark
-        and lesson.status != LessonStatus.CANCELLED
-        and enrollment_covers(enrollment, lesson.effective_date)
+    # ASSUMPTION(Q-07): outside the enrollment's dates a cell is off (grey, inactive).
+    off = lesson.status == LessonStatus.CANCELLED or not enrollment_covers(
+        enrollment, lesson.effective_date
     )
+    markable = can_mark and not off
     return {
         "lesson": lesson,
         "enrollment": enrollment,
         "mark": mark,
         "status": mark.status if mark else "",
         "markable": markable,
+        "off": off,
         "student_name": student_name,
         "cell_id": f"cell-{enrollment.pk}-{lesson.pk}",
     }
