@@ -1,5 +1,10 @@
 """What the billing regions and pages show: a group's charges for a month,
-a student's money. Each is a fixed number of queries, whatever the rows."""
+a student's money. Each is a fixed number of queries, whatever the rows.
+
+Row actions are ``apps.ui.listing.RowAction`` pairs for
+``components/row_actions.html``, with their URLs from ``links``; only the
+actions the reader may take are listed.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +13,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
-from apps.attendance.billing import billable_lessons
+from apps.attendance.billing import billable_lessons, has_lessons, start_billing
 from apps.core.money import format_sum
 from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
@@ -17,19 +23,40 @@ from apps.ui.listing import RowAction
 
 from . import links
 from .balances import Balance, student_balance
-from .discounts import family_discount_notice
+from .discounts import family_discount_notices
 from .models import Charge, Discount, Payment
-from .services import is_first_month, studies_in
+from .rules import is_first_month, studies_in
 
-RECALCULATE = RowAction(
-    label=_("Recalculate"), url_for=lambda charge: links.recalculate_url(charge.pk)
-)
+Action = tuple[RowAction, str]
+
+
+# ``components/row_actions.html`` adds ``?next=`` to links and posts ``next``.
+RECALCULATE = RowAction(label=_("Recalculate"), url_for=lambda c: links.recalculate_url(c.pk))
+
+
+def _recalculate(charge: Charge) -> Action:
+    return RECALCULATE, RECALCULATE.url(charge)
+
+
+def _cancel(label, url: str) -> Action:
+    return RowAction(label=label, url_for=lambda _row: url, style="btn btn-danger"), url
+
+
+def _restore(url: str) -> Action:
+    action = RowAction(
+        label=_("Restore"),
+        url_for=lambda _row: url,
+        method="post",
+        confirm=_("Restore this record? It counts in the balance again."),
+    )
+    return action, url
 
 
 @dataclass
 class GroupChargesTable:
     month: datetime.date
     is_open: bool
+    all_cancelled: bool = False
     rows: list[dict[str, Any]] = field(default_factory=list)
     missing: int = 0
     total: int = 0
@@ -39,16 +66,21 @@ class GroupChargesTable:
         return format_sum(self.total)
 
 
-def group_charges_table(group: Group, month: datetime.date) -> GroupChargesTable:
+def group_charges_table(
+    group: Group, month: datetime.date, *, can_change: bool
+) -> GroupChargesTable:
     """The enrollments of ``group`` studying in ``month`` and their charges.
 
-    A row without a charge offers «Charge»; a transfer in its first month is
-    flagged (ASSUMPTION(Q-09): it is charged only by an explicit action).
+    A row without a charge offers «Charge» (an open group only); a charge
+    offers «Recalculate» (by hand also in an archived group); a transfer in
+    its first month is flagged (ASSUMPTION(Q-09): charged only explicitly).
     """
     lessons = list(billable_lessons(group.pk, month))
-    table = GroupChargesTable(month=month, is_open=bool(lessons))
     if not lessons:
-        return table
+        return GroupChargesTable(
+            month=month, is_open=False, all_cancelled=has_lessons(group.pk, month)
+        )
+    table = GroupChargesTable(month=month, is_open=True)
     enrollments = [
         enrollment
         for enrollment in Enrollment.objects.filter(group=group)
@@ -56,31 +88,31 @@ def group_charges_table(group: Group, month: datetime.date) -> GroupChargesTable
         .order_by("student__last_name", "student__first_name", "pk")
         if studies_in(enrollment, lessons)
     ]
+    starts = start_billing(group.pk, {e.start_date for e in enrollments})
     charges = {
         charge.enrollment_id: charge
         for charge in Charge.objects.filter(enrollment__in=enrollments, billing_month=month)
     }
-    charge_one = RowAction(
-        label=_("Charge"),
-        url_for=lambda enrollment: links.charge_enrollment_url(enrollment.pk, month),
-        method="post",
-    )
+    can_charge = can_change and not group.is_archived
     for enrollment in enrollments:
         charge = charges.get(enrollment.pk)
         if charge is None:
             table.missing += 1
-            actions = [(charge_one, charge_one.url(enrollment))]
         else:
             table.total += charge.amount
-            actions = [(RECALCULATE, RECALCULATE.url(charge))]
         table.rows.append(
             {
                 "enrollment": enrollment,
                 "student": enrollment.student,
                 "charge": charge,
                 "is_transfer": bool(enrollment.transferred_from_id)
-                and is_first_month(enrollment, lessons),
-                "actions": actions,
+                and is_first_month(month, starts[enrollment.start_date]),
+                "charge_url": (
+                    links.charge_enrollment_url(enrollment.pk)
+                    if can_charge and charge is None
+                    else None
+                ),
+                "actions": [_recalculate(charge)] if can_change and charge else [],
             }
         )
     return table
@@ -90,13 +122,17 @@ def group_charges_table(group: Group, month: datetime.date) -> GroupChargesTable
 class StudentMoney:
     balance: Balance
     enrollments: list[dict[str, Any]]
-    charges: list[Charge]
-    payments: list[Payment]
+    charges: list[dict[str, Any]]
+    payments: list[dict[str, Any]]
+    has_actions: bool
 
 
-def student_money(student: Student) -> StudentMoney:
+def student_money(
+    student: Student, *, can_change: bool, can_restore: bool, next_url: str
+) -> StudentMoney:
     """The balance, the active enrollments with their discounts (and the 15%
-    hint or warning), every charge and every payment of ``student``."""
+    hint or warning), every charge and payment of ``student`` — cancelled
+    (archived) ones too, muted, with their reason."""
     enrollments = list(
         Enrollment.objects.active()
         .filter(student=student)
@@ -107,28 +143,59 @@ def student_money(student: Student) -> StudentMoney:
         discount.enrollment_id: discount
         for discount in Discount.objects.filter(enrollment__in=enrollments)
     }
-    rows = []
-    for enrollment in enrollments:
-        discount = discounts.get(enrollment.pk)
-        rows.append(
-            {
-                "enrollment": enrollment,
-                "discount": discount,
-                "notice": family_discount_notice(enrollment, discount),
-                "discount_url": links.discount_url(enrollment.pk),
-                "remove_url": links.remove_discount_url(enrollment.pk) if discount else None,
-            }
-        )
-    charges = list(
-        Charge.objects.filter(enrollment__student=student)
+    notices = family_discount_notices(enrollments, discounts)
+    enrollment_rows = [
+        {
+            "enrollment": enrollment,
+            "discount": discounts.get(enrollment.pk),
+            "notice": notices[enrollment.pk],
+            "discount_url": links.discount_url(enrollment.pk, next_url=next_url),
+            "remove_url": (
+                links.remove_discount_url(enrollment.pk) if enrollment.pk in discounts else None
+            ),
+        }
+        for enrollment in enrollments
+    ]
+    charge_rows = []
+    for charge in (
+        Charge.all_objects.filter(enrollment__student=student)
         .select_related("enrollment__group__teacher", "enrollment__group__level")
         .order_by("-billing_month", "pk")
-    )
-    payments = list(
-        Payment.objects.filter(student=student)
+    ):
+        actions: list[Action] = []
+        if charge.is_archived:
+            if can_restore:
+                actions.append(_restore(links.restore_charge_url(charge.pk)))
+        elif can_change:
+            actions.append(_recalculate(charge))
+            actions.append(
+                _cancel(
+                    pgettext_lazy("money row action", "Cancel"), links.archive_charge_url(charge.pk)
+                )
+            )
+        charge_rows.append({"charge": charge, "actions": actions})
+    payment_rows = []
+    for payment in (
+        Payment.all_objects.filter(student=student)
         .select_related("received_by")
         .order_by("-paid_on", "-pk")
-    )
+    ):
+        actions = []
+        if payment.is_archived:
+            if can_restore:
+                actions.append(_restore(links.restore_payment_url(payment.pk)))
+        elif can_change:
+            actions.append(
+                _cancel(
+                    pgettext_lazy("money row action", "Cancel"),
+                    links.archive_payment_url(payment.pk),
+                )
+            )
+        payment_rows.append({"payment": payment, "actions": actions})
     return StudentMoney(
-        balance=student_balance(student), enrollments=rows, charges=charges, payments=payments
+        balance=student_balance(student),
+        enrollments=enrollment_rows,
+        charges=charge_rows,
+        payments=payment_rows,
+        has_actions=can_change or can_restore,
     )

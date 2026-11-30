@@ -28,6 +28,6 @@
 </div>
 {% include "components/messages.html" %}
 <div class="card card-padded">
-  {% include "billing/_charges_table.html" with table=table can_charge=can_charge next=next %}
+  {% include "billing/_charges_table.html" with table=table has_actions=has_actions next=next %}
 </div>
 {% endblock %}

@@ -7,8 +7,7 @@ from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.attendance.forms import MonthField
-from apps.ui.forms import StyledFormMixin, SumField
+from apps.ui.forms import MonthField, StyledFormMixin, SumField
 
 from .models import DiscountKind, PaymentMethod
 
@@ -20,7 +19,15 @@ class BillingMonthForm(forms.Form):
 
 
 class GroupChargesMonthForm(forms.Form):
+    """The month shown on a group's charges page (``?month=YYYY-MM``)."""
+
     month = MonthField(label=_("Month"))
+
+
+class ArchiveForm(StyledFormMixin, forms.Form):
+    """Cancelling a charge or a payment made by mistake: the reason is required."""
+
+    archive_reason = forms.CharField(label=_("Reason"), max_length=200)
 
 
 class DiscountForm(StyledFormMixin, forms.Form):
@@ -62,6 +69,14 @@ class RecalculateForm(StyledFormMixin, forms.Form):
     )
     amount = SumField(label=_("Sum, UZS"), required=False)
     reason = forms.CharField(label=_("Reason"), max_length=200)
+
+    def __init__(self, *args, by_rule: bool = True, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if not by_rule:  # an archived group: only a sum by hand (S7-API-02)
+            self.fields["mode"].choices = [
+                c for c in self.fields["mode"].choices if c[0] == RecalculateMode.MANUAL
+            ]
+            self.fields["mode"].initial = RecalculateMode.MANUAL
 
     def clean(self):
         data = super().clean()

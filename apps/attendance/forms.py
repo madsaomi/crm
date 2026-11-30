@@ -9,24 +9,13 @@ from __future__ import annotations
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from apps.ui.forms import StyledFormMixin
+from apps.core.months import validate_supported
+from apps.ui.forms import MonthField, StyledFormMixin
 
 from .models import AttendanceStatus
-from .months import validate_supported
 
-MONTH_FORMAT = "%Y-%m"
 # The mark value that removes a mark (``set_attendance(status=None)``).
 CLEAR = "clear"
-
-
-class MonthField(forms.DateField):
-    """A month as ``YYYY-MM``; cleans to the first day of that month."""
-
-    default_validators = [validate_supported]
-
-    def __init__(self, **kwargs) -> None:
-        kwargs.setdefault("input_formats", [MONTH_FORMAT])
-        super().__init__(**kwargs)
 
 
 class OpenMonthForm(forms.Form):

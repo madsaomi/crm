@@ -1,21 +1,27 @@
 """Money screens: a group's charges by month, charging, recalculation,
-discounts, payments and the debtors list.
+discounts, payments, cancelling and restoring, and the debtors list.
 
 Every screen shares ``BillingSection``: only administrators and managers
-open them (``policy.MONEY_ROLES``); a teacher or a supporter gets a 403 on
-every one, and an anonymous visitor the sign-in page. Changes go through
-``services``; a refusal is shown next to the field it names, or as a
-message on the page the action came from.
+open them (``accounts.roles.MONEY_ROLES``); a teacher or a supporter gets a
+403 on every one, an anonymous visitor the sign-in page. Restoring a
+cancelled charge or payment is for administrators (the shared
+``RestoreView``). Changes go through ``services``.
+
+Charging (the month or one enrollment) takes the month in the POST body,
+through one form and one answer (``CONVENTIONS.md``, «HTMX: контракт»): a
+malformed month is a 400 with ``HX-Reswap: none``; a refusal of the service
+is a message on the page the action came from.
 """
 
 from __future__ import annotations
 
+import datetime
 from functools import cached_property
 from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Prefetch, Q, QuerySet
+from django.db.models import Model, Prefetch, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -24,9 +30,9 @@ from django.utils.translation import gettext_lazy
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
-from apps.attendance.months import shift_month
 from apps.catalog.choices import branch_choices
 from apps.core.money import format_sum
+from apps.core.months import shift_month
 from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
 from apps.students.models import Student
@@ -35,6 +41,7 @@ from apps.ui.listing import Column, ListFilter
 from apps.ui.views import (
     FilteredListView,
     ReadRequiredMixin,
+    RestoreView,
     ScreenMixin,
     SectionAccessMixin,
     WriteRequiredMixin,
@@ -46,14 +53,15 @@ from . import links, services
 from .balances import with_balance
 from .discounts import family_discount_notice
 from .forms import (
+    ArchiveForm,
     BillingMonthForm,
     DiscountForm,
     GroupChargesMonthForm,
     PaymentForm,
     RecalculateForm,
 )
-from .models import Charge, Discount, DiscountKind, PaymentMethod
-from .policy import MONEY_ROLES
+from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
+from .policy import MONEY_ROLES, RESTORE_ROLES
 from .tables import group_charges_table
 
 
@@ -65,6 +73,7 @@ class BillingSection(SectionAccessMixin, ScreenMixin):
     list_url_name = "billing:debtor_list"
     read_roles = MONEY_ROLES
     write_roles = MONEY_ROLES
+    restore_roles = RESTORE_ROLES
 
 
 def _first_error(form) -> str:
@@ -74,6 +83,27 @@ def _first_error(form) -> str:
 def _back(request: HttpRequest, fallback: str) -> str:
     """The posted or linked ``next`` when it is a page of this site, else ``fallback``."""
     return safe_next_url(request, request.POST.get("next") or request.GET.get("next")) or fallback
+
+
+def _go_back(request: HttpRequest, fallback: str) -> HttpResponse:
+    """Back to ``next`` (or ``fallback``); ``HX-Redirect`` for HTMX (a row action's ``hx-post``)."""
+    return redirect_back(request, _back(request, fallback), keep_query=False)
+
+
+def _bad_input(message: str) -> HttpResponse:
+    """A malformed request: 400, and HTMX leaves the page as it is."""
+    response = HttpResponseBadRequest(message)
+    response["HX-Reswap"] = "none"
+    return response
+
+
+def _report_refusal(request: HttpRequest, error: ValidationError) -> None:
+    for message in error.messages:
+        messages.error(request, message)
+
+
+def _visible_groups(user) -> QuerySet:
+    return visible_groups(Group.all_objects.all(), user)
 
 
 # --- a group's charges ----------------------------------------------------------
@@ -109,40 +139,50 @@ class GroupChargesView(GroupScreen, ReadRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         group, month = self.group, self.month
+        here = self.request.get_full_path()
+        can_change = self.can_write(self.request.user)
         previous, following = shift_month(month, -1), shift_month(month, 1)
         context.update(
             page_title=_("Charges: %(group)s") % {"group": group},
             group=group,
-            table=group_charges_table(group, month),
-            can_charge=self.can_write(self.request.user) and not group.is_archived,
+            table=group_charges_table(group, month, can_change=can_change),
+            can_charge=can_change and not group.is_archived,
+            has_actions=can_change,
             charge_month_url=links.charge_month_url(group.pk),
             prev_month_url=links.group_charges_url(group.pk, previous) if previous else None,
             next_month_url=links.group_charges_url(group.pk, following) if following else None,
             back_url=group.get_absolute_url(),
-            next=self.request.get_full_path(),
+            next=here,
         )
         return context
 
 
-class ChargeMonthView(GroupScreen, WriteRequiredMixin, View):
+class ChargeActionMixin:
+    """The one way a charging POST reads its month (``billing_month`` in the body)."""
+
+    request: HttpRequest
+
+    def posted_month(self) -> datetime.date | HttpResponse:
+        form = BillingMonthForm(self.request.POST)
+        if not form.is_valid():
+            return _bad_input(_first_error(form))
+        return form.cleaned_data["billing_month"]
+
+
+class ChargeMonthView(ChargeActionMixin, GroupScreen, WriteRequiredMixin, View):
     """POST ``billing_month``: charge the group's enrollments for that month."""
 
     http_method_names = ["post"]
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         group = self.scoped_group(pk)
-        form = BillingMonthForm(request.POST)
-        if not form.is_valid():
-            messages.error(request, _first_error(form))
-            return redirect_back(
-                request, _back(request, group.get_absolute_url()), keep_query=False
-            )
-        month = form.cleaned_data["billing_month"]
+        month = self.posted_month()
+        if isinstance(month, HttpResponse):
+            return month
         try:
             run = services.charge_month(group, billing_month=month, by=request.user)
         except ValidationError as error:
-            for message in error.messages:
-                messages.error(request, message)
+            _report_refusal(request, error)
         else:
             label = f"{month:%m.%Y}"
             if run.created:
@@ -165,9 +205,7 @@ class ChargeMonthView(GroupScreen, WriteRequiredMixin, View):
                     )
                     % {"names": ", ".join(str(e.student) for e in run.transfers)},
                 )
-        return redirect_back(
-            request, _back(request, links.group_charges_url(group.pk, month)), keep_query=False
-        )
+        return _go_back(request, links.group_charges_url(group.pk, month))
 
 
 class EnrollmentScreen(BillingSection):
@@ -176,32 +214,27 @@ class EnrollmentScreen(BillingSection):
 
     @cached_property
     def enrollment(self) -> Enrollment:
-        groups = visible_groups(Group.all_objects.all(), self.request.user)
-        enrollments = Enrollment.objects.filter(group__in=groups).select_related(
-            "student", "group__teacher", "group__level"
-        )
+        enrollments = Enrollment.objects.filter(
+            group__in=_visible_groups(self.request.user)
+        ).select_related("student", "group__teacher", "group__level")
         return get_object_or_404(enrollments, pk=self.kwargs["pk"])
 
 
-class ChargeEnrollmentView(EnrollmentScreen, WriteRequiredMixin, View):
-    """POST (``?month=YYYY-MM``): charge one enrollment for the month — also a
+class ChargeEnrollmentView(ChargeActionMixin, EnrollmentScreen, WriteRequiredMixin, View):
+    """POST ``billing_month``: charge one enrollment for the month — also a
     transfer in its first month (ASSUMPTION(Q-09))."""
 
     http_method_names = ["post"]
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         enrollment = self.enrollment
-        form = GroupChargesMonthForm(request.GET)
-        if not form.is_valid():
-            response = HttpResponseBadRequest(_first_error(form))
-            response["HX-Reswap"] = "none"
-            return response
-        month = form.cleaned_data["month"]
+        month = self.posted_month()
+        if isinstance(month, HttpResponse):
+            return month
         try:
             charge = services.charge_enrollment(enrollment, billing_month=month, by=request.user)
         except ValidationError as error:
-            for message in error.messages:
-                messages.error(request, message)
+            _report_refusal(request, error)
         else:
             messages.success(
                 request,
@@ -212,11 +245,7 @@ class ChargeEnrollmentView(EnrollmentScreen, WriteRequiredMixin, View):
                     "sum": format_sum(charge.amount),
                 },
             )
-        return redirect_back(
-            request,
-            _back(request, links.group_charges_url(enrollment.group_id, month)),
-            keep_query=False,
-        )
+        return _go_back(request, links.group_charges_url(enrollment.group_id, month))
 
 
 # --- forms ------------------------------------------------------------------------
@@ -248,16 +277,18 @@ class BillingFormView(BillingSection, WriteRequiredMixin, FormView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["cancel_url"] = self.get_success_url()
+        context.setdefault("intro", [])
         return context
 
 
-class RecalculateChargeView(BillingFormView):
-    form_class = RecalculateForm
+class ChargeFormView(BillingFormView):
+    """A form about one charge of a group the reader may see (not cancelled)."""
 
     @cached_property
     def charge(self) -> Charge:
-        groups = visible_groups(Group.all_objects.all(), self.request.user)
-        charges = Charge.objects.filter(enrollment__group__in=groups).select_related(
+        charges = Charge.objects.filter(
+            enrollment__group__in=_visible_groups(self.request.user)
+        ).select_related(
             "enrollment__student", "enrollment__group__teacher", "enrollment__group__level"
         )
         return get_object_or_404(charges, pk=self.kwargs["pk"])
@@ -268,6 +299,28 @@ class RecalculateChargeView(BillingFormView):
     def fallback_url(self) -> str:
         charge = self.charge
         return links.group_charges_url(charge.enrollment.group_id, charge.billing_month)
+
+    def charge_intro(self) -> list[str]:
+        charge = self.charge
+        return [
+            _("%(student)s · %(group)s")
+            % {"student": charge.enrollment.student, "group": charge.enrollment.group},
+            _("Month %(month)s: %(lessons)s lesson(s), now %(sum)s.")
+            % {
+                "month": f"{charge.billing_month:%m.%Y}",
+                "lessons": charge.lessons,
+                "sum": format_sum(charge.amount),
+            },
+        ]
+
+
+class RecalculateChargeView(ChargeFormView):
+    form_class = RecalculateForm
+
+    def get_form_kwargs(self) -> dict[str, Any]:
+        # By the rule needs an open group; by hand works in an archived one (S7-API-02).
+        by_rule = not self.charge.enrollment.group.is_archived
+        return {**super().get_form_kwargs(), "by_rule": by_rule}
 
     def get_initial(self) -> dict[str, Any]:
         return {"amount": self.charge.amount}
@@ -294,21 +347,36 @@ class RecalculateChargeView(BillingFormView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        charge = self.charge
-        intro = [
-            _("%(student)s · %(group)s")
-            % {"student": charge.enrollment.student, "group": charge.enrollment.group},
-            _("Month %(month)s: %(lessons)s lesson(s), now %(sum)s.")
-            % {
-                "month": f"{charge.billing_month:%m.%Y}",
-                "lessons": charge.lessons,
-                "sum": format_sum(charge.amount),
-            },
-        ]
         context.update(
             page_title=_("Recalculate charge %(month)s")
-            % {"month": f"{charge.billing_month:%m.%Y}"},
-            intro=intro,
+            % {"month": f"{self.charge.billing_month:%m.%Y}"},
+            intro=self.charge_intro(),
+        )
+        return context
+
+
+class ArchiveChargeView(ChargeFormView):
+    """Cancel a charge made by mistake, with a reason (S7-API-01)."""
+
+    form_class = ArchiveForm
+
+    def form_valid(self, form: ArchiveForm) -> HttpResponse:
+        try:
+            services.archive_charge(
+                self.charge, reason=form.cleaned_data["archive_reason"], by=self.request.user
+            )
+        except ValidationError as error:
+            add_validation_error(form, error)
+            return self.form_invalid(form)
+        messages.success(self.request, _("Charge cancelled."))
+        return HttpResponseRedirect(self.get_success_url())
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context.update(
+            page_title=_("Cancel charge %(month)s")
+            % {"month": f"{self.charge.billing_month:%m.%Y}"},
+            intro=self.charge_intro(),
         )
         return context
 
@@ -362,11 +430,10 @@ class DiscountView(EnrollmentScreen, BillingFormView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         enrollment = self.enrollment
-        notice = family_discount_notice(enrollment, self.discount)
         context.update(
             page_title=_("Discount: %(student)s") % {"student": enrollment.student},
             intro=[str(enrollment.group)],
-            notice=notice,
+            notice=family_discount_notice(enrollment, self.discount),
         )
         return context
 
@@ -378,9 +445,7 @@ class RemoveDiscountView(EnrollmentScreen, WriteRequiredMixin, View):
         enrollment = self.enrollment
         if services.remove_discount(enrollment, by=request.user):
             messages.success(request, _("Discount removed."))
-        return redirect_back(
-            request, _back(request, enrollment.student.get_absolute_url()), keep_query=False
-        )
+        return _go_back(request, enrollment.student.get_absolute_url())
 
 
 class PaymentCreateView(BillingFormView):
@@ -388,7 +453,8 @@ class PaymentCreateView(BillingFormView):
 
     @cached_property
     def student(self) -> Student:
-        return get_object_or_404(Student.objects.all(), pk=self.kwargs["pk"])
+        # ASSUMPTION(Q-14): an archived student with a debt can still pay.
+        return get_object_or_404(Student.all_objects.all(), pk=self.kwargs["pk"])
 
     def load(self) -> Student:
         return self.student
@@ -417,10 +483,62 @@ class PaymentCreateView(BillingFormView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
+        context["page_title"] = _("Receive payment: %(student)s") % {"student": self.student}
+        return context
+
+
+class ArchivePaymentView(BillingFormView):
+    """Cancel a payment entered by mistake, with a reason (S7-API-01)."""
+
+    form_class = ArchiveForm
+
+    @cached_property
+    def payment(self) -> Payment:
+        return get_object_or_404(Payment.objects.select_related("student"), pk=self.kwargs["pk"])
+
+    def load(self) -> Payment:
+        return self.payment
+
+    def fallback_url(self) -> str:
+        return self.payment.student.get_absolute_url()
+
+    def form_valid(self, form: ArchiveForm) -> HttpResponse:
+        try:
+            services.archive_payment(
+                self.payment, reason=form.cleaned_data["archive_reason"], by=self.request.user
+            )
+        except ValidationError as error:
+            add_validation_error(form, error)
+            return self.form_invalid(form)
+        messages.success(self.request, _("Payment cancelled."))
+        return HttpResponseRedirect(self.get_success_url())
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        payment = self.payment
         context.update(
-            page_title=_("Receive payment: %(student)s") % {"student": self.student}, intro=[]
+            page_title=_("Cancel payment: %(payment)s") % {"payment": payment},
+            intro=[str(payment.student), payment.get_method_display()],
         )
         return context
+
+
+# --- restoring (administrators) ----------------------------------------------------
+
+
+class _MoneyRestoreView(BillingSection, RestoreView):
+    """The shared ``RestoreView`` for a cancelled money row; back to the card (``next``)."""
+
+    def get_queryset(self) -> QuerySet:
+        return self.model.all_objects.all()
+
+
+class ChargeRestoreView(_MoneyRestoreView):
+    model: type[Model] = Charge
+
+
+class PaymentRestoreView(_MoneyRestoreView):
+    model: type[Model] = Payment
 
 
 # --- debtors ----------------------------------------------------------------------
@@ -466,6 +584,8 @@ class DebtorListView(BillingSection, FilteredListView):
 
     The branch and group filters choose students (any of their enrollments);
     the debt shown is always the student's whole balance (``balances``).
+    ASSUMPTION(Q-14): an archived student who owes is listed too, muted with
+    the «Archived» badge (the shared row badge).
     """
 
     filters = (
@@ -499,7 +619,7 @@ class DebtorListView(BillingSection, FilteredListView):
     def get_base_queryset(self) -> QuerySet:
         active = Enrollment.objects.active().select_related("group__teacher", "group__level")
         return (
-            with_balance(Student.objects.all())
+            with_balance(Student.all_objects.all())
             .filter(balance__lt=0)
             .prefetch_related(
                 Prefetch("enrollments", queryset=active, to_attr="active_enrollments")

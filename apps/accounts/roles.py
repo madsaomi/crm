@@ -59,3 +59,14 @@ def can_act_as(user: AnyUser, role: Role, *more_roles: Role) -> bool:
     if not user.is_authenticated:
         return False
     return is_admin(user) or user.role in (role, *more_roles)
+
+
+# Who handles money — prices, charges, discounts, payments, debts (SPEC §4):
+# administrators and managers. ``groups.policy.can_see_price`` and
+# ``billing.policy`` both ask this, so the rule is written once.
+MONEY_ROLES: tuple[Role, ...] = (Role.ADMIN, Role.MANAGER)
+
+
+def can_handle_money(user: AnyUser) -> bool:
+    """Whether ``user`` sees and handles money (administrators and managers)."""
+    return can_act_as(user, *MONEY_ROLES)

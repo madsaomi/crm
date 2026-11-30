@@ -15,5 +15,5 @@
       <a href="{{ region.charges_url }}" class="btn btn-primary btn-sm">{% translate "Charges by month" %}</a>
     </div>
   </div>
-  {% include "billing/_charges_table.html" with table=region.table can_charge=region.can_charge next=region.next %}
+  {% include "billing/_charges_table.html" with table=region.table has_actions=region.has_actions next=region.next %}
 </section>

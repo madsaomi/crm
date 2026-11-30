@@ -439,7 +439,8 @@ def test_discount_is_applied_when_charging(world):
     ("kind", "extra", "percent", "fixed"),
     [
         (DiscountKind.FAMILY, {}, 15, None),
-        (DiscountKind.STAFF_RELATIVE, {"percent": 50}, 20, None),
+        (DiscountKind.STAFF_RELATIVE, {}, 20, None),
+        (DiscountKind.STAFF_RELATIVE, {"percent": 20}, 20, None),
         (DiscountKind.PERCENT, {"percent": 30, "reason": "Олимпиада"}, 30, None),
         (
             DiscountKind.FIXED_PRICE,
@@ -628,23 +629,37 @@ def test_balance_without_rows_is_zero(world):
 
 @pytest.fixture
 def billed(world):
-    """One enrollment charged for September, one payment, one discount."""
+    """One enrollment charged for September, with a payment and a discount;
+    one more enrollment (``fresh``) not charged yet."""
     manager = world["manager"]
     pupil = world["student"]()
     enrollment = world["enrol"](pupil)
     charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
     services.set_discount(enrollment, kind=DiscountKind.STAFF_RELATIVE, by=manager)
-    services.register_payment(
+    payment = services.register_payment(
         pupil, amount=123_000, paid_on=D(2026, 9, 3), method=PaymentMethod.CLICK, by=manager
     )
-    return {**world, "pupil": pupil, "enrollment": enrollment, "charge": charge}
+    fresh = world["enrol"](world["student"]("Свежий"))
+    return {
+        **world,
+        "pupil": pupil,
+        "enrollment": enrollment,
+        "charge": charge,
+        "payment": payment,
+        "fresh": fresh,
+    }
 
 
 def _requests(b):
     group, enrollment, charge, pupil = b["group"], b["enrollment"], b["charge"], b["pupil"]
+    payment, fresh = b["payment"], b["fresh"]
     return {
         "debtors": ("get", reverse("billing:debtor_list"), {}),
-        "group_charges": ("get", reverse("billing:group_charges", args=[group.pk]), {}),
+        "group_charges": (
+            "get",
+            reverse("billing:group_charges", args=[group.pk]) + "?month=2026-09",
+            {},
+        ),
         "charge_month": (
             "post",
             reverse("billing:group_charge_month", args=[group.pk]),
@@ -652,8 +667,8 @@ def _requests(b):
         ),
         "charge_one": (
             "post",
-            reverse("billing:enrollment_charge", args=[enrollment.pk]) + "?month=2026-09",
-            {},
+            reverse("billing:enrollment_charge", args=[fresh.pk]),
+            {"billing_month": "2026-09"},
         ),
         "discount_form": ("get", reverse("billing:enrollment_discount", args=[enrollment.pk]), {}),
         "discount_save": (
@@ -672,13 +687,76 @@ def _requests(b):
             reverse("billing:charge_recalculate", args=[charge.pk]),
             {"mode": "manual", "amount": "1 000", "reason": "Тест"},
         ),
+        "charge_cancel_form": ("get", reverse("billing:charge_archive", args=[charge.pk]), {}),
+        "charge_cancel": (
+            "post",
+            reverse("billing:charge_archive", args=[charge.pk]),
+            {"archive_reason": "Лишнее"},
+        ),
         "payment_form": ("get", reverse("billing:student_payment", args=[pupil.pk]), {}),
         "payment_save": (
             "post",
             reverse("billing:student_payment", args=[pupil.pk]),
             {"amount": "50 000", "paid_on": "2026-09-04", "method": "cash"},
         ),
+        "payment_cancel_form": ("get", reverse("billing:payment_archive", args=[payment.pk]), {}),
+        "payment_cancel": (
+            "post",
+            reverse("billing:payment_archive", args=[payment.pk]),
+            {"archive_reason": "Ошибка суммы"},
+        ),
     }
+
+
+def _state(b):
+    """What the actions can change, to compare before and after (S7-OOD-09)."""
+    discount = Discount.objects.filter(enrollment=b["enrollment"]).first()
+    return (
+        sorted(Charge.objects.values_list("pk", "amount")),
+        sorted(Payment.objects.values_list("pk", "amount")),
+        discount.kind if discount else None,
+    )
+
+
+READ_ONLY = {
+    "debtors",
+    "group_charges",
+    "discount_form",
+    "recalc_form",
+    "charge_cancel_form",
+    "payment_form",
+    "payment_cancel_form",
+}
+
+
+def _check(b, action, response):
+    """What each allowed action must have done (S7-OOD-09)."""
+    content = response.content.decode()
+    if action == "debtors":
+        assert "Иванов" in content and format_sum(PRICE - 123_000) in content
+    elif action == "group_charges":
+        assert format_sum(PRICE) in content
+    elif action in ("charge_month", "charge_one"):
+        assert Charge.objects.filter(enrollment=b["fresh"]).count() == 1
+    elif action in ("discount_form", "recalc_form", "payment_form"):
+        assert response.status_code == 200 and "form" in response.context
+    elif action in ("charge_cancel_form", "payment_cancel_form"):
+        assert "archive_reason" in response.context["form"].fields
+    elif action == "discount_save":
+        assert Discount.objects.get(enrollment=b["enrollment"]).kind == DiscountKind.FAMILY
+    elif action == "discount_remove":
+        assert not Discount.objects.filter(enrollment=b["enrollment"]).exists()
+    elif action == "recalc_save":
+        assert charge_of(b["enrollment"]).amount == 1_000
+    elif action == "charge_cancel":
+        assert Charge.all_objects.get(pk=b["charge"].pk).archive_reason == "Лишнее"
+        assert not Charge.objects.filter(pk=b["charge"].pk).exists()
+    elif action == "payment_save":
+        assert Payment.objects.filter(student=b["pupil"]).count() == 2
+    elif action == "payment_cancel":
+        assert not Payment.objects.filter(pk=b["payment"].pk).exists()
+    else:  # pragma: no cover
+        raise AssertionError(action)
 
 
 ACTIONS = [
@@ -691,8 +769,12 @@ ACTIONS = [
     "discount_remove",
     "recalc_form",
     "recalc_save",
+    "charge_cancel_form",
+    "charge_cancel",
     "payment_form",
     "payment_save",
+    "payment_cancel_form",
+    "payment_cancel",
 ]
 
 
@@ -701,22 +783,30 @@ ACTIONS = [
     ("role", "allowed"),
     [("admin", True), ("manager", True), ("teacher", False), ("supporter", False)],
 )
-def test_role_action_matrix(client, billed, role, allowed, action):
+def test_role_action_matrix_S7_OOD_09(client, billed, role, allowed, action):
+    """Each role x each action: the result, not only the status."""
     client.force_login(billed[role])
     method, path, data = _requests(billed)[action]
+    before = _state(billed)
     response = getattr(client, method)(path, data)
-    if allowed:
-        assert response.status_code in (200, 302), response.content[:300]
-    else:
+    if not allowed:
         assert response.status_code == 403
+        assert _state(billed) == before
+        return
+    assert response.status_code in (200, 302), response.content[:300]
+    if action in READ_ONLY:
+        assert _state(billed) == before
+    _check(billed, action, response)
 
 
 @pytest.mark.parametrize("action", ACTIONS)
 def test_anonymous_goes_to_sign_in(client, billed, action):
     method, path, data = _requests(billed)[action]
+    before = _state(billed)
     response = getattr(client, method)(path, data)
     assert response.status_code == 302
     assert reverse("login") in response["Location"]
+    assert _state(billed) == before
 
 
 def test_manager_actions_change_data(client, billed):
@@ -777,7 +867,8 @@ def test_bad_month_is_a_400(client, billed):
     )
     assert response.status_code == 400
     response = client.post(
-        reverse("billing:enrollment_charge", args=[billed["enrollment"].pk]) + "?month=zz"
+        reverse("billing:enrollment_charge", args=[billed["enrollment"].pk]),
+        {"billing_month": "zz"},
     )
     assert response.status_code == 400
 
@@ -791,7 +882,7 @@ def test_group_charges_page_lists_charged_and_missing(client, billed):
     content = response.content.decode()
     assert format_sum(PRICE) in content
     assert reverse("billing:enrollment_charge", args=[later.pk]) in content
-    assert response.context["table"].missing == 1
+    assert response.context["table"].missing == 2  # «later» and the fixture's «fresh»
 
 
 def test_open_another_teachers_group_is_404_for_manager_scope(client, billed):
@@ -993,3 +1084,229 @@ def test_student_card_shows_family_hint_to_manager(client, world):
     assert reverse("billing:enrollment_discount", args=[second.pk]) in content
     form = client.get(reverse("billing:enrollment_discount", args=[second.pk]))
     assert form.context["notice"] == "hint"
+
+
+# --- review round 1 ---------------------------------------------------------------
+
+
+def test_moved_lesson_gives_no_second_trial_S7_CA_02(world):
+    """A September lesson moved to 01.10 stays billable in September (Q-05):
+    a new student starting 01.10 has the trial there, not again in October."""
+    manager, group = world["manager"], world["group"]
+    first = Lesson.objects.get(group=group, date=SEPT_LESSONS[0])
+    attendance.cancel_lesson(first, by=manager)
+    last = Lesson.objects.get(group=group, date=SEPT_LESSONS[-1])
+    attendance.reschedule_lesson(last, rescheduled_to_date=OCTOBER, by=manager)
+    assert Lesson.objects.get(pk=last.pk).is_billable
+    enrollment = world["enrol"](world["student"](studied_before=False), start=OCTOBER)
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    september = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    october = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert (september.trial, september.lessons) == (True, 0)
+    assert (october.trial, october.lessons, october.amount) == (False, 12, PRICE)
+
+
+def test_start_after_the_months_last_lesson_has_the_trial_next_month_S7_CA_02(world):
+    """September has exactly 12 lessons (the 13th cancelled); a new student
+    starting 29.09 is not charged for September and has the trial in October."""
+    manager, group = world["manager"], world["group"]
+    extra = Lesson.objects.get(group=group, date=EXTRA_LESSON)
+    attendance.cancel_lesson(extra, by=manager)
+    enrollment = world["enrol"](world["student"](studied_before=False), start=D(2026, 9, 29))
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    assert services.charge_month(group, billing_month=SEPTEMBER, by=manager).created == []
+    october = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert (october.trial, october.lessons) == (True, 11)
+
+
+def test_all_lessons_cancelled_has_its_own_message_S7_OOD_08(world):
+    manager, group = world["manager"], world["group"]
+    enrollment = world["enrol"](world["student"]())
+    for lesson in Lesson.objects.filter(group=group, billing_month=SEPTEMBER):
+        attendance.cancel_lesson(lesson, by=manager)
+    with pytest.raises(ValidationError) as cancelled:
+        services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    with pytest.raises(ValidationError) as not_open:
+        services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert (
+        cancelled.value.message_dict["billing_month"]
+        != not_open.value.message_dict["billing_month"]
+    )
+
+
+# archiving and restoring (S7-API-01) -------------------------------------------
+
+
+def test_cancelled_payment_leaves_the_balance_and_admin_restores_it(client, billed):
+    manager, admin = billed["manager"], billed["admin"]
+    payment, pupil = billed["payment"], billed["pupil"]
+    with pytest.raises(ValidationError) as error:
+        services.archive_payment(payment, reason=" ", by=manager)
+    assert "archive_reason" in error.value.message_dict
+    services.archive_payment(payment, reason="Ошибка суммы", by=manager)
+    assert student_balance(pupil).paid == 0
+    restore = reverse("billing:payment_restore", args=[payment.pk])
+    client.force_login(manager)
+    assert client.post(restore).status_code == 403
+    client.force_login(admin)
+    assert client.post(restore, {"next": pupil.get_absolute_url()}).status_code == 302
+    assert student_balance(pupil).paid == 123_000
+
+
+def test_cancelled_charge_leaves_the_balance_and_a_clashing_restore_is_refused(client, billed):
+    manager, admin = billed["manager"], billed["admin"]
+    charge, pupil, enrollment = billed["charge"], billed["pupil"], billed["enrollment"]
+    services.archive_charge(charge, reason="Лишнее", by=manager)
+    assert student_balance(pupil).charged == 0
+    with pytest.raises(ValidationError):
+        services.recalculate_charge(charge, amount=1, reason="x", by=manager)
+    services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    client.force_login(admin)
+    response = client.post(reverse("billing:charge_restore", args=[charge.pk]), follow=True)
+    assert Charge.all_objects.get(pk=charge.pk).is_archived
+    assert any(m.level_tag == "error" for m in response.context["messages"])
+
+
+def test_recalculating_a_cancelled_charge_is_a_refusal_without_a_field_S7_API_07(billed):
+    services.archive_charge(billed["charge"], reason="Лишнее", by=billed["manager"])
+    with pytest.raises(ValidationError) as error:
+        services.recalculate_charge(billed["charge"], amount=1, reason="x", by=billed["manager"])
+    assert not hasattr(error.value, "error_dict")
+
+
+def test_student_card_shows_cancelled_rows_and_restore_only_to_admin(client, billed):
+    services.archive_payment(billed["payment"], reason="Ошибка суммы", by=billed["manager"])
+    restore = reverse("billing:payment_restore", args=[billed["payment"].pk])
+    cancel = reverse("billing:charge_archive", args=[billed["charge"].pk])
+    client.force_login(billed["manager"])
+    content = client.get(billed["pupil"].get_absolute_url()).content.decode()
+    assert "Ошибка суммы" in content and restore not in content and cancel in content
+    client.force_login(billed["admin"])
+    assert restore in client.get(billed["pupil"].get_absolute_url()).content.decode()
+
+
+# archived groups and students (S7-API-02, Q-14) ----------------------------------
+
+
+def test_archived_group_allows_a_sum_by_hand_but_not_by_rule(client, billed):
+    manager, charge = billed["manager"], billed["charge"]
+    billed["group"].archive(by=manager)
+    with pytest.raises(ValidationError) as error:
+        services.recalculate_charge(charge, amount=None, reason="x", by=manager)
+    assert "group" in error.value.message_dict
+    services.recalculate_charge(charge, amount=300_000, reason="Договорились", by=manager)
+    assert charge_of(billed["enrollment"]).amount == 300_000
+    client.force_login(manager)
+    form = client.get(reverse("billing:charge_recalculate", args=[charge.pk])).context["form"]
+    assert [value for value, _label in form.fields["mode"].choices] == ["manual"]
+    page = client.get(
+        reverse("billing:group_charges", args=[billed["group"].pk]) + "?month=2026-09"
+    ).content.decode()
+    assert reverse("billing:charge_recalculate", args=[charge.pk]) in page
+    assert reverse("billing:enrollment_charge", args=[billed["fresh"].pk]) not in page
+
+
+def test_archived_student_with_debt_is_listed_and_can_pay_Q_14(client, billed):
+    manager, pupil = billed["manager"], billed["pupil"]
+    pupil.archive(by=manager)
+    client.force_login(manager)
+    response = client.get(reverse("billing:debtor_list"))
+    row = next(r for r in response.context["rows"] if r["object"].pk == pupil.pk)
+    assert row["badge"] and row["muted"]
+    response = client.post(
+        reverse("billing:student_payment", args=[pupil.pk]),
+        {"amount": "567 000", "paid_on": "2026-09-30", "method": "cash"},
+    )
+    assert response.status_code == 302
+    assert student_balance(pupil).amount == 0
+
+
+# one way to charge (S7-API-03) --------------------------------------------------
+
+
+@pytest.mark.parametrize("action", ["charge_month", "charge_one"])
+@pytest.mark.parametrize("month", ["zz", "0001-01", ""])
+def test_both_charge_actions_answer_a_bad_month_alike_S7_API_03(client, billed, action, month):
+    client.force_login(billed["manager"])
+    _method, path, _data = _requests(billed)[action]
+    response = client.post(path, {"billing_month": month}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 400
+    assert response["HX-Reswap"] == "none"
+
+
+@pytest.mark.parametrize("action", ["charge_month", "charge_one"])
+def test_both_charge_actions_report_a_refusal_alike_S7_API_03(client, billed, action):
+    client.force_login(billed["manager"])
+    _method, path, _data = _requests(billed)[action]
+    response = client.post(path, {"billing_month": "2026-10"}, follow=True)
+    errors = [str(m) for m in response.context["messages"] if m.level_tag == "error"]
+    assert len(errors) == 1 and "10.2026" in errors[0]
+
+
+# smaller points ------------------------------------------------------------------
+
+
+def test_student_card_query_count_does_not_grow_S7_OOD_04(client, world):
+    """One course with a charge, discount and payment costs as many queries as three."""
+    manager = world["manager"]
+    client.force_login(manager)
+    pupil = world["student"](studied_before=False)
+    world["enrol"](pupil)
+
+    def add_course(index, weekdays):
+        other = world["make_group"](weekdays=weekdays, start_time=T(11 + 2 * index, 0))
+        attendance.open_month(other, year=2026, month=9, by=manager)
+        enrollment = world["enrol"](pupil, group=other, start=D(2026, 9, 15))
+        services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+        services.set_discount(enrollment, kind=DiscountKind.FAMILY, by=manager)
+        services.register_payment(
+            pupil, amount=1_000, paid_on=D(2026, 9, 20), method=PaymentMethod.QR, by=manager
+        )
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(pupil.get_absolute_url()).status_code == 200
+        return len(queries)
+
+    add_course(0, TTS)
+    few = count()
+    add_course(1, MWF)
+    add_course(2, TTS)
+    assert count() == few
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra", "field"),
+    [
+        (DiscountKind.FAMILY, {"percent": 30}, "percent"),
+        (DiscountKind.FAMILY, {"fixed_price": 100_000}, "fixed_price"),
+        (DiscountKind.PERCENT, {"percent": 10, "fixed_price": 1, "reason": "x"}, "fixed_price"),
+        (DiscountKind.FIXED_PRICE, {"percent": 10, "fixed_price": 1, "reason": "x"}, "percent"),
+    ],
+)
+def test_a_value_that_does_not_fit_the_kind_is_refused_S7_API_05(world, kind, extra, field):
+    enrollment = world["enrol"](world["student"]())
+    with pytest.raises(ValidationError) as error:
+        services.set_discount(enrollment, kind=kind, by=world["manager"], **extra)
+    assert field in error.value.message_dict
+
+
+def test_discount_str_has_no_none_S7_OOD_06():
+    assert "None" not in str(Discount(kind=DiscountKind.PERCENT))
+    assert "None" not in str(Discount(kind=DiscountKind.FIXED_PRICE))
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_one_rule_for_money_and_prices_S7_OOD_05(make_user, role):
+    from apps.billing.policy import can_see_money
+    from apps.groups.policy import can_see_price
+
+    user = make_user(f"u-{role}", role)
+    assert can_see_money(user) == can_see_price(user) == (role in (Role.ADMIN, Role.MANAGER))
+
+
+def test_withheld_fields_are_every_stored_field_S7_OOD_05(make_user):
+    teacher = make_user("t", Role.TEACHER)
+    withheld = history_withheld_fields(teacher)
+    for model in (Charge, Discount, Payment):
+        assert withheld[model] == {field.name for field in model._meta.concrete_fields}

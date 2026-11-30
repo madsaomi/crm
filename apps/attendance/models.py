@@ -17,10 +17,9 @@ from apps.core.models import (
     NotArchivedManager,
     unique_among_not_archived,
 )
+from apps.core.months import out_of_range_message, supported
 from apps.groups.models import DEFAULT_DURATION_MINUTES, Enrollment, Group
 from apps.groups.timespans import MINUTES_PER_DAY
-
-from .months import out_of_range_message, supported
 
 
 class LessonStatus(models.TextChoices):

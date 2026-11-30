@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from .models import Lesson, LessonQuerySet, LessonStatus
 
@@ -61,3 +62,55 @@ def billable_lessons(group_id: int, billing_month: datetime.date) -> LessonQuery
         .with_effective_date()
         .order_by("effective_on", "pk")
     )
+
+
+def has_lessons(group_id: int, billing_month: datetime.date) -> bool:
+    """Whether ``billing_month`` is open for the group (any lesson, cancelled too)."""
+    return Lesson.objects.filter(group_id=group_id, billing_month=billing_month).exists()
+
+
+@dataclass(frozen=True)
+class StartBilling:
+    """How a student starting on a day meets the group's billing.
+
+    ``billing_month``: the first billing month with a billable lesson on or
+    after the start (by the day it takes place), ``None`` when none is open
+    yet. ``first_lesson_billable``: whether the student's very first lesson
+    (the first lesson taking place on or after the start) is a billable one;
+    an «extra» lesson (Q-04) is free anyway.
+    """
+
+    billing_month: datetime.date | None
+    first_lesson_billable: bool
+
+
+def start_billing(
+    group_id: int, start_dates: Iterable[datetime.date]
+) -> dict[datetime.date, StartBilling]:
+    """``StartBilling`` for each of ``start_dates`` in the group, in one query.
+
+    A billing month is ranked by its lessons' flags (``assign_billability``),
+    so a lesson moved into the next month still counts in its own month
+    (Q-05) and the first month is found once, never twice.
+    """
+    starts = set(start_dates)
+    if not starts:
+        return {}
+    rows = list(
+        Lesson.objects.filter(group_id=group_id)
+        .exclude(status=LessonStatus.CANCELLED)
+        .with_effective_date()
+        .with_effective_time()
+        .filter(effective_on__gte=min(starts))
+        .order_by("effective_on", "effective_at", "pk")
+        .values_list("effective_on", "billing_month", "is_billable")
+    )
+    result = {}
+    for start in starts:
+        after = [row for row in rows if row[0] >= start]
+        months = [month for _day, month, billable in after if billable]
+        result[start] = StartBilling(
+            billing_month=min(months) if months else None,
+            first_lesson_billable=bool(after) and after[0][2],
+        )
+    return result

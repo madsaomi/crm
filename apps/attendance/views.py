@@ -26,6 +26,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
+from apps.core.months import shift_month
 from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
 from apps.students.models import Student
@@ -37,7 +38,6 @@ from . import links, services
 from .forms import MarkAttendanceForm, OpenMonthForm, RescheduleLessonForm, SheetMonthForm
 from .links import lesson_sheet_url, sheet_url
 from .models import Attendance, Lesson, LessonStatus, enrollment_covers
-from .months import shift_month
 from .policy import (
     ATTENDANCE_READ_ROLES,
     LESSON_MANAGER_ROLES,

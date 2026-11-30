@@ -93,11 +93,12 @@ class Discount(AuditedModel):
         ]
 
     def __str__(self) -> str:
+        label = self.get_kind_display()
         if self.kind == DiscountKind.FIXED_PRICE and self.fixed_price is not None:
-            return f"{self.get_kind_display()}: {format_sum(self.fixed_price)}"
-        if self.kind in KINDS_WITH_REASON:
-            return f"{self.get_kind_display()}: {self.percent}%"
-        return self.get_kind_display()
+            return f"{label}: {format_sum(self.fixed_price)}"
+        if self.kind == DiscountKind.PERCENT and self.percent is not None:
+            return f"{label}: {self.percent}%"
+        return label
 
     @property
     def terms(self) -> DiscountTerms:
@@ -109,15 +110,22 @@ class Discount(AuditedModel):
         super().clean()
         self.reason = (self.reason or "").strip()
         errors: dict[str, str] = {}
+        # A value that does not fit the kind is refused, not silently replaced (S7-API-05).
+        if self.kind != DiscountKind.FIXED_PRICE and self.fixed_price is not None:
+            errors["fixed_price"] = gettext("A price is only for «Other: fixed price».")
         if self.kind in KIND_PERCENT:
-            self.percent = KIND_PERCENT[DiscountKind(self.kind)]
-            self.fixed_price = None
+            own = KIND_PERCENT[DiscountKind(self.kind)]
+            if self.percent is not None and self.percent != own:
+                errors["percent"] = gettext("This discount is always %(percent)s%%.") % {
+                    "percent": own
+                }
+            self.percent = own
         elif self.kind == DiscountKind.PERCENT:
-            self.fixed_price = None
             if self.percent is None:
                 errors["percent"] = gettext("Enter the percent of the discount.")
         elif self.kind == DiscountKind.FIXED_PRICE:
-            self.percent = None
+            if self.percent is not None:
+                errors["percent"] = gettext("A percent is not for «Other: fixed price».")
             if self.fixed_price is None:
                 errors["fixed_price"] = gettext("Enter the price per month with the discount.")
         if self.kind in KINDS_WITH_REASON and not self.reason:
@@ -126,7 +134,15 @@ class Discount(AuditedModel):
             raise ValidationError(errors)
 
 
-class Charge(AuditedModel):
+class ArchivedWithReason:
+    """Archiving saves ``archive_reason`` with the archive state, in one
+    history row (``apps.billing.services.archive_charge`` / ``archive_payment``)."""
+
+    def _archive_update_fields(self) -> list[str]:
+        return [*super()._archive_update_fields(), "archive_reason"]
+
+
+class Charge(ArchivedWithReason, AuditedModel):
     """What an enrollment owes for one billing month (SPEC §5.8).
 
     Keeps how the sum was made: the group's price then, the number of
@@ -155,6 +171,7 @@ class Charge(AuditedModel):
     calculated_amount = models.PositiveIntegerField(_("calculated sum, UZS"))
     amount = models.PositiveIntegerField(_("sum, UZS"))
     reason = models.CharField(_("reason for recalculation"), max_length=200, blank=True)
+    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
 
     history_formatters = {
         "billing_month": _month_label,
@@ -213,7 +230,7 @@ class PaymentMethod(models.TextChoices):
     PAYME = "payme", "Payme"
 
 
-class Payment(AuditedModel):
+class Payment(ArchivedWithReason, AuditedModel):
     """Money a student paid, entered by hand (no online integrations, SPEC §5.8)."""
 
     student = models.ForeignKey(
@@ -229,6 +246,7 @@ class Payment(AuditedModel):
         related_name="+",
     )
     comment = models.CharField(_("comment"), max_length=200, blank=True)
+    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
 
     history_formatters = {"amount": format_sum}
     history_hidden_fields = ("student",)
