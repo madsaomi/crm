@@ -68,7 +68,7 @@ from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
 
 from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
-from .rules import fill_charge, starts_within, studies_in
+from .rules import fill_charge, other_trial_charge, starts_within, studies_in
 
 Actor = AbstractBaseUser | None
 
@@ -213,8 +213,12 @@ def recalculate_charge(charge: Charge, *, amount: int | None, reason: str, by: A
 def archive_charge(charge: Charge, *, reason: str, by: Actor) -> Charge:
     """Cancel a charge made by mistake: archive it with ``reason`` (S7-API-01).
 
-    It leaves the balance; an administrator can restore it. Locks:
-    enrollment, student, group, the charge.
+    «Cancel» is for a charge that should not exist (a wrong month, a
+    duplicate). A month that took place but is forgiven or written off is a
+    recalculation with a reason, not a cancellation: the history keeps why.
+    The cancelled charge leaves the balance and frees its trial lesson, if
+    it had one; an administrator can restore it. Locks: enrollment, student,
+    group, the charge.
     """
     reason = _required_archive_reason(reason)
     with transaction.atomic():
@@ -229,11 +233,25 @@ def archive_charge(charge: Charge, *, reason: str, by: Actor) -> Charge:
 def restore_charge(charge: Charge, *, by: Actor) -> bool:
     """Bring a cancelled charge back (administrators, SPEC §6.1); its
     ``archive_reason`` is cleared. Refused when the month is charged again
-    meanwhile. Locks: enrollment, student, group, the charge."""
+    meanwhile, or when the charge has the trial and another live charge of
+    the student has it now (S7-OOD-16). Locks: enrollment, student, group,
+    the charge."""
     with transaction.atomic():
-        enrollment = _lock_owner_of(Charge.all_objects, charge.pk)
+        enrollment = _lock_owner_of(
+            Charge.all_objects, charge.pk, missing=_("The charge no longer exists.")
+        )
         _lock_group(enrollment.group_id, require_open=False)
         locked = Charge.all_objects.select_for_update().get(pk=charge.pk)
+        if locked.is_archived and locked.trial:
+            other = other_trial_charge(enrollment.student_id, exclude_pk=locked.pk)
+            if other is not None:
+                raise ValidationError(
+                    _(
+                        "The trial lesson is already in the charge for %(month)s; "
+                        "recalculate that charge first."
+                    )
+                    % {"month": f"{other.billing_month:%m.%Y}"}
+                )
         return _restore_with_reason(locked, by)
 
 
@@ -333,8 +351,8 @@ def restore_payment(payment: Payment, *, by: Actor) -> bool:
     """Bring a cancelled payment back (administrators); its ``archive_reason``
     is cleared. Locks: the student, the payment."""
     with transaction.atomic():
-        student_id = Payment.all_objects.filter(pk=payment.pk).values_list("student_id", flat=True)
-        _lock_students(list(student_id))
+        student_ids = Payment.all_objects.filter(pk=payment.pk).values_list("student_id", flat=True)
+        _lock_students(list(student_ids))
         locked = Payment.all_objects.select_for_update().get(pk=payment.pk)
         return _restore_with_reason(locked, by)
 
@@ -414,14 +432,15 @@ def _lock_charge(enrollment: Enrollment, billing_month: datetime.date) -> Charge
 
 def _lock_charge_owner(charge: Charge) -> Enrollment:
     """Lock the enrollment of a live ``charge`` and its student (first in the order)."""
-    return _lock_owner_of(Charge.objects, charge.pk)
+    return _lock_owner_of(Charge.objects, charge.pk, missing=_("The charge is in the archive."))
 
 
-def _lock_owner_of(charges, pk: int) -> Enrollment:
-    """Lock the enrollment of the charge ``pk`` (looked up in ``charges``) and its student."""
+def _lock_owner_of(charges, pk: int, *, missing: str) -> Enrollment:
+    """Lock the enrollment of the charge ``pk`` (looked up in ``charges``) and
+    its student; ``missing`` is the refusal when there is no such charge (S7-OOD-20)."""
     stored = charges.filter(pk=pk).values("enrollment_id").first()
     if stored is None:
-        raise ValidationError(_("The charge is in the archive."))
+        raise ValidationError(missing)
     enrollment = Enrollment.all_objects.select_for_update().get(pk=stored["enrollment_id"])
     enrollment.student = _lock_students({enrollment.student_id})[enrollment.student_id]
     return enrollment

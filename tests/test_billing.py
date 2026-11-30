@@ -697,8 +697,8 @@ def _requests(b):
             reverse("billing:charge_recalculate", args=[charge.pk]),
             {"mode": "manual", "amount": "1 000", "reason": "Тест"},
         ),
-        "charge_cancel_form": ("get", reverse("billing:charge_archive", args=[charge.pk]), {}),
-        "charge_cancel": (
+        "charge_archive_form": ("get", reverse("billing:charge_archive", args=[charge.pk]), {}),
+        "charge_archive": (
             "post",
             reverse("billing:charge_archive", args=[charge.pk]),
             {"archive_reason": "Лишнее"},
@@ -709,8 +709,8 @@ def _requests(b):
             reverse("billing:student_payment", args=[pupil.pk]),
             {"amount": "50 000", "paid_on": "2026-09-04", "method": "cash"},
         ),
-        "payment_cancel_form": ("get", reverse("billing:payment_archive", args=[payment.pk]), {}),
-        "payment_cancel": (
+        "payment_archive_form": ("get", reverse("billing:payment_archive", args=[payment.pk]), {}),
+        "payment_archive": (
             "post",
             reverse("billing:payment_archive", args=[payment.pk]),
             {"archive_reason": "Ошибка суммы"},
@@ -733,9 +733,9 @@ READ_ONLY = {
     "group_charges",
     "discount_form",
     "recalc_form",
-    "charge_cancel_form",
+    "charge_archive_form",
     "payment_form",
-    "payment_cancel_form",
+    "payment_archive_form",
 }
 
 
@@ -750,7 +750,7 @@ def _check(b, action, response):
         assert Charge.objects.filter(enrollment=b["fresh"]).count() == 1
     elif action in ("discount_form", "recalc_form", "payment_form"):
         assert response.status_code == 200 and "form" in response.context
-    elif action in ("charge_cancel_form", "payment_cancel_form"):
+    elif action in ("charge_archive_form", "payment_archive_form"):
         assert "archive_reason" in response.context["form"].fields
     elif action == "discount_save":
         assert Discount.objects.get(enrollment=b["enrollment"]).kind == DiscountKind.FAMILY
@@ -758,12 +758,12 @@ def _check(b, action, response):
         assert not Discount.objects.filter(enrollment=b["enrollment"]).exists()
     elif action == "recalc_save":
         assert charge_of(b["enrollment"]).amount == 1_000
-    elif action == "charge_cancel":
+    elif action == "charge_archive":
         assert Charge.all_objects.get(pk=b["charge"].pk).archive_reason == "Лишнее"
         assert not Charge.objects.filter(pk=b["charge"].pk).exists()
     elif action == "payment_save":
         assert Payment.objects.filter(student=b["pupil"]).count() == 2
-    elif action == "payment_cancel":
+    elif action == "payment_archive":
         assert not Payment.objects.filter(pk=b["payment"].pk).exists()
     else:  # pragma: no cover
         raise AssertionError(action)
@@ -779,12 +779,12 @@ ACTIONS = [
     "discount_remove",
     "recalc_form",
     "recalc_save",
-    "charge_cancel_form",
-    "charge_cancel",
+    "charge_archive_form",
+    "charge_archive",
     "payment_form",
     "payment_save",
-    "payment_cancel_form",
-    "payment_cancel",
+    "payment_archive_form",
+    "payment_archive",
 ]
 
 
@@ -1477,3 +1477,152 @@ def test_debtors_query_count_with_an_archived_debtor(client, world):
     for index in range(4):
         _debtor(world, f"Ещё{index}").archive(by=manager)
     assert count() == few
+
+
+# --- review round 3 ---------------------------------------------------------------
+
+
+def _october_trial_then_september_first(world):
+    """A new student from 02.10: October charged with the trial, then a move
+    makes September the first month."""
+    manager, group = world["manager"], world["group"]
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    enrollment = world["enrol"](world["student"](studied_before=False), start=D(2026, 10, 2))
+    october = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert october.trial
+    _move_last_september_lesson_to(world, D(2026, 10, 6))
+    return enrollment, october
+
+
+def test_restoring_a_charge_cannot_bring_back_a_second_trial_S7_OOD_16(client, world):
+    manager, admin = world["manager"], world["admin"]
+    enrollment, october = _october_trial_then_september_first(world)
+    services.archive_charge(october, reason="Ошибка", by=manager)
+    september = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    assert september.trial
+    with pytest.raises(ValidationError) as error:
+        services.restore_charge(october, by=admin)
+    assert "09.2026" in error.value.messages[0]
+    client.force_login(admin)
+    client.post(reverse("billing:charge_restore", args=[october.pk]))
+    assert Charge.all_objects.get(pk=october.pk).is_archived
+    assert Charge.objects.filter(enrollment=enrollment, trial=True).count() == 1
+
+
+def test_trial_on_an_archived_enrollment_does_not_count_S7_OOD_19(world):
+    manager = world["manager"]
+    pupil = world["student"](studied_before=False)
+    wrong = world["enrol"](pupil)
+    assert services.charge_enrollment(wrong, billing_month=SEPTEMBER, by=manager).trial
+    wrong.archive(by=manager)
+    other = world["make_group"](weekdays=TTS)
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    right = world["enrol"](pupil, group=other, start=D(2026, 9, 1))
+    assert services.charge_enrollment(right, billing_month=SEPTEMBER, by=manager).trial
+
+
+def test_recalculation_by_rule_keeps_the_trial_S7_OOD_17(world):
+    manager = world["manager"]
+    _enrollment, october = _october_trial_then_september_first(world)
+    recalculated = services.recalculate_charge(october, amount=None, reason="Цена", by=manager)
+    assert (recalculated.trial, recalculated.lessons) == (True, 11)
+
+
+def test_recalculation_drops_the_trial_with_a_message_when_the_student_has_none(client, world):
+    manager = world["manager"]
+    pupil = world["student"](studied_before=False)
+    enrollment = world["enrol"](pupil)
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    pupil.studied_before = True
+    pupil.save()
+    client.force_login(manager)
+    response = client.post(
+        reverse("billing:charge_recalculate", args=[charge.pk]),
+        {"mode": "rule", "reason": "Учился раньше"},
+        follow=True,
+    )
+    assert charge_of(enrollment).trial is False
+    assert len(list(response.context["messages"])) == 2
+
+
+def test_cancelling_a_trial_charge_names_the_month_to_recalculate_S7_API_16(client, world):
+    manager = world["manager"]
+    enrollment, october = _october_trial_then_september_first(world)
+    services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    client.force_login(manager)
+    response = client.post(
+        reverse("billing:charge_archive", args=[october.pk]),
+        {"archive_reason": "Ошибка"},
+        follow=True,
+    )
+    texts = [str(m) for m in response.context["messages"]]
+    assert any("09.2026" in text for text in texts)
+    from django.utils.translation import gettext
+
+    card = client.get(enrollment.student.get_absolute_url()).content.decode()
+    trial_badge = f'<span class="badge ml-1">{gettext("trial")}</span>'
+    # September was charged while October held the trial; the cancelled October
+    # row still shows it, so the manager sees which month to recalculate.
+    assert card.count(trial_badge) == 1
+
+
+def test_new_student_with_lessons_before_the_start_S7_OOD_18(world):
+    manager, group = world["manager"], world["group"]
+    attendance.open_month(group, year=2026, month=10, by=manager)
+    _move_last_september_lesson_to(world, D(2026, 10, 6))
+    enrollment = world["enrol"](world["student"](studied_before=False), start=D(2026, 10, 5))
+    september = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    october = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=manager)
+    assert (september.lessons, september.trial) == (0, True)
+    assert (october.lessons, october.trial) == (11, False)
+
+
+def test_cancel_forms_explain_and_name_their_button(client, billed):
+    client.force_login(billed["manager"])
+    charge_form = client.get(reverse("billing:charge_archive", args=[billed["charge"].pk]))
+    payment_form = client.get(reverse("billing:payment_archive", args=[billed["payment"].pk]))
+    assert charge_form.context["submit_label"] != payment_form.context["submit_label"]
+    assert str(charge_form.context["submit_label"]) in charge_form.content.decode()
+    assert len(charge_form.context["intro"]) == 3  # student, month, what «Cancel» is for
+
+
+def test_restoring_a_missing_charge_says_so_S7_OOD_20(world):
+    with pytest.raises(ValidationError) as error:
+        services.restore_charge(Charge(pk=999_999), by=world["admin"])
+    missing = error.value.messages[0]
+    with pytest.raises(ValidationError) as archived:
+        services.archive_charge(Charge(pk=999_999), reason="x", by=world["admin"])
+    assert missing != archived.value.messages[0]
+
+
+def test_waiting_transfers_are_shown_next_to_the_button_S7_API_18(client, world):
+    manager = world["manager"]
+    other = world["make_group"](weekdays=TTS, start_time=T(14, 0))
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    transfer(world["enrol"](world["student"]()), other, start_date=D(2026, 9, 15), by=manager)
+    client.force_login(manager)
+    response = client.get(links.group_charges_url(other.pk, SEPTEMBER))
+    from django.utils.translation import ngettext
+
+    assert response.context["table"].transfers_missing == 1
+    note = ngettext(
+        "%(count)s transfer waits: charge it in its row",
+        "%(count)s transfers wait: charge them in their rows",
+        1,
+    ) % {"count": 1}
+    assert note in response.content.decode()
+
+
+def test_nobody_to_charge_is_not_everyone_charged_S7_API_20(client, world):
+    client.force_login(world["manager"])
+    response = client.post(
+        reverse("billing:group_charge_month", args=[world["group"].pk]),
+        {"billing_month": "2026-09"},
+        follow=True,
+    )
+    texts = [str(m) for m in response.context["messages"]]
+    assert len(texts) == 1
+    everyone = "Everyone is already charged for %(month)s."
+    from django.utils.translation import gettext
+
+    assert texts[0] != gettext(everyone) % {"month": "09.2026"}

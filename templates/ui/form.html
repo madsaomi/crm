@@ -16,7 +16,7 @@
     {% endfor %}
     {% block form_extra %}{% endblock %}
     <div class="flex gap-2">
-      <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+      <button type="submit" class="btn btn-primary">{% if submit_label %}{{ submit_label }}{% else %}{% translate "Save" %}{% endif %}</button>
       <a href="{{ cancel_url|default:list_url }}" class="btn">{% translate "Cancel" %}</a>
     </div>
   </form>

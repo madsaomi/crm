@@ -191,9 +191,17 @@ class ChargeMonthView(ChargeActionMixin, GroupScreen, WriteRequiredMixin, View):
                     _("Charged for %(month)s: %(count)s student(s).")
                     % {"month": label, "count": len(run.created)},
                 )
-            elif not run.transfers:  # «everyone» would be untrue while transfers wait (S7-API-12)
+            elif run.transfers:
+                pass  # «everyone» would be untrue while transfers wait (S7-API-12)
+            elif run.existing:
                 messages.info(
                     request, _("Everyone is already charged for %(month)s.") % {"month": label}
+                )
+            else:  # nobody studies in the group that month (S7-API-20)
+                messages.info(
+                    request,
+                    _("Nobody studies in the group in %(month)s: there is nobody to charge.")
+                    % {"month": label},
                 )
             if run.transfers:
                 # ASSUMPTION(Q-09): transfers this month are left for the manager.
@@ -327,7 +335,7 @@ class RecalculateChargeView(ChargeFormView):
 
     def form_valid(self, form: RecalculateForm) -> HttpResponse:
         charge = self.charge
-        old = charge.amount
+        old, had_trial = charge.amount, charge.trial
         try:
             charge = services.recalculate_charge(
                 charge,
@@ -343,6 +351,11 @@ class RecalculateChargeView(ChargeFormView):
             _("Charge recalculated: %(old)s → %(new)s.")
             % {"old": format_sum(old), "new": format_sum(charge.amount)},
         )
+        if had_trial and not charge.trial:  # the student may no longer have one (S7-OOD-17)
+            messages.info(
+                self.request,
+                _("The charge no longer has the trial lesson: the student may not have one."),
+            )
         return HttpResponseRedirect(self.get_success_url())
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
@@ -362,21 +375,46 @@ class ArchiveChargeView(ChargeFormView):
 
     def form_valid(self, form: ArchiveForm) -> HttpResponse:
         try:
-            services.archive_charge(
+            cancelled = services.archive_charge(
                 self.charge, reason=form.cleaned_data["archive_reason"], by=self.request.user
             )
         except ValidationError as error:
             add_validation_error(form, error)
             return self.form_invalid(form)
         messages.success(self.request, _("Charge cancelled."))
+        if cancelled.trial:
+            self.report_freed_trial(cancelled)
         return HttpResponseRedirect(self.get_success_url())
+
+    def report_freed_trial(self, cancelled: Charge) -> None:
+        """The trial lesson is free again: say which month should take it (S7-API-16)."""
+        first = (
+            Charge.objects.filter(enrollment_id=cancelled.enrollment_id)
+            .order_by("billing_month", "pk")
+            .first()
+        )
+        if first is None:
+            message = _("The trial lesson is freed: the next charge of the student will take it.")
+        else:
+            message = _("The trial lesson is freed: recalculate the first month (%(month)s).") % {
+                "month": f"{first.billing_month:%m.%Y}"
+            }
+        messages.info(self.request, message)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context.update(
             page_title=_("Cancel charge %(month)s")
             % {"month": f"{self.charge.billing_month:%m.%Y}"},
-            intro=self.charge_intro(),
+            intro=[
+                *self.charge_intro(),
+                # What «Cancel» is for, against «Recalculate» (item 5 of review 3).
+                _(
+                    "Cancel if the charge is a mistake. If the month took place but you "
+                    "forgive or write it off, recalculate it with a reason instead."
+                ),
+            ],
+            submit_label=_("Cancel the charge"),
         )
         return context
 
@@ -524,6 +562,7 @@ class ArchivePaymentView(BillingFormView):
         context.update(
             page_title=_("Cancel payment: %(payment)s") % {"payment": payment},
             intro=[str(payment.student), payment.get_method_display()],
+            submit_label=_("Cancel the payment"),
         )
         return context
 

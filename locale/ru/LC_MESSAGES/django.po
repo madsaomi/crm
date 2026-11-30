@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 03:27+0500\n"
+"POT-Creation-Date: 2026-12-01 03:40+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -301,7 +301,7 @@ msgstr "Перенести занятие %(date)s"
 msgid "Money"
 msgstr "Деньги"
 
-#: apps/billing/apps.py:24 apps/billing/views.py:641
+#: apps/billing/apps.py:24 apps/billing/views.py:680
 msgid "Debtors"
 msgstr "Должники"
 
@@ -542,16 +542,27 @@ msgstr "Укажите причину перерасчёта."
 msgid "The sum cannot be negative."
 msgstr "Сумма не может быть отрицательной."
 
-#: apps/billing/services.py:322 apps/billing/services.py:326
+#: apps/billing/services.py:241
+msgid "The charge no longer exists."
+msgstr "Такого начисления больше нет."
+
+#: apps/billing/services.py:250
+#, python-format
+msgid ""
+"The trial lesson is already in the charge for %(month)s; recalculate that "
+"charge first."
+msgstr "Пробное уже учтено в начислении за %(month)s; сначала пересчитайте его."
+
+#: apps/billing/services.py:340 apps/billing/services.py:344
 msgid "The payment is already cancelled."
 msgstr "Оплата уже отменена."
 
-#: apps/billing/services.py:367 templates/billing/_charges_table.html:5
+#: apps/billing/services.py:385 templates/billing/_charges_table.html:5
 #, python-format
 msgid "All lessons of %(month)s are cancelled: there is nothing to charge."
 msgstr "Все занятия %(month)s отменены: начислять нечего."
 
-#: apps/billing/services.py:370
+#: apps/billing/services.py:388
 #, python-format
 msgid ""
 "Open %(month)s in the attendance sheet first: the charge is made from the "
@@ -560,19 +571,19 @@ msgstr ""
 "Сначала откройте %(month)s в посещаемости: начисление считается по занятиям "
 "месяца."
 
-#: apps/billing/services.py:379
+#: apps/billing/services.py:397
 msgid "Say why it is cancelled."
 msgstr "Укажите причину отмены."
 
-#: apps/billing/services.py:386
+#: apps/billing/services.py:404
 msgid "The enrollment is in the archive."
 msgstr "Зачисление в архиве."
 
-#: apps/billing/services.py:398 apps/groups/models.py:198
+#: apps/billing/services.py:416 apps/groups/models.py:198
 msgid "The group is in the archive."
 msgstr "Группа в архиве."
 
-#: apps/billing/services.py:424 apps/billing/services.py:434
+#: apps/billing/services.py:435 apps/billing/services.py:453
 msgid "The charge is in the archive."
 msgstr "Начисление в архиве."
 
@@ -604,12 +615,17 @@ msgstr "Начисления: %(group)s"
 msgid "Charged for %(month)s: %(count)s student(s)."
 msgstr "Начислено за %(month)s: учеников — %(count)s."
 
-#: apps/billing/views.py:196
+#: apps/billing/views.py:198
 #, python-format
 msgid "Everyone is already charged for %(month)s."
 msgstr "За %(month)s уже начислено всем."
 
 #: apps/billing/views.py:203
+#, python-format
+msgid "Nobody studies in the group in %(month)s: there is nobody to charge."
+msgstr "В %(month)s в группе никто не учится: начислять некому."
+
+#: apps/billing/views.py:211
 #, python-format
 msgid ""
 "Transferred this month, not charged automatically: %(names)s. Check their "
@@ -618,41 +634,65 @@ msgstr ""
 "Переведены в этом месяце, автоматически не начислено: %(names)s. Проверьте "
 "их начисления."
 
-#: apps/billing/views.py:241
+#: apps/billing/views.py:249
 #, python-format
 msgid "%(student)s charged for %(month)s: %(sum)s."
 msgstr "%(student)s: начислено за %(month)s — %(sum)s."
 
-#: apps/billing/views.py:306
+#: apps/billing/views.py:314
 #, python-format
 msgid "%(student)s · %(group)s"
 msgstr "%(student)s · %(group)s"
 
-#: apps/billing/views.py:308
+#: apps/billing/views.py:316
 #, python-format
 msgid "Month %(month)s: %(lessons)s lesson(s), now %(sum)s."
 msgstr "Месяц %(month)s: занятий — %(lessons)s, сейчас %(sum)s."
 
-#: apps/billing/views.py:343
+#: apps/billing/views.py:351
 #, python-format
 msgid "Charge recalculated: %(old)s → %(new)s."
 msgstr "Перерасчёт сделан: %(old)s → %(new)s."
 
-#: apps/billing/views.py:351
+#: apps/billing/views.py:357
+msgid ""
+"The charge no longer has the trial lesson: the student may not have one."
+msgstr "В начислении больше нет пробного: ученику оно не положено."
+
+#: apps/billing/views.py:364
 #, python-format
 msgid "Recalculate charge %(month)s"
 msgstr "Перерасчёт начисления за %(month)s"
 
-#: apps/billing/views.py:371
+#: apps/billing/views.py:384
 msgid "Charge cancelled."
 msgstr "Начисление отменено."
 
-#: apps/billing/views.py:377
+#: apps/billing/views.py:397
+msgid "The trial lesson is freed: the next charge of the student will take it."
+msgstr "Пробное освобождено: его учтёт следующее начисление ученика."
+
+#: apps/billing/views.py:399
+#, python-format
+msgid "The trial lesson is freed: recalculate the first month (%(month)s)."
+msgstr "Пробное освобождено — пересчитайте первый месяц (%(month)s)."
+
+#: apps/billing/views.py:407
 #, python-format
 msgid "Cancel charge %(month)s"
 msgstr "Отмена начисления за %(month)s"
 
-#: apps/billing/views.py:426
+#: apps/billing/views.py:413
+msgid ""
+"Cancel if the charge is a mistake. If the month took place but you forgive "
+"or write it off, recalculate it with a reason instead."
+msgstr "Отменить — если начисление ошибочное. Если месяц был, но вы прощаете или списываете — сделайте перерасчёт с причиной."
+
+#: apps/billing/views.py:417
+msgid "Cancel the charge"
+msgstr "Отменить начисление"
+
+#: apps/billing/views.py:464
 msgid ""
 "Discount saved. Charges already made keep their sums: recalculate them if "
 "needed."
@@ -660,46 +700,50 @@ msgstr ""
 "Скидка сохранена. Уже сделанные начисления не меняются: при необходимости "
 "сделайте перерасчёт."
 
-#: apps/billing/views.py:434
+#: apps/billing/views.py:472
 #, python-format
 msgid "Discount: %(student)s"
 msgstr "Скидка: %(student)s"
 
-#: apps/billing/views.py:452
+#: apps/billing/views.py:490
 msgid "Discount removed."
 msgstr "Скидка снята."
 
-#: apps/billing/views.py:485
+#: apps/billing/views.py:523
 #, python-format
 msgid "Payment received: %(sum)s."
 msgstr "Оплата принята: %(sum)s."
 
-#: apps/billing/views.py:491
+#: apps/billing/views.py:529
 #, python-format
 msgid "Receive payment: %(student)s"
 msgstr "Приём оплаты: %(student)s"
 
-#: apps/billing/views.py:518
+#: apps/billing/views.py:556
 msgid "Payment cancelled."
 msgstr "Оплата отменена."
 
-#: apps/billing/views.py:525
+#: apps/billing/views.py:563
 #, python-format
 msgid "Cancel payment: %(payment)s"
 msgstr "Отмена оплаты: %(payment)s"
 
-#: apps/billing/views.py:566
+#: apps/billing/views.py:565
+msgid "Cancel the payment"
+msgstr "Отменить оплату"
+
+#: apps/billing/views.py:605
 #, python-format
 msgid "from %(sum)s"
 msgstr "от %(sum)s"
 
-#: apps/billing/views.py:603 apps/catalog/views.py:43 apps/catalog/views.py:47
+#: apps/billing/views.py:642 apps/catalog/views.py:43 apps/catalog/views.py:47
 #: apps/groups/views.py:116 apps/schedule/views.py:169 apps/staff/views.py:78
 #: templates/schedule/grid.html:15
 msgid "Branch"
 msgstr "Филиал"
 
-#: apps/billing/views.py:609 apps/groups/enrollment_table.py:126
+#: apps/billing/views.py:648 apps/groups/enrollment_table.py:126
 #: apps/groups/views.py:142
 #: templates/attendance/student_attendance_region.html:23
 #: templates/billing/student_billing_region.html:27
@@ -707,23 +751,23 @@ msgstr "Филиал"
 msgid "Group"
 msgstr "Группа"
 
-#: apps/billing/views.py:615 apps/billing/views.py:623
+#: apps/billing/views.py:654 apps/billing/views.py:662
 msgid "Debt"
 msgstr "Долг"
 
-#: apps/billing/views.py:621 apps/groups/enrollment_table.py:99
+#: apps/billing/views.py:660 apps/groups/enrollment_table.py:99
 #: apps/groups/forms.py:167 templates/attendance/group_attendance.html:34
 #: templates/billing/_charges_table.html:14
 msgid "Student"
 msgstr "Ученик"
 
 # --- groups (step 4) ---
-#: apps/billing/views.py:622 apps/groups/apps.py:7 apps/groups/apps.py:24
+#: apps/billing/views.py:661 apps/groups/apps.py:7 apps/groups/apps.py:24
 #: templates/groups/student_groups_region.html:4
 msgid "Groups"
 msgstr "Группы"
 
-#: apps/billing/views.py:626
+#: apps/billing/views.py:665
 msgid "Nobody owes money."
 msgstr "Должников нет."
 
@@ -1988,6 +2032,7 @@ msgid "Transferred this month: check the charge"
 msgstr "Переведён в этом месяце: проверьте начисление"
 
 #: templates/billing/_charges_table.html:29
+#: templates/billing/student_billing_region.html:79 tests/test_billing.py:1563
 msgid "trial"
 msgstr "пробное"
 
@@ -2044,11 +2089,20 @@ msgid "Charges"
 msgstr "Начисления"
 
 #: templates/billing/group_billing_region.html:12
-#: templates/billing/group_charges.html:24
+#: templates/billing/group_charges.html:25
 msgid "Charge the month"
 msgstr "Начислить за месяц"
 
 #: templates/billing/group_billing_region.html:15
+#: templates/billing/group_charges.html:19 tests/test_billing.py:1609
+#, python-format
+msgid "%(count)s transfer waits: charge it in its row"
+msgid_plural "%(count)s transfers wait: charge them in their rows"
+msgstr[0] "%(count)s перевод ждёт: начислите в его строке"
+msgstr[1] "%(count)s перевода ждут: начислите в их строках"
+msgstr[2] "%(count)s переводов ждут: начислите в их строках"
+
+#: templates/billing/group_billing_region.html:16
 msgid "Charges by month"
 msgstr "Начисления по месяцам"
 

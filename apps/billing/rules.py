@@ -94,23 +94,41 @@ def has_trial(enrollment: Enrollment) -> bool:
     return earlier is None or earlier > (enrollment.start_date, enrollment.pk)
 
 
+def other_trial_charge(student_id: int, *, exclude_pk: int | None) -> Charge | None:
+    """A live charge of the student, other than ``exclude_pk``, that has the
+    trial: not archived, on an enrollment that is not archived either
+    (S7-OOD-19). The one check of «the trial is used» for charging,
+    recalculating and restoring (S7-OOD-16); callers hold the student's lock."""
+    charges = Charge.objects.filter(
+        enrollment__student_id=student_id, enrollment__archived_at__isnull=True, trial=True
+    )
+    if exclude_pk is not None:
+        charges = charges.exclude(pk=exclude_pk)
+    return charges.order_by("billing_month", "pk").first()
+
+
+def other_trial_exists(student_id: int, *, exclude_pk: int | None) -> bool:
+    return other_trial_charge(student_id, exclude_pk=exclude_pk) is not None
+
+
 def trial_applies(charge: Charge, enrollment: Enrollment, start: StartBilling) -> bool:
     """Whether ``charge`` takes the trial lesson off.
 
     In the first billing month, for a student who may have a trial, whose
     first lesson is billable (ASSUMPTION(Q-15): a first lesson that is a
     month's unbilled «extra» lesson is free anyway — it was the trial), and
-    only when no other charge of the student (not archived) has the trial
-    already (S7-CA-09). The callers hold the student's lock.
+    only when no other live charge of the student has the trial already
+    (S7-CA-09). A charge that has the trial keeps it on recalculation while
+    the student may have one at all (S7-OOD-17), even if lessons moved since.
+    The callers hold the student's lock.
     """
-    if not (is_first_month(charge.billing_month, start) and start.first_lesson_billable):
-        return False
     if not has_trial(enrollment):
         return False
-    other_trials = Charge.objects.filter(enrollment__student_id=enrollment.student_id, trial=True)
-    if charge.pk is not None:
-        other_trials = other_trials.exclude(pk=charge.pk)
-    return not other_trials.exists()
+    if other_trial_exists(enrollment.student_id, exclude_pk=charge.pk):
+        return False
+    if charge.pk is not None and charge.trial:
+        return True
+    return is_first_month(charge.billing_month, start) and start.first_lesson_billable
 
 
 def fill_charge(

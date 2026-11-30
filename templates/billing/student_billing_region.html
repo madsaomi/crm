@@ -76,7 +76,7 @@
           {% for row in money.charges %}
             {% with charge=row.charge %}
             <tr class="{% if charge.is_archived %}text-muted{% endif %}">
-              <td class="whitespace-nowrap tabular-nums">{{ charge.billing_month|date:"m.Y" }}{% if charge.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}</td>
+              <td class="whitespace-nowrap tabular-nums">{{ charge.billing_month|date:"m.Y" }}{% if charge.trial %} <span class="badge ml-1">{% translate "trial" %}</span>{% endif %}{% if charge.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}</td>
               <td>{{ charge.enrollment.group }}</td>
               <td class="sheet-num">
                 {{ charge.amount_display }}
