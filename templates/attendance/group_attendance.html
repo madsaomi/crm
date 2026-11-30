@@ -41,14 +41,10 @@
                     <div class="text-xs font-normal text-muted">{{ lesson.effective_date|date:"D" }}</div>
                   </div>
                   {% if column.actions %}
-                    <div x-data="popupMenu()" @keydown.escape.prevent.stop="close()" @click.outside="close(false)" @scroll.window.capture="close(false)">
-                      <button type="button" x-ref="trigger" class="btn btn-sm btn-icon border-transparent bg-transparent shadow-none" @click="toggle()"
-                              aria-haspopup="menu" :aria-expanded="open.toString()" aria-controls="lesson-{{ lesson.pk }}-menu"
-                              aria-label="{% blocktranslate with date=lesson.date|date:'d.m' %}Lesson {{ date }}: actions{% endblocktranslate %}">{% icon "dots" %}</button>
-                      <div x-ref="menu" x-show="open" x-cloak id="lesson-{{ lesson.pk }}-menu" role="menu" class="menu font-normal"
-                           :style="`top: ${top}px; left: ${left}px`"
-                           @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
-                           @keydown.home.prevent="edge(false)" @keydown.end.prevent="edge(true)" @keydown.tab="close(false)">
+                    <div x-data="popupMenu()" x-bind="root">
+                      <button type="button" id="lesson-{{ lesson.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="btn btn-sm btn-icon btn-ghost"
+                              aria-label="{% blocktranslate with date=lesson.effective_date|date:'d.m' %}Actions for lesson {{ date }}{% endblocktranslate %}">{% icon "dots" %}</button>
+                      <div id="lesson-{{ lesson.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="lesson-{{ lesson.pk }}-trigger" class="menu font-normal">
                         {% for action in column.actions %}
                           {% if action.method == "get" %}
                             <a role="menuitem" tabindex="-1" class="menu-item" href="{{ action.url }}?next={{ current_url|urlencode }}">{{ action.label }}</a>
@@ -95,7 +91,7 @@
               {% endif %}
             </th>
             {% for cell in row.cells %}
-              {% include "attendance/_cell.html" with lesson=cell.lesson enrollment=cell.enrollment mark=cell.mark status=cell.status markable=cell.markable off=cell.off student_name=cell.student_name cell_id=cell.cell_id %}
+              {% include "attendance/_cell.html" with lesson=cell.lesson enrollment=cell.enrollment mark=cell.mark status=cell.status markable=cell.markable clearable=cell.clearable off=cell.off student_name=cell.student_name cell_id=cell.cell_id %}
             {% endfor %}
           </tr>
         {% endfor %}

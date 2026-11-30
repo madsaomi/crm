@@ -1,24 +1,22 @@
 {% load i18n %}
-{# One cell of the attendance sheet. Context: lesson, enrollment, mark, status, markable, off, student_name, cell_id, mark_url; after a choice also refocus and error. #}
+{# One cell of the attendance sheet. Context: lesson, enrollment, mark, status, markable, clearable, off, student_name, cell_id, mark_url; after a choice also refocus and error. A cell outside the student's dates with a mark left in it offers only «Clear». #}
 {% if status == "present" %}{% translate "Present" as status_label %}{% elif status == "absent" %}{% translate "Absent" as status_label %}{% elif status == "excused" %}{% translate "Excused" as status_label %}{% else %}{% translate "not marked" as status_label %}{% endif %}
 <td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if off %} cell-off{% endif %}">
-  {% if markable %}
-    <div x-data="popupMenu({% if refocus %}true{% endif %})" @keydown.escape.prevent.stop="close()" @click.outside="close(false)" @scroll.window.capture="close(false)">
-      <button type="button" x-ref="trigger" class="mark-trigger" @click="toggle()"
-              aria-haspopup="menu" :aria-expanded="open.toString()" aria-controls="{{ cell_id }}-menu"
+  {% if markable or clearable %}
+    <div x-data="popupMenu({% if refocus %}true{% endif %})" x-bind="root">
+      <button type="button" id="{{ cell_id }}-trigger" x-ref="trigger" x-bind="trigger" class="mark-trigger"
               aria-label="{% blocktranslate with student=student_name date=lesson.effective_date|date:'d.m' %}{{ student }}, {{ date }}: {{ status_label }}{% endblocktranslate %}">
         {% include "attendance/_mark.html" %}
       </button>
-      <div x-ref="menu" x-show="open" x-cloak id="{{ cell_id }}-menu" role="menu" class="menu"
-           :style="`top: ${top}px; left: ${left}px`"
-           @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
-           @keydown.home.prevent="edge(false)" @keydown.end.prevent="edge(true)" @keydown.tab="close(false)">
-        {% translate "Present" as present_label %}{% translate "Absent" as absent_label %}{% translate "Excused" as excused_label %}
-        {% include "attendance/_mark_item.html" with value="present" label=present_label %}
-        {% include "attendance/_mark_item.html" with value="absent" label=absent_label %}
-        {% include "attendance/_mark_item.html" with value="excused" label=excused_label %}
+      <div id="{{ cell_id }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="{{ cell_id }}-trigger" class="menu">
+        {% if markable %}
+          {% translate "Present" as present_label %}{% translate "Absent" as absent_label %}{% translate "Excused" as excused_label %}
+          {% include "attendance/_mark_item.html" with value="present" label=present_label %}
+          {% include "attendance/_mark_item.html" with value="absent" label=absent_label %}
+          {% include "attendance/_mark_item.html" with value="excused" label=excused_label %}
+        {% endif %}
         {% if mark %}
-          <div class="menu-sep" role="separator"></div>
+          {% if markable %}<div class="menu-sep" role="separator"></div>{% endif %}
           <button type="button" role="menuitem" class="menu-item" tabindex="-1"
                   hx-post="{{ mark_url }}" hx-target="closest td" hx-swap="outerHTML"
                   hx-vals='{"lesson": "{{ lesson.pk }}", "enrollment": "{{ enrollment.pk }}", "status": "clear"}'>{% translate "Clear" %}</button>

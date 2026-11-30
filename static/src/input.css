@@ -95,6 +95,11 @@
   .btn-sm {
     @apply h-7 gap-1.5 rounded-md px-2.5 text-xs;
   }
+  /* A quiet button inside a sheet's header (a column's «⋯» menu): no border
+     or fill until hovered. */
+  .btn-ghost {
+    @apply border-transparent bg-transparent shadow-none hover:bg-hover;
+  }
   /* A button with only an icon; give it an aria-label. */
   .btn-icon {
     @apply px-0 aspect-square;

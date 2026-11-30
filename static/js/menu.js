@@ -1,7 +1,11 @@
 // A small popup menu behind a button (the attendance sheet's cells and column
-// headers). Markup: an element with x-data="popupMenu()" holding a button
-// x-ref="trigger" and a [role=menu] x-ref="menu" whose items have a
-// role starting with "menuitem".
+// headers). All the wiring lives here; the markup only names its parts:
+//
+//   <div x-data="popupMenu()" x-bind="root">
+//     <button type="button" id="…-trigger" x-ref="trigger" x-bind="trigger" aria-label="…">…</button>
+//     <div id="…-menu" x-ref="menu" x-bind="menu" x-cloak role="menu"
+//          aria-labelledby="…-trigger" class="menu">…items with role="menuitem…"…</div>
+//   </div>
 //
 // Keyboard: Enter / Space on the trigger open the menu and focus the checked
 // (or first) item; Up / Down / Home / End move; Esc closes and returns focus to
@@ -17,6 +21,55 @@ document.addEventListener("alpine:init", () => {
 
     init() {
       if (refocus) this.$nextTick(() => this.$refs.trigger.focus());
+    },
+
+    root: {
+      "@keydown.escape.prevent.stop"() {
+        this.close();
+      },
+      "@click.outside"() {
+        this.close(false);
+      },
+      "@scroll.window.capture"() {
+        this.close(false);
+      },
+    },
+
+    trigger: {
+      "aria-haspopup": "menu",
+      ":aria-expanded"() {
+        return this.open.toString();
+      },
+      ":aria-controls"() {
+        return this.$refs.menu.id;
+      },
+      "@click"() {
+        this.toggle();
+      },
+    },
+
+    menu: {
+      "x-show"() {
+        return this.open;
+      },
+      ":style"() {
+        return `top: ${this.top}px; left: ${this.left}px`;
+      },
+      "@keydown.down.prevent"() {
+        this.move(1);
+      },
+      "@keydown.up.prevent"() {
+        this.move(-1);
+      },
+      "@keydown.home.prevent"() {
+        this.edge(false);
+      },
+      "@keydown.end.prevent"() {
+        this.edge(true);
+      },
+      "@keydown.tab"() {
+        this.close(false);
+      },
     },
 
     toggle() {

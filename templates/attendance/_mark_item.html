@@ -1,8 +1,8 @@
-{# One mark in a cell's menu. Context: value, label, status, lesson, enrollment, mark_url. The checked mark posts «clear»: choosing it again removes it. #}
+{# One mark in a cell's menu. Context: value, label, status, lesson, enrollment, mark_url. It always sends its own value (idempotent): a page loaded before someone else's change cannot erase their mark; only «Clear» removes one. #}
 <button type="button" role="menuitemradio" class="menu-item" tabindex="-1"
         aria-checked="{% if status == value %}true{% else %}false{% endif %}"
         hx-post="{{ mark_url }}" hx-target="closest td" hx-swap="outerHTML"
-        hx-vals='{"lesson": "{{ lesson.pk }}", "enrollment": "{{ enrollment.pk }}", "status": "{% if status == value %}clear{% else %}{{ value }}{% endif %}"}'>
+        hx-vals='{"lesson": "{{ lesson.pk }}", "enrollment": "{{ enrollment.pk }}", "status": "{{ value }}"}'>
   {% include "attendance/_mark.html" with status=value %}
   <span class="flex-1">{{ label }}</span>
 </button>

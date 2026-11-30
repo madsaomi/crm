@@ -1,11 +1,13 @@
 """Changes to lessons and attendance that must not race (SPEC §5.6, §5.4.1).
 
 Every function runs in one transaction and first locks the rows its rules
-depend on. Locks extend the order of ``apps.groups.services`` (bookings,
-rooms and teachers are never touched here), so concurrent calls cannot
-deadlock::
+depend on. The whole project takes locks in one order (each function takes
+the ones it needs, skipping the rest), so concurrent calls cannot deadlock::
 
-    enrollment → student → group → lesson → attendance
+    enrollment → student → group → lesson → attendance → booking → room → teacher
+
+The attendance services take ``enrollment``, ``group``, ``lesson`` and
+``attendance`` only; ``apps.groups.services`` takes the rest.
 
 Lessons of one group are always locked after the group, and a set of
 lessons in ``pk`` order. Whoever changes which lessons of a month take place
@@ -17,7 +19,9 @@ are recomputed from a stable set.
   lesson's attendance marks (archived: a cancelled lesson has no marks, and
   returning it to the plan does not bring them back);
 * ``reschedule_lesson`` / ``replan_lesson``: group (not archived), the
-  month's lessons;
+  month's lessons, the lesson's marks (a mark whose enrollment does not
+  cover the lesson's new day is archived; enrollments are read, not locked,
+  since their lock comes first in the order);
 * ``set_attendance``: enrollment, group (not archived), lesson (not
   cancelled), the mark itself.
 
@@ -137,19 +141,22 @@ def reschedule_lesson(
         locked.rescheduled_to_date = rescheduled_to_date
         locked.rescheduled_to_time = rescheduled_to_time
         _save_with_month(locked, month_lessons, by)
+        _archive_uncovered_marks(locked, by)
     return locked
 
 
 def replan_lesson(lesson: Lesson, *, by: Actor) -> Lesson:
     """Return a cancelled or rescheduled ``lesson`` to its planned day and time.
 
-    Locks: group, the month's lessons. Marks archived by a cancellation stay
-    archived: attendance is marked again.
+    Locks: group, the month's lessons, the lesson's marks. Marks archived by
+    a cancellation stay archived: attendance is marked again. Marks the
+    planned day is outside of the student's dates for are archived.
     """
     with transaction.atomic():
         locked, month_lessons = _lock_lesson_with_month(lesson)
         _transition(locked, LessonStatus.PLANNED)
         _save_with_month(locked, month_lessons, by)
+        _archive_uncovered_marks(locked, by)
     return locked
 
 
@@ -246,6 +253,16 @@ def _transition(lesson: Lesson, status: LessonStatus) -> None:
     if status != LessonStatus.RESCHEDULED:
         lesson.rescheduled_to_date = None
         lesson.rescheduled_to_time = None
+
+
+def _archive_uncovered_marks(lesson: Lesson, by: Actor) -> None:
+    """Archive the marks of ``lesson`` whose enrollment does not cover the day
+    it now takes place (``enrollment_covers``, ASSUMPTION(Q-07))."""
+    marks = list(Attendance.objects.select_for_update().filter(lesson=lesson).order_by("pk"))
+    enrollments = Enrollment.all_objects.in_bulk([mark.enrollment_id for mark in marks])
+    for mark in marks:
+        if not enrollment_covers(enrollments[mark.enrollment_id], lesson.effective_date):
+            mark.archive(by=by)
 
 
 def _save_with_month(lesson: Lesson, month_lessons: list[Lesson], by: Actor) -> None:

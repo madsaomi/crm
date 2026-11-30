@@ -53,16 +53,31 @@ class LessonQuerySet(ArchivableQuerySet):
             )
         )
 
+    def with_effective_time(self) -> LessonQuerySet:
+        """Annotate ``effective_at``: the time the lesson takes place."""
+        return self.annotate(
+            effective_at=Case(
+                When(
+                    status=LessonStatus.RESCHEDULED,
+                    rescheduled_to_time__isnull=False,
+                    then=F("rescheduled_to_time"),
+                ),
+                default=F("start_time"),
+            )
+        )
+
     def for_month(self, year: int, month: int) -> LessonQuerySet:
         """Lessons that take place in ``(year, month)``, by their actual date,
-        in the order they take place. The attendance sheet and the card
-        regions use this one definition of «the lessons of a month»."""
+        in the order they take place (actual date, then actual time, as
+        ``billing.assign_billability`` ranks them). The attendance sheet and
+        the card regions use this one definition of «the lessons of a month»."""
         first = datetime.date(year, month, 1)
         next_first = datetime.date(year + month // 12, month % 12 + 1, 1)
         return (
             self.with_effective_date()
+            .with_effective_time()
             .filter(effective_on__gte=first, effective_on__lt=next_first)
-            .order_by("effective_on", "start_time", "pk")
+            .order_by("effective_on", "effective_at", "pk")
         )
 
 
@@ -113,7 +128,7 @@ class Lesson(AuditedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.date:%d.%m.%Y} {self.effective_time:%H:%M}"
+        return f"{self.effective_date:%d.%m.%Y} {self.effective_time:%H:%M}"
 
     @property
     def effective_date(self) -> datetime.date:

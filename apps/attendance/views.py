@@ -33,20 +33,11 @@ from apps.students.policy import visible_students
 from apps.ui.forms import add_validation_error
 from apps.ui.views import ReadRequiredMixin, ScreenMixin, SectionAccessMixin, safe_next_url
 
-from . import services
+from . import links, services
 from .forms import MarkAttendanceForm, OpenMonthForm, RescheduleLessonForm, SheetMonthForm
+from .links import lesson_sheet_url, sheet_url
 from .models import Attendance, Lesson, LessonStatus, enrollment_covers
-from .policy import can_manage_lessons, can_mark_attendance, can_see_billing
-
-
-def sheet_url(group_pk: int, month: datetime.date) -> str:
-    """The sheet of a group for the month of ``month`` (the one place that builds it)."""
-    return f"{reverse('attendance:group_attendance', args=[group_pk])}?month={month:%Y-%m}"
-
-
-def lesson_sheet_url(lesson: Lesson) -> str:
-    """The sheet showing ``lesson``: the month it takes place in."""
-    return sheet_url(lesson.group_id, lesson.effective_date)
+from .policy import LESSON_MANAGER_ROLES, can_manage_lessons, can_mark_attendance, can_see_billing
 
 
 def _shift_month(first: datetime.date, delta: int) -> datetime.date:
@@ -65,7 +56,8 @@ class AttendanceSection(SectionAccessMixin, ScreenMixin):
     section_key = "groups"
     list_url_name = "groups:group_list"
     read_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
-    write_roles = (Role.ADMIN, Role.MANAGER)
+    # Opening a month and changing lessons; marking has its own rule (policy).
+    write_roles = LESSON_MANAGER_ROLES
 
     @classmethod
     def scope_queryset(cls, queryset: QuerySet, user) -> QuerySet:
@@ -131,6 +123,9 @@ def cell_context(
         enrollment, lesson.effective_date
     )
     markable = can_mark and not off
+    # ASSUMPTION(Q-11): a mark left outside the dates (a backdated leave or
+    # transfer) is not touched automatically, but can still be removed.
+    clearable = can_mark and mark is not None
     return {
         "lesson": lesson,
         "enrollment": enrollment,
@@ -138,6 +133,7 @@ def cell_context(
         "status": mark.status if mark else "",
         "markable": markable,
         "off": off,
+        "clearable": clearable,
         "student_name": student_name,
         "cell_id": f"cell-{enrollment.pk}-{lesson.pk}",
     }
@@ -221,8 +217,8 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
             can_manage=can_manage,
             show_billing=can_see_billing(user),
             is_archived=group.is_archived,
-            mark_url=reverse("attendance:group_attendance_mark", args=[group.pk]),
-            open_month_url=reverse("attendance:group_attendance_open_month", args=[group.pk]),
+            mark_url=links.mark_url(group.pk),
+            open_month_url=links.open_month_url(group.pk),
             back_url=group.get_absolute_url(),
             current_url=self.request.get_full_path(),
         )
@@ -244,7 +240,7 @@ class OpenMonthView(AttendanceScreen, View):
         form = OpenMonthForm(request.POST)
         if not form.is_valid():
             messages.error(request, _("Choose a month as YYYY-MM."))
-            return HttpResponseRedirect(reverse("attendance:group_attendance", args=[group.pk]))
+            return HttpResponseRedirect(sheet_url(group.pk))
         month = form.cleaned_data["billing_month"]
         try:
             created = services.open_month(
@@ -272,8 +268,10 @@ class OpenMonthView(AttendanceScreen, View):
 class MarkAttendanceView(AttendanceScreen, View):
     """POST ``lesson``, ``enrollment``, ``status`` (a mark or ``clear``): one cell.
 
-    HTMX gets the cell back (400 with the cell and its message on a refusal);
-    a plain POST goes back to the sheet.
+    HTMX gets the cell back, also on a refusal (200, the message in the cell
+    with ``role="alert"``, as the comment feed does). Malformed ids are a 400
+    with ``HX-Reswap: none``: the row stays as it was. A plain POST goes back
+    to the sheet.
     """
 
     http_method_names = ["post"]
@@ -285,7 +283,9 @@ class MarkAttendanceView(AttendanceScreen, View):
         form = MarkAttendanceForm(request.POST)
         form.is_valid()
         if "lesson" in form.errors or "enrollment" in form.errors:
-            return HttpResponseBadRequest(_("Choose a lesson and a student of this group."))
+            response = HttpResponseBadRequest(_("Choose a lesson and a student of this group."))
+            response["HX-Reswap"] = "none"
+            return response
         lesson = get_object_or_404(
             Lesson.objects.filter(group=group), pk=form.cleaned_data["lesson"]
         )
@@ -317,7 +317,7 @@ class MarkAttendanceView(AttendanceScreen, View):
             student_name=str(enrollment.student),
         )
         context.update(error=error, refocus=True, mark_url=request.path)
-        return render(request, "attendance/_cell.html", context, status=400 if error else 200)
+        return render(request, "attendance/_cell.html", context)
 
 
 # --- actions on one lesson ----------------------------------------------------

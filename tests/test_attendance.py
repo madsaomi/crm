@@ -477,15 +477,21 @@ def test_mark_endpoint_set_clear_and_plain_post(client, world, september):
 def test_mark_endpoint_refusals(client, world, september):
     client.force_login(world["manager"])
     group, enrollment = world["group"], world["enrollment"]
-    # A wrong status: the cell comes back with its message.
+    # S6-OOD-16, S6-API-16: a refusal is a 200 with the cell and its message,
+    # so htmx swaps it without any global rule for 4xx.
     response = post_mark(client, group, september[0], enrollment, "maybe")
-    assert response.status_code == 400
-    assert 'role="alert"' in response.content.decode()
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert f'id="cell-{enrollment.pk}-{september[0].pk}"' in html
+    assert 'role="alert"' in html
+    assert not Attendance.objects.filter(lesson=september[0]).exists()
     # A cancelled lesson: refused by the service, also shown in the cell.
     services.cancel_lesson(september[1], by=world["manager"])
     response = post_mark(client, group, september[1], enrollment, "present")
-    assert response.status_code == 400
-    assert 'role="alert"' in response.content.decode()
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert 'role="alert"' in html
+    assert "cell-off" in html
     # A lesson of another group: 404.
     other = world["make_group"](teacher=world["other_teacher"], room=world["other_room"])
     other_lesson = services.open_month(other, year=2026, month=9, by=world["manager"])[0]
@@ -497,6 +503,7 @@ def test_mark_endpoint_refusals(client, world, september):
         HTTP_HX_REQUEST="true",
     )
     assert response.status_code == 400
+    assert response["HX-Reswap"] == "none"  # the row is left as it was
 
 
 def test_open_month_form_refuses_a_bad_month(client, world):
@@ -508,6 +515,16 @@ def test_open_month_form_refuses_a_bad_month(client, world):
     assert response["Location"] == sheet(world["group"])
     assert Lesson.objects.filter(group=world["group"]).count() == 13
     assert client.get(f"{url('sheet', world['group'].pk)}?month=nope").status_code == 400
+
+
+@pytest.mark.parametrize("month", ["0001-01", "1999-12", "2101-01", "9999-12"])
+def test_months_outside_the_crm_years_are_form_errors(client, world, month):
+    # S6-API-18: not a 500 from the month arithmetic.
+    client.force_login(world["manager"])
+    assert client.get(f"{url('sheet', world['group'].pk)}?month={month}").status_code == 400
+    response = client.post(url("open_month", world["group"].pk), {"billing_month": month})
+    assert response.status_code == 302
+    assert not Lesson.objects.filter(group=world["group"]).exists()
 
 
 def test_reschedule_form_errors_land_on_model_fields(client, world, september):
@@ -682,3 +699,106 @@ def test_sheet_query_count_does_not_grow_with_students_and_lessons(client, world
     one_by_one = _sheet_queries(client, small)
     many = _sheet_queries(client, world["group"])
     assert one_by_one == many
+
+
+# --- review round 2 -----------------------------------------------------------------
+
+
+def test_menu_items_always_send_their_own_value(client, world, september):
+    # S6-OOD-17, S6-API-17: the checked mark posts «present», never «clear».
+    services.set_attendance(
+        september[0], world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
+    )
+    client.force_login(world["manager"])
+    html = client.get(sheet(world["group"])).content.decode()
+    assert '"status": "present"}' in html
+    # one «clear» on the sheet: the «Clear» item of the one marked cell
+    assert html.count('"status": "clear"') == 1
+
+
+def test_stale_page_does_not_erase_another_users_mark(client, world, september):
+    # The manager's page still shows the cell empty; meanwhile the teacher marks it.
+    lesson, enrollment = september[0], world["enrollment"]
+    services.set_attendance(
+        lesson, enrollment, status=AttendanceStatus.PRESENT, by=world["teacher"]
+    )
+    client.force_login(world["manager"])
+    post_mark(client, world["group"], lesson, enrollment, "present")  # their stale click
+    assert Attendance.objects.get(lesson=lesson, enrollment=enrollment).status == "present"
+    post_mark(client, world["group"], lesson, enrollment, "absent")
+    assert Attendance.objects.get(lesson=lesson, enrollment=enrollment).status == "absent"
+
+
+def test_mark_left_after_a_backdated_leave_offers_only_clear(client, world, september):
+    # ASSUMPTION(Q-11): the mark stays; the cell is grey with «Clear» only.
+    lesson, enrollment = september[3], world["enrollment"]  # 09.09
+    services.set_attendance(lesson, enrollment, status=AttendanceStatus.ABSENT, by=world["admin"])
+    leave(enrollment, end_date=D(2026, 9, 7), left_reason="moved", by=world["manager"])
+    assert Attendance.objects.filter(lesson=lesson, enrollment=enrollment).exists()
+    # the supporter reads only: the letter, no menu
+    client.force_login(world["supporter"])
+    html = client.get(sheet(world["group"])).content.decode()
+    assert "mark-absent" in html
+    assert "mark-trigger" not in html
+    client.force_login(world["teacher"])
+    html = client.get(sheet(world["group"])).content.decode()
+    cell = html[html.index(f'id="cell-{enrollment.pk}-{lesson.pk}"') :]
+    cell = cell[: cell.index("</td>")]
+    assert "cell-off" in cell
+    assert 'role="menuitemradio"' not in cell
+    assert '"status": "clear"' in cell
+    response = post_mark(client, world["group"], lesson, enrollment, "clear")
+    assert response.status_code == 200
+    assert not Attendance.objects.filter(lesson=lesson, enrollment=enrollment).exists()
+
+
+@pytest.fixture
+def late(world):
+    return enroll(
+        Student.objects.create(last_name="Петров", first_name="Али"),
+        world["group"],
+        contract_number="LS5-102",
+        start_date=D(2026, 9, 14),
+        by=world["manager"],
+    )
+
+
+def test_reschedule_archives_marks_the_new_day_does_not_cover(world, september, late):
+    lesson = september[6]  # 16.09
+    services.set_attendance(lesson, late, status=AttendanceStatus.PRESENT, by=world["admin"])
+    services.set_attendance(
+        lesson, world["enrollment"], status=AttendanceStatus.PRESENT, by=world["admin"]
+    )
+    services.reschedule_lesson(lesson, rescheduled_to_date=D(2026, 9, 12), by=world["manager"])
+    assert not Attendance.objects.filter(lesson=lesson, enrollment=late).exists()
+    assert Attendance.objects.filter(lesson=lesson, enrollment=world["enrollment"]).exists()
+
+
+def test_replan_archives_marks_the_planned_day_does_not_cover(world, september, late):
+    lesson = september[2]  # 07.09, before the late student's first lesson
+    services.reschedule_lesson(lesson, rescheduled_to_date=D(2026, 9, 15), by=world["manager"])
+    services.set_attendance(lesson, late, status=AttendanceStatus.PRESENT, by=world["admin"])
+    services.replan_lesson(lesson, by=world["manager"])
+    assert not Attendance.objects.filter(lesson=lesson, enrollment=late).exists()
+
+
+def test_lesson_str_and_sheet_order_use_the_actual_day_and_time(world, september):
+    # S6-API-19, S6-OOD-21
+    moved = services.reschedule_lesson(
+        september[1],
+        rescheduled_to_date=D(2026, 9, 2),
+        rescheduled_to_time=T(8, 0),
+        by=world["manager"],
+    )
+    assert str(moved) == "02.09.2026 08:00"
+    order = list(Lesson.objects.filter(group=world["group"]).for_month(2026, 9))
+    assert order[:2] == [moved, september[0]]
+    assert [lesson.is_billable for lesson in order] == [True] * 12 + [False]
+
+
+def test_column_menu_button_names_the_actual_date(client, world, september):
+    services.reschedule_lesson(september[0], rescheduled_to_date=D(2026, 9, 3), by=world["manager"])
+    client.force_login(world["manager"])
+    html = client.get(sheet(world["group"])).content.decode()
+    assert "Действия с занятием 03.09" in html
+    assert 'aria-labelledby="lesson-' in html

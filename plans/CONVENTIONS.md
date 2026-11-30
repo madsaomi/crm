@@ -27,8 +27,9 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 
 ## Сервисы и блокировки
 - Изменения, затрагивающие несколько записей или общие ресурсы, идут через `apps/<app>/services.py`: всё в `transaction.atomic`, нужные строки берутся `select_for_update()` **в одном порядке**:
-  `enrollment → student → group → booking → room → teacher`.
-  Новые сущности (занятие, начисление, оплата) встроить в этот порядок и описать в docstring сервиса.
+  `enrollment → student → group → lesson → attendance → booking → room → teacher`
+  (занятия и отметки — шаг 6, `apps/attendance/services.py`).
+  Новые сущности (начисление, оплата) встроить в этот порядок и описать в docstring сервиса.
 - Отказы — `ValidationError` с ключом по имени поля модели; `WriteFormView` сам покажет их у полей формы.
 - Админка Django ходит через те же сервисы (`AuditedModelAdmin` с хуками `_archive_one`/`_restore_one`); записи, которые меняются только сервисами, в админке — только просмотр.
 

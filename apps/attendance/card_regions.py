@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.groups.models import Group
@@ -11,6 +10,7 @@ from apps.groups.policy import visible_groups
 from apps.students.models import Student
 from apps.ui.card_regions import RegionContent
 
+from .links import open_month_url, sheet_url
 from .models import Attendance, AttendanceStatus, Lesson, LessonStatus
 from .policy import (
     can_manage_lessons,
@@ -18,7 +18,6 @@ from .policy import (
     can_view_group_attendance,
     lesson_withheld_fields,
 )
-from .views import sheet_url
 
 # The student card lists this many of the latest marks (and says so).
 RECENT_MARKS = 12
@@ -41,9 +40,7 @@ def group_attendance_region(group: Group, user: AbstractBaseUser) -> RegionConte
             "cancelled_count": sum(1 for x in current if x.status == LessonStatus.CANCELLED),
             "sheet_url": sheet_url(group.pk, month),
             "open_month_url": (
-                reverse("attendance:group_attendance_open_month", args=[group.pk])
-                if can_manage_lessons(user, group)
-                else None
+                open_month_url(group.pk) if can_manage_lessons(user, group) else None
             ),
         },
         history_records=lessons,

@@ -14,6 +14,9 @@ from apps.ui.forms import StyledFormMixin
 from .models import AttendanceStatus
 
 MONTH_FORMAT = "%Y-%m"
+# The months the CRM works with; outside them the sheet's month arithmetic
+# would leave the calendar (year 0 or 10000), so the form refuses them.
+FIRST_YEAR, LAST_YEAR = 2000, 2100
 # The mark value that removes a mark (``set_attendance(status=None)``).
 CLEAR = "clear"
 
@@ -24,6 +27,15 @@ class MonthField(forms.DateField):
     def __init__(self, **kwargs) -> None:
         kwargs.setdefault("input_formats", [MONTH_FORMAT])
         super().__init__(**kwargs)
+
+    def validate(self, value) -> None:
+        super().validate(value)
+        if value is not None and not FIRST_YEAR <= value.year <= LAST_YEAR:
+            raise forms.ValidationError(
+                _("Choose a month between %(first)s and %(last)s.")
+                % {"first": FIRST_YEAR, "last": LAST_YEAR},
+                code="out_of_range",
+            )
 
 
 class OpenMonthForm(forms.Form):

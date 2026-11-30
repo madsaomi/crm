@@ -16,6 +16,9 @@ from apps.groups.policy import can_see_price, visible_groups
 
 from .models import Lesson
 
+# Who opens months and cancels / moves / replans lessons (the screens' write roles).
+LESSON_MANAGER_ROLES = (Role.ADMIN, Role.MANAGER)
+
 # Lesson fields about money: hidden from the history of who may not see prices.
 BILLING_FIELDS = frozenset({"is_billable", "billing_month"})
 
@@ -41,7 +44,7 @@ def can_mark_attendance(user: AbstractBaseUser, group: Group) -> bool:
 
 def can_manage_lessons(user: AbstractBaseUser, group: Group) -> bool:
     """Opening a month, cancelling and moving lessons: admins and managers."""
-    return not group.is_archived and can_act_as(user, Role.MANAGER)
+    return not group.is_archived and can_act_as(user, *LESSON_MANAGER_ROLES)
 
 
 def can_see_billing(user: AbstractBaseUser) -> bool:
