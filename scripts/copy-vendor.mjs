@@ -20,6 +20,7 @@ const icons = [
   "books", // reference data
   "building", // branches
   "calendar-event", // room bookings
+  "cash", // debtors
   "calendar-week", // schedule
   "chevron-left",
   "chevron-right",

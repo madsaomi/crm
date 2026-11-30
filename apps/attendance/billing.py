@@ -8,9 +8,10 @@ and save just the rows whose flag changed.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Iterable
 
-from .models import Lesson, LessonStatus
+from .models import Lesson, LessonQuerySet, LessonStatus
 
 # ASSUMPTION(Q-04): a month is billed as 12 lessons even when the calendar has
 # 13 class days. Every class day gets a lesson (attendance is marked on all of
@@ -47,3 +48,16 @@ def assign_billability(lessons: Iterable[Lesson]) -> list[Lesson]:
             lesson.is_billable = flag
             changed.append(lesson)
     return changed
+
+
+def billable_lessons(group_id: int, billing_month: datetime.date) -> LessonQuerySet:
+    """The lessons of ``group_id`` paid for in ``billing_month``: the flags
+    ``assign_billability`` keeps, with ``effective_on`` (the day the lesson
+    takes place) annotated. The billing app reads them here and never ranks
+    lessons itself; it reads them under the group lock, which every writer
+    of the flags holds."""
+    return (
+        Lesson.objects.filter(group_id=group_id, billing_month=billing_month, is_billable=True)
+        .with_effective_date()
+        .order_by("effective_on", "pk")
+    )

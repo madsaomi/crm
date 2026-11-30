@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 17:57+0500\n"
+"POT-Creation-Date: 2026-11-30 23:18+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -61,6 +61,8 @@ msgid "Attendance"
 msgstr "Посещаемость"
 
 #: apps/attendance/forms.py:33 apps/attendance/forms.py:39
+#: apps/billing/forms.py:19 apps/billing/forms.py:23
+#: templates/billing/student_billing_region.html:69
 msgid "Month"
 msgstr "Месяц"
 
@@ -100,7 +102,8 @@ msgstr "Перенесено"
 msgid "group"
 msgstr "группа"
 
-#: apps/attendance/models.py:97 apps/groups/models.py:308
+#: apps/attendance/models.py:97 apps/billing/models.py:223
+#: apps/groups/models.py:308
 msgid "date"
 msgstr "дата"
 
@@ -126,7 +129,7 @@ msgstr "перенесено на дату"
 msgid "rescheduled to time"
 msgstr "перенесено на время"
 
-#: apps/attendance/models.py:111
+#: apps/attendance/models.py:111 apps/billing/models.py:142
 msgid "billing month"
 msgstr "расчётный месяц"
 
@@ -174,7 +177,8 @@ msgctxt "attendance status"
 msgid "Excused"
 msgstr "Отпросился"
 
-#: apps/attendance/models.py:215 apps/groups/models.py:475
+#: apps/attendance/models.py:215 apps/billing/models.py:63
+#: apps/billing/models.py:140 apps/groups/models.py:475
 msgid "enrollment"
 msgstr "зачисление"
 
@@ -195,7 +199,7 @@ msgstr "посещаемость"
 msgid "Attendance for this student at this lesson is already marked."
 msgstr "Посещаемость для этого ученика на этом занятии уже отмечена."
 
-#: apps/attendance/models.py:246 apps/attendance/services.py:230
+#: apps/attendance/models.py:246 apps/attendance/services.py:237
 msgid "The enrollment belongs to another group."
 msgstr "Зачисление относится к другой группе."
 
@@ -208,32 +212,32 @@ msgstr "Выберите дату с %(first)s по %(last)s год."
 msgid "There are no scheduled lessons for this group in this month."
 msgstr "В этом месяце нет занятий по расписанию группы."
 
-#: apps/attendance/services.py:232
+#: apps/attendance/services.py:239
 msgid "Cannot mark attendance for a cancelled lesson."
 msgstr "Нельзя отметить посещаемость на отменённом занятии."
 
-#: apps/attendance/services.py:244
+#: apps/attendance/services.py:251
 msgid "The student did not study in the group on this day."
 msgstr "В этот день ученик не учился в группе."
 
-#: apps/attendance/services.py:263
+#: apps/attendance/services.py:270
 msgid "The group is in the archive: its lessons are closed."
 msgstr "Группа в архиве: её занятия закрыты."
 
-#: apps/attendance/services.py:280
+#: apps/attendance/services.py:287
 msgid "The lesson is in the archive."
 msgstr "Занятие в архиве."
 
-#: apps/attendance/services.py:285
+#: apps/attendance/services.py:292
 msgid "The lesson changed meanwhile: try again."
 msgstr "Занятие тем временем изменили: попробуйте ещё раз."
 
-#: apps/attendance/services.py:294
+#: apps/attendance/services.py:301
 #, python-format
 msgid "A lesson that is “%(current)s” cannot become “%(new)s”."
 msgstr "Занятие «%(current)s» нельзя перевести в «%(new)s»."
 
-#: apps/attendance/services.py:320
+#: apps/attendance/services.py:327
 #, python-format
 msgid "The group already has a lesson on %(date)s."
 msgstr "У группы уже есть занятие %(date)s."
@@ -297,6 +301,382 @@ msgstr "Кабинет в новое время занят: %(who)s."
 #, python-format
 msgid "Reschedule lesson %(date)s"
 msgstr "Перенести занятие %(date)s"
+
+#: apps/billing/apps.py:8 templates/billing/student_billing_region.html:6
+msgid "Money"
+msgstr "Деньги"
+
+#: apps/billing/apps.py:24 apps/billing/views.py:501
+msgid "Debtors"
+msgstr "Должники"
+
+#: apps/billing/forms.py:27 templates/billing/_charges_table.html:12
+#: templates/billing/student_billing_region.html:28
+msgid "Discount"
+msgstr "Скидка"
+
+#: apps/billing/forms.py:29
+msgid "Percent"
+msgstr "Процент"
+
+#: apps/billing/forms.py:33
+msgid "For «Other: percent»."
+msgstr "Для «Другая: процент»."
+
+#: apps/billing/forms.py:36 apps/groups/forms.py:43
+msgid "Price per month, UZS"
+msgstr "Цена за месяц, сум"
+
+#: apps/billing/forms.py:38
+msgid "For «Other: fixed price»: what the month costs with the discount."
+msgstr "Для «Другая: фиксированная цена»: сколько стоит месяц со скидкой."
+
+#: apps/billing/forms.py:41 apps/billing/forms.py:64 apps/schedule/views.py:183
+#: templates/schedule/booking_detail.html:13
+msgid "Reason"
+msgstr "Причина"
+
+#: apps/billing/forms.py:44
+msgid "Required for other discounts."
+msgstr "Обязательна для других скидок."
+
+#: apps/billing/forms.py:55
+msgid "How"
+msgstr "Как"
+
+#: apps/billing/forms.py:57
+msgid "By the rule: current price, lessons and discount"
+msgstr "По правилу: текущая цена, занятия и скидка"
+
+#: apps/billing/forms.py:58
+msgid "Set the sum by hand"
+msgstr "Указать сумму вручную"
+
+#: apps/billing/forms.py:63 apps/billing/forms.py:79
+msgid "Sum, UZS"
+msgstr "Сумма, сум"
+
+#: apps/billing/forms.py:69
+msgid "Enter the new sum."
+msgstr "Укажите новую сумму."
+
+#: apps/billing/forms.py:81 apps/schedule/views.py:172
+#: apps/schedule/views.py:177
+#: templates/attendance/student_attendance_region.html:22
+#: templates/billing/student_billing_region.html:102
+#: templates/schedule/booking_detail.html:9 templates/schedule/grid.html:24
+msgid "Date"
+msgstr "Дата"
+
+#: apps/billing/forms.py:85 templates/billing/student_billing_region.html:103
+msgid "Payment method"
+msgstr "Способ оплаты"
+
+#: apps/billing/forms.py:86
+msgid "Comment"
+msgstr "Комментарий"
+
+#: apps/billing/models.py:41
+#, no-python-format
+msgid "15% family / second course"
+msgstr "15% семейная / второй курс"
+
+#: apps/billing/models.py:43
+#, no-python-format
+msgid "20% staff relative"
+msgstr "20% родственникам сотрудников"
+
+#: apps/billing/models.py:44
+msgid "Other: percent"
+msgstr "Другая: процент"
+
+#: apps/billing/models.py:45
+msgid "Other: fixed price"
+msgstr "Другая: фиксированная цена"
+
+#: apps/billing/models.py:65 apps/billing/models.py:80
+#: apps/billing/models.py:149
+msgid "discount"
+msgstr "скидка"
+
+#: apps/billing/models.py:67
+msgid "percent"
+msgstr "процент"
+
+#: apps/billing/models.py:73 apps/billing/models.py:143
+#: apps/groups/models.py:112
+msgid "price per month, UZS"
+msgstr "цена за месяц, сум"
+
+#: apps/billing/models.py:75 apps/groups/models.py:312
+msgid "reason"
+msgstr "причина"
+
+#: apps/billing/models.py:81
+msgid "discounts"
+msgstr "скидки"
+
+#: apps/billing/models.py:87
+msgid "The enrollment already has a discount."
+msgstr "У зачисления уже есть скидка."
+
+#: apps/billing/models.py:118
+msgid "Enter the percent of the discount."
+msgstr "Укажите процент скидки."
+
+#: apps/billing/models.py:122
+msgid "Enter the price per month with the discount."
+msgstr "Укажите цену месяца со скидкой."
+
+#: apps/billing/models.py:124
+msgid "Say why the discount is given."
+msgstr "Укажите причину скидки."
+
+#: apps/billing/models.py:145
+msgid "lessons paid"
+msgstr "оплачиваемых занятий"
+
+#: apps/billing/models.py:147
+msgid "trial lesson"
+msgstr "пробное занятие"
+
+#: apps/billing/models.py:151
+msgid "discount, %"
+msgstr "скидка, %"
+
+#: apps/billing/models.py:153
+msgid "discount price, UZS"
+msgstr "цена со скидкой, сум"
+
+#: apps/billing/models.py:155
+msgid "calculated sum, UZS"
+msgstr "расчётная сумма, сум"
+
+#: apps/billing/models.py:156 apps/billing/models.py:222
+msgid "sum, UZS"
+msgstr "сумма, сум"
+
+#: apps/billing/models.py:157
+msgid "reason for recalculation"
+msgstr "причина перерасчёта"
+
+#: apps/billing/models.py:168
+msgid "charge"
+msgstr "начисление"
+
+#: apps/billing/models.py:169
+msgid "charges"
+msgstr "начисления"
+
+#: apps/billing/models.py:176 apps/billing/services.py:128
+msgid "This month is already charged for the enrollment."
+msgstr "За этот месяц по зачислению уже есть начисление."
+
+#: apps/billing/models.py:208
+msgctxt "payment method"
+msgid "Cash"
+msgstr "Наличные"
+
+#: apps/billing/models.py:209
+msgctxt "payment method"
+msgid "Card"
+msgstr "Карта"
+
+#: apps/billing/models.py:210
+msgctxt "payment method"
+msgid "Bank transfer"
+msgstr "Перечисление"
+
+#: apps/billing/models.py:211
+msgctxt "payment method"
+msgid "QR"
+msgstr "QR"
+
+#: apps/billing/models.py:220 apps/groups/models.py:440
+#: apps/students/models.py:105 apps/students/models.py:153
+msgid "student"
+msgstr "ученик"
+
+#: apps/billing/models.py:224
+msgid "payment method"
+msgstr "способ оплаты"
+
+#: apps/billing/models.py:227
+msgid "received by"
+msgstr "принял"
+
+#: apps/billing/models.py:231 apps/comments/models.py:41
+#: apps/comments/models.py:44
+msgid "comment"
+msgstr "комментарий"
+
+#: apps/billing/models.py:237
+msgid "payment"
+msgstr "оплата"
+
+#: apps/billing/models.py:238
+msgid "payments"
+msgstr "оплаты"
+
+#: apps/billing/services.py:123
+msgid "The student does not study in the group this month."
+msgstr "В этом месяце ученик не занимается в группе."
+
+#: apps/billing/services.py:146
+msgid "Say why the charge is recalculated."
+msgstr "Укажите причину перерасчёта."
+
+#: apps/billing/services.py:148
+msgid "The sum cannot be negative."
+msgstr "Сумма не может быть отрицательной."
+
+#: apps/billing/services.py:152
+msgid "The charge is in the archive."
+msgstr "Начисление в архиве."
+
+#: apps/billing/services.py:225
+msgid "The student is in the archive."
+msgstr "Ученик в архиве."
+
+#: apps/billing/services.py:250
+#, python-format
+msgid ""
+"Open %(month)s in the attendance sheet first: the charge is made from the "
+"month's lessons."
+msgstr ""
+"Сначала откройте %(month)s в посещаемости: начисление считается по занятиям "
+"месяца."
+
+#: apps/billing/services.py:335
+msgid "The enrollment is in the archive."
+msgstr "Зачисление в архиве."
+
+#: apps/billing/services.py:347 apps/groups/models.py:198
+msgid "The group is in the archive."
+msgstr "Группа в архиве."
+
+#: apps/billing/tables.py:25 templates/billing/student_billing_region.html:85
+msgid "Recalculate"
+msgstr "Перерасчёт"
+
+#: apps/billing/tables.py:64
+msgid "Charge"
+msgstr "Начислить"
+
+#: apps/billing/views.py:111
+#, python-format
+msgid "Charges: %(group)s"
+msgstr "Начисления: %(group)s"
+
+#: apps/billing/views.py:146
+#, python-format
+msgid "Charged for %(month)s: %(count)s student(s)."
+msgstr "Начислено за %(month)s: учеников — %(count)s."
+
+#: apps/billing/views.py:151
+#, python-format
+msgid "Everyone is already charged for %(month)s."
+msgstr "За %(month)s уже начислено всем."
+
+#: apps/billing/views.py:158
+#, python-format
+msgid ""
+"Transferred this month, not charged automatically: %(names)s. Check their "
+"charges."
+msgstr ""
+"Переведены в этом месяце, автоматически не начислено: %(names)s. Проверьте "
+"их начисления."
+
+#: apps/billing/views.py:201
+#, python-format
+msgid "%(student)s charged for %(month)s: %(sum)s."
+msgstr "%(student)s: начислено за %(month)s — %(sum)s."
+
+#: apps/billing/views.py:281
+#, python-format
+msgid "Charge recalculated: %(old)s → %(new)s."
+msgstr "Перерасчёт сделан: %(old)s → %(new)s."
+
+#: apps/billing/views.py:290
+#, python-format
+msgid "%(student)s · %(group)s"
+msgstr "%(student)s · %(group)s"
+
+#: apps/billing/views.py:292
+#, python-format
+msgid "Month %(month)s: %(lessons)s lesson(s), now %(sum)s."
+msgstr "Месяц %(month)s: занятий — %(lessons)s, сейчас %(sum)s."
+
+#: apps/billing/views.py:300
+#, python-format
+msgid "Recalculate charge %(month)s"
+msgstr "Перерасчёт начисления за %(month)s"
+
+#: apps/billing/views.py:349
+msgid ""
+"Discount saved. Charges already made keep their sums: recalculate them if "
+"needed."
+msgstr ""
+"Скидка сохранена. Уже сделанные начисления не меняются: при необходимости "
+"сделайте перерасчёт."
+
+#: apps/billing/views.py:358
+#, python-format
+msgid "Discount: %(student)s"
+msgstr "Скидка: %(student)s"
+
+#: apps/billing/views.py:371
+msgid "Discount removed."
+msgstr "Скидка снята."
+
+#: apps/billing/views.py:403
+#, python-format
+msgid "Payment received: %(sum)s."
+msgstr "Оплата принята: %(sum)s."
+
+#: apps/billing/views.py:410
+#, python-format
+msgid "Receive payment: %(student)s"
+msgstr "Приём оплаты: %(student)s"
+
+#: apps/billing/views.py:428
+#, python-format
+msgid "from %(sum)s"
+msgstr "от %(sum)s"
+
+#: apps/billing/views.py:463 apps/catalog/views.py:43 apps/catalog/views.py:47
+#: apps/groups/views.py:116 apps/schedule/views.py:169 apps/staff/views.py:78
+#: templates/schedule/grid.html:15
+msgid "Branch"
+msgstr "Филиал"
+
+#: apps/billing/views.py:469 apps/groups/enrollment_table.py:126
+#: apps/groups/views.py:142
+#: templates/attendance/student_attendance_region.html:23
+#: templates/billing/student_billing_region.html:27
+#: templates/billing/student_billing_region.html:70
+msgid "Group"
+msgstr "Группа"
+
+#: apps/billing/views.py:475 apps/billing/views.py:483
+msgid "Debt"
+msgstr "Долг"
+
+#: apps/billing/views.py:481 apps/groups/enrollment_table.py:99
+#: apps/groups/forms.py:167 templates/attendance/group_attendance.html:34
+#: templates/billing/_charges_table.html:10
+msgid "Student"
+msgstr "Ученик"
+
+# --- groups (step 4) ---
+#: apps/billing/views.py:482 apps/groups/apps.py:7 apps/groups/apps.py:24
+#: templates/groups/student_groups_region.html:4
+msgid "Groups"
+msgstr "Группы"
+
+#: apps/billing/views.py:486
+msgid "Nobody owes money."
+msgstr "Должников нет."
 
 # --- Step 2: reference data, staff, shared UI ---
 #: apps/catalog/apps.py:7 apps/catalog/apps.py:18
@@ -408,12 +788,6 @@ msgstr "Адрес"
 msgid "No branches yet."
 msgstr "Пока нет филиалов."
 
-#: apps/catalog/views.py:43 apps/catalog/views.py:47 apps/groups/views.py:116
-#: apps/schedule/views.py:169 apps/staff/views.py:78
-#: templates/schedule/grid.html:15
-msgid "Branch"
-msgstr "Филиал"
-
 #: apps/catalog/views.py:48
 msgid "Capacity"
 msgstr "Мест"
@@ -450,10 +824,6 @@ msgstr "Комментарии"
 #: apps/comments/models.py:36
 msgid "author"
 msgstr "автор"
-
-#: apps/comments/models.py:41 apps/comments/models.py:44
-msgid "comment"
-msgstr "комментарий"
 
 #: apps/comments/models.py:45
 msgid "comments"
@@ -548,12 +918,6 @@ msgstr "%(amount)s сум"
 msgid "Dashboard"
 msgstr "Главная"
 
-# --- groups (step 4) ---
-#: apps/groups/apps.py:7 apps/groups/apps.py:24
-#: templates/groups/student_groups_region.html:4
-msgid "Groups"
-msgstr "Группы"
-
 #: apps/groups/enrollment_table.py:43
 msgid "Transfer"
 msgstr "Перевести"
@@ -562,19 +926,9 @@ msgstr "Перевести"
 msgid "Mark as left"
 msgstr "Отчислить"
 
-#: apps/groups/enrollment_table.py:99 apps/groups/forms.py:167
-#: templates/attendance/group_attendance.html:34
-msgid "Student"
-msgstr "Ученик"
-
 #: apps/groups/enrollment_table.py:102
 msgid "No students in this group yet."
 msgstr "В группе пока нет учеников."
-
-#: apps/groups/enrollment_table.py:126 apps/groups/views.py:142
-#: templates/attendance/student_attendance_region.html:23
-msgid "Group"
-msgstr "Группа"
 
 #: apps/groups/enrollment_table.py:129
 msgid "Not enrolled in any group yet."
@@ -593,10 +947,6 @@ msgstr "Другие дни"
 msgid "Only for “Other days”: tick each day of the week, Sunday included."
 msgstr ""
 "Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
-
-#: apps/groups/forms.py:43
-msgid "Price per month, UZS"
-msgstr "Цена за месяц, сум"
 
 #: apps/groups/forms.py:43
 msgid "E.g. 690 000."
@@ -699,10 +1049,6 @@ msgid "Leave empty to use the room's capacity. 1 for an individual lesson."
 msgstr "Пусто — по вместимости кабинета. 1 — индивидуальные занятия."
 
 #: apps/groups/models.py:112
-msgid "price per month, UZS"
-msgstr "цена за месяц, сум"
-
-#: apps/groups/models.py:112
 msgid "Whole sums, e.g. 690 000."
 msgstr "Целыми сумами, например 690 000."
 
@@ -713,10 +1059,6 @@ msgstr "ответственный менеджер"
 #: apps/groups/models.py:134
 msgid "groups"
 msgstr "группы"
-
-#: apps/groups/models.py:198
-msgid "The group is in the archive."
-msgstr "Группа в архиве."
 
 #: apps/groups/models.py:200
 msgid "The group has finished."
@@ -767,10 +1109,6 @@ msgid "end time"
 msgstr "время окончания"
 
 #: apps/groups/models.py:312
-msgid "reason"
-msgstr "причина"
-
-#: apps/groups/models.py:312
 msgid "E.g. a parents' meeting or a training."
 msgstr "Например, родительское собрание или тренинг."
 
@@ -813,11 +1151,6 @@ msgstr "Переведён"
 msgctxt "enrollment status"
 msgid "Left"
 msgstr "Ушёл"
-
-#: apps/groups/models.py:440 apps/students/models.py:105
-#: apps/students/models.py:153
-msgid "student"
-msgstr "ученик"
 
 #: apps/groups/models.py:446
 msgid "contract number"
@@ -1047,20 +1380,10 @@ msgstr "Сегодня"
 msgid "Past"
 msgstr "Прошедшие"
 
-#: apps/schedule/views.py:172 apps/schedule/views.py:177
-#: templates/attendance/student_attendance_region.html:22
-#: templates/schedule/booking_detail.html:9 templates/schedule/grid.html:24
-msgid "Date"
-msgstr "Дата"
-
 #: apps/schedule/views.py:181 templates/schedule/booking_detail.html:11
 #: templates/schedule/grid.html:65
 msgid "Time"
 msgstr "Время"
-
-#: apps/schedule/views.py:183 templates/schedule/booking_detail.html:13
-msgid "Reason"
-msgstr "Причина"
 
 #: apps/schedule/views.py:184 templates/schedule/booking_detail.html:15
 msgid "Booked by"
@@ -1394,6 +1717,7 @@ msgid "Nothing here yet."
 msgstr "Пока ничего нет."
 
 #: apps/ui/views.py:308 templates/attendance/group_attendance.html:9
+#: templates/billing/group_charges.html:9
 #: templates/schedule/room_heading.html:3 templates/ui/detail_actions.html:5
 msgid "Archived"
 msgstr "В архиве"
@@ -1435,11 +1759,11 @@ msgstr "«%(obj)s» перенесено в архив."
 msgid "“%(obj)s” restored."
 msgstr "«%(obj)s» восстановлено."
 
-#: config/settings/base.py:95
+#: config/settings/base.py:96
 msgid "Russian"
 msgstr "Русский"
 
-#: config/settings/base.py:96
+#: config/settings/base.py:97
 msgid "English"
 msgstr "English"
 
@@ -1483,14 +1807,17 @@ msgid "E"
 msgstr "О"
 
 #: templates/attendance/group_attendance.html:14
+#: templates/billing/group_charges.html:14
 msgid "Months"
 msgstr "Месяцы"
 
 #: templates/attendance/group_attendance.html:15
+#: templates/billing/group_charges.html:15
 msgid "Previous month"
 msgstr "Предыдущий месяц"
 
 #: templates/attendance/group_attendance.html:17
+#: templates/billing/group_charges.html:17
 msgid "Next month"
 msgstr "Следующий месяц"
 
@@ -1577,6 +1904,164 @@ msgstr "Язык"
 msgid "Sign out"
 msgstr "Выйти"
 
+#: templates/billing/_charges_table.html:4
+#, python-format
+msgid ""
+"%(month)s is not open in the attendance sheet yet: charges are made from the "
+"month's lessons."
+msgstr ""
+"%(month)s ещё не открыт в посещаемости: начисления считаются по занятиям "
+"месяца."
+
+#: templates/billing/_charges_table.html:11
+msgid "Lessons"
+msgstr "Занятий"
+
+#: templates/billing/_charges_table.html:13
+#: templates/billing/student_billing_region.html:71
+#: templates/billing/student_billing_region.html:104
+msgid "Sum"
+msgstr "Сумма"
+
+#: templates/billing/_charges_table.html:14
+#: templates/billing/student_billing_region.html:29
+#: templates/billing/student_billing_region.html:72
+#: templates/groups/enrollments_table.html:12 templates/ui/list.html:44
+msgid "Actions"
+msgstr "Действия"
+
+#: templates/billing/_charges_table.html:22
+msgid "Transferred this month: check the charge"
+msgstr "Переведён в этом месяце: проверьте начисление"
+
+#: templates/billing/_charges_table.html:25
+msgid "trial"
+msgstr "пробное"
+
+#: templates/billing/_charges_table.html:29
+#: templates/billing/student_billing_region.html:82
+msgid "recalculated"
+msgstr "перерасчёт"
+
+#: templates/billing/_charges_table.html:34
+msgid "Not charged"
+msgstr "Не начислено"
+
+#: templates/billing/_charges_table.html:44
+msgid "Total charged"
+msgstr "Всего начислено"
+
+#: templates/billing/_charges_table.html:52
+msgid "No students study in the group this month."
+msgstr "В этом месяце в группе нет учеников."
+
+#: templates/billing/form.html:7
+msgid "Hint"
+msgstr "Подсказка"
+
+#: templates/billing/form.html:7
+#, python-format
+msgid ""
+"This is a second enrollment of the student or the family: it qualifies for "
+"the 15%% discount."
+msgstr "Это второе зачисление ученика или семьи: положена скидка 15%%."
+
+#: templates/billing/form.html:9
+msgid "Check"
+msgstr "Проверьте"
+
+#: templates/billing/form.html:9
+#, python-format
+msgid ""
+"The 15%% discount no longer applies: the student or the family has no other "
+"active enrollment before this one."
+msgstr ""
+"Скидка 15%% больше не положена: у ученика или семьи нет другого действующего "
+"зачисления раньше этого."
+
+#: templates/billing/group_billing_region.html:5
+#: templates/billing/group_charges.html:3
+#: templates/billing/group_charges.html:11
+#: templates/billing/student_billing_region.html:63
+msgid "Charges"
+msgstr "Начисления"
+
+#: templates/billing/group_billing_region.html:12
+#: templates/billing/group_charges.html:24
+msgid "Charge the month"
+msgstr "Начислить за месяц"
+
+#: templates/billing/group_billing_region.html:15
+msgid "Charges by month"
+msgstr "Начисления по месяцам"
+
+#: templates/billing/student_billing_region.html:8
+msgid "Receive payment"
+msgstr "Принять оплату"
+
+#: templates/billing/student_billing_region.html:12
+msgid "Balance"
+msgstr "Баланс"
+
+#: templates/billing/student_billing_region.html:14
+#, python-format
+msgid "Debt %(sum)s"
+msgstr "Долг %(sum)s"
+
+#: templates/billing/student_billing_region.html:18
+msgid "paid"
+msgstr "оплачено"
+
+#: templates/billing/student_billing_region.html:18
+msgid "charged"
+msgstr "начислено"
+
+#: templates/billing/student_billing_region.html:22
+msgid "Discounts"
+msgstr "Скидки"
+
+#: templates/billing/student_billing_region.html:39
+#, python-format
+msgid "Qualifies for 15%%"
+msgstr "Положена скидка 15%%"
+
+#: templates/billing/student_billing_region.html:40
+#, python-format
+msgid "15%% no longer applies"
+msgstr "15%% больше не положена"
+
+#: templates/billing/student_billing_region.html:45
+msgid "Change discount"
+msgstr "Изменить скидку"
+
+#: templates/billing/student_billing_region.html:45
+msgid "Give discount"
+msgstr "Дать скидку"
+
+#: templates/billing/student_billing_region.html:47
+msgid "Remove the discount?"
+msgstr "Снять скидку?"
+
+#: templates/billing/student_billing_region.html:50
+msgid "Remove"
+msgstr "Снять"
+
+#: templates/billing/student_billing_region.html:93
+msgid "No charges yet."
+msgstr "Начислений пока нет."
+
+#: templates/billing/student_billing_region.html:96
+msgid "Payments"
+msgstr "Оплаты"
+
+#: templates/billing/student_billing_region.html:105
+msgid "Received by"
+msgstr "Принял"
+
+#: templates/billing/student_billing_region.html:121
+msgid "No payments yet."
+msgstr "Оплат пока нет."
+
 #: templates/components/comments.html:11
 msgid "Add comment"
 msgstr "Добавить комментарий"
@@ -1660,10 +2145,6 @@ msgstr "Договор"
 #: templates/groups/enrollments_table.html:10 templates/schedule/grid.html:38
 msgid "Dates"
 msgstr "Даты"
-
-#: templates/groups/enrollments_table.html:12 templates/ui/list.html:44
-msgid "Actions"
-msgstr "Действия"
 
 #: templates/groups/group_detail.html:5
 #: templates/schedule/booking_detail.html:5
@@ -1839,16 +2320,3 @@ msgstr "Далее"
 #: templates/ui/list.html:75
 msgid "Nothing matches these filters."
 msgstr "По этим фильтрам ничего не найдено."
-
-#~ msgid "Choose a month as YYYY-MM."
-#~ msgstr "Укажите месяц в виде ГГГГ-ММ."
-
-#, python-format
-#~ msgid "Lesson %(date)s rescheduled."
-#~ msgstr "Занятие %(date)s перенесено."
-
-#~ msgid "An archived group cannot have lessons opened."
-#~ msgstr "Для архивной группы нельзя открыть занятия."
-
-#~ msgid "Extra (13th+)"
-#~ msgstr "Доп. (13-е+)"

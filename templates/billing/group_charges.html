@@ -1,0 +1,33 @@
+{% extends "ui/section.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Charges" %} — {{ group }}{% endblock %}
+{% block section_content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <p class="text-sm text-muted">
+      <a href="{{ back_url }}" class="link">{{ group }}</a>
+      {% if group.is_archived %}<span class="ml-1 badge">{% translate "Archived" %}</span>{% endif %}
+    </p>
+    <h1 class="text-2xl font-semibold">{% translate "Charges" %} · {{ table.month|date:"m.Y" }}</h1>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <nav class="flex items-center gap-1" aria-label="{% translate 'Months' %}">
+      {% if prev_month_url %}<a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>{% endif %}
+      <span class="px-2 text-sm font-medium tabular-nums">{{ table.month|date:"m.Y" }}</span>
+      {% if next_month_url %}<a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>{% endif %}
+    </nav>
+    {% if can_charge and table.missing %}
+      <form method="post" action="{{ charge_month_url }}">
+        {% csrf_token %}
+        <input type="hidden" name="billing_month" value="{{ table.month|date:'Y-m' }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="btn btn-primary btn-sm">{% translate "Charge the month" %}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% include "components/messages.html" %}
+<div class="card card-padded">
+  {% include "billing/_charges_table.html" with table=table can_charge=can_charge next=next %}
+</div>
+{% endblock %}

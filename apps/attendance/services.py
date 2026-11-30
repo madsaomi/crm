@@ -4,10 +4,13 @@ Every function runs in one transaction and first locks the rows its rules
 depend on. The whole project takes locks in one order (each function takes
 the ones it needs, skipping the rest), so concurrent calls cannot deadlock::
 
-    enrollment → student → group → lesson → attendance → booking → room → teacher
+    enrollment → student → group → lesson → attendance → discount → charge
+    → payment → booking → room → teacher
 
-The attendance services take ``enrollment``, ``group``, ``lesson`` and
-``attendance`` only; ``apps.groups.services`` takes the rest.
+(kept in ``plans/CONVENTIONS.md``). The attendance services take
+``enrollment``, ``group``, ``lesson`` and ``attendance`` only;
+``apps.billing.services`` takes discounts, charges and payments, and
+``apps.groups.services`` the rest.
 
 Lessons of one group are always locked after the group, and a set of
 lessons in ``pk`` order. Whoever changes which lessons of a month take place

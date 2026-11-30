@@ -1,0 +1,19 @@
+{% load i18n %}
+{# The «Charges» region of the group card, registered by apps.billing (administrators and managers only). #}
+<section id="group-billing" class="card card-padded" aria-labelledby="group-billing-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="group-billing-title" class="text-lg font-semibold">{% translate "Charges" %} · {{ region.table.month|date:"m.Y" }}</h2>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if region.can_charge and region.table.missing %}
+        <form method="post" action="{{ region.charge_month_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="billing_month" value="{{ region.table.month|date:'Y-m' }}">
+          <input type="hidden" name="next" value="{{ region.next }}">
+          <button type="submit" class="btn btn-sm">{% translate "Charge the month" %}</button>
+        </form>
+      {% endif %}
+      <a href="{{ region.charges_url }}" class="btn btn-primary btn-sm">{% translate "Charges by month" %}</a>
+    </div>
+  </div>
+  {% include "billing/_charges_table.html" with table=region.table can_charge=region.can_charge next=region.next %}
+</section>

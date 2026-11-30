@@ -13,6 +13,7 @@
 ## Зависимости между приложениями (не нарушать)
 ```
 core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  <-  schedule
+                                                                       groups  <-  attendance  <-  billing
 ```
 - Нижний слой не импортирует верхний. `students` не знает про `groups`: связь — через точки расширения, которые `groups` заполняет в `AppConfig.ready()` (`students.policy.register_teacher_student_scope`, `ui.card_regions.register_card_region`, `ui.navigation.register_header_link`).
 - `apps/schedule` — только представление; его никто не импортирует.
@@ -27,9 +28,11 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 
 ## Сервисы и блокировки
 - Изменения, затрагивающие несколько записей или общие ресурсы, идут через `apps/<app>/services.py`: всё в `transaction.atomic`, нужные строки берутся `select_for_update()` **в одном порядке**:
-  `enrollment → student → group → lesson → attendance → booking → room → teacher`
-  (занятия и отметки — шаг 6, `apps/attendance/services.py`).
-  Новые сущности (начисление, оплата) встроить в этот порядок и описать в docstring сервиса.
+  `enrollment → student → group → lesson → attendance → discount → charge → payment → booking → room → teacher`
+  (занятия и отметки — шаг 6, `apps/attendance/services.py`; скидки, начисления и оплаты — шаг 7,
+  `apps/billing/services.py`). Набор строк одного типа — по `pk`, весь набор до следующего типа.
+  Флаги оплачиваемых занятий (`is_billable`) читаются после блокировки группы: их меняют только под ней.
+  Новые сущности встраивать в этот порядок и описывать в docstring сервиса.
 - Отказы — `ValidationError` с ключом по имени поля модели; `WriteFormView` сам покажет их у полей формы.
 - Админка Django ходит через те же сервисы (`AuditedModelAdmin` с хуками `_archive_one`/`_restore_one`); записи, которые меняются только сервисами, в админке — только просмотр.
 
@@ -37,7 +40,7 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 - Роли: ADMIN, MANAGER, TEACHER, SUPPORTER (`apps/accounts/roles.py`).
 - На экранах: класс-секция с `SectionAccessMixin` + `ScreenMixin`: `read_roles`, `write_roles`, `restore_roles` (по умолчанию ADMIN), `scope_queryset` (сужение видимого). Проверки ролей — в Python-хелперах `policy.py`, **не** в шаблонах.
 - Преподаватель видит только свои группы и их учеников (`groups.policy.visible_groups`, `students.policy.visible_students`), **не видит телефонов, денег, номеров договоров**. Скрытые поля истории — `history_withheld_fields`.
-- Цены видят только админ и менеджер (`can_see_price`).
+- Цены видят только админ и менеджер (`can_see_price`). Деньги (начисления, скидки, оплаты, баланс, должники) — тоже только они: `apps.billing.policy.can_see_money`, `MONEY_ROLES`; регионы денег для остальных не строятся, поля — в `billing.policy.history_withheld_fields`.
 
 ## Экраны (общий слой `apps/ui`)
 - Списки: `ArchivableListView` / `FilteredListView` + `Column`, `ListFilter`, `RowAction` (`apps/ui/listing.py`), шаблон `ui/list.html`.

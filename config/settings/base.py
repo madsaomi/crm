@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.students",
     "apps.groups",
     "apps.attendance",
+    "apps.billing",
     "apps.schedule",
     "apps.dashboard",
 ]

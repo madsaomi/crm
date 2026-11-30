@@ -1,0 +1,933 @@
+"""Money (apps.billing): the calculation rule, charges, discounts, recalculation,
+payments and balance, debtors, access by role, leaks and query counts.
+
+September 2026, Mon/Wed/Fri: 13 class days; the first 12 (02.09–28.09) are
+billable, 30.09 is «extra» (``apps.attendance.billing``, Q-04).
+"""
+
+import datetime
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from apps.accounts.roles import Role
+from apps.attendance import services as attendance
+from apps.attendance.models import Lesson
+from apps.billing import services
+from apps.billing.balances import student_balance, with_balance
+from apps.billing.calculation import DiscountTerms, billable_count, month_amount, round_sum
+from apps.billing.card_regions import group_billing_region, student_billing_region
+from apps.billing.discounts import family_discount_notice, qualifies_for_family_discount
+from apps.billing.models import Charge, Discount, DiscountKind, Payment, PaymentMethod
+from apps.billing.policy import history_withheld_fields
+from apps.catalog.models import Branch, Direction, Level, Room
+from apps.core.money import format_sum
+from apps.groups.models import Group
+from apps.groups.services import enroll, leave, save_group, transfer
+from apps.groups.weekdays import MWF, TTS
+from apps.students.models import Family, Student
+from apps.ui.history import history_entries
+
+D = datetime.date
+T = datetime.time
+SEPTEMBER = D(2026, 9, 1)
+OCTOBER = D(2026, 10, 1)
+PRICE = 690_000
+# The 12 billable lessons of September (Mon/Wed/Fri), then the extra one.
+SEPT_LESSONS = [D(2026, 9, d) for d in (2, 4, 7, 9, 11, 14, 16, 18, 21, 23, 25, 28)]
+EXTRA_LESSON = D(2026, 9, 30)
+MORNING = T(9, 0)
+
+
+# --- fixtures -------------------------------------------------------------------
+
+
+@pytest.fixture
+def world(make_user):
+    branch = Branch.objects.create(name="Сараев")
+    other_branch = Branch.objects.create(name="Чиланзар")
+    direction = Direction.objects.create(name="IELTS")
+    level = Level.objects.create(direction=direction, name="Pre")
+    room = Room.objects.create(branch=branch, name="101", capacity=12)
+    far_room = Room.objects.create(branch=other_branch, name="201", capacity=12)
+    teacher = make_user("aysulu", Role.TEACHER, first_name="Aysulu")
+    other_teacher = make_user("bekzod", Role.TEACHER, first_name="Bekzod")
+    manager = make_user("mgr", Role.MANAGER, first_name="Dilnoza")
+    supporter = make_user("sup", Role.SUPPORTER, first_name="Malika")
+    admin = make_user("boss", Role.ADMIN)
+
+    def make_group(*, teacher=teacher, room=room, weekdays=MWF, start_time=MORNING, price=PRICE):
+        group = Group(
+            direction=direction,
+            level=level,
+            teacher=teacher,
+            room=room,
+            weekdays=weekdays,
+            start_time=start_time,
+            duration_minutes=90,
+            start_date=D(2026, 9, 1),
+            end_date=D(2026, 12, 31),
+            capacity=12,
+            monthly_price=price,
+        )
+        return save_group(group, by=manager)
+
+    group = make_group()
+    attendance.open_month(group, year=2026, month=9, by=manager)
+
+    def student(last="Иванов", *, studied_before=True, family=None):
+        return Student.objects.create(
+            last_name=last, first_name="Тимур", studied_before=studied_before, family=family
+        )
+
+    counter = iter(range(100, 1000))
+
+    def enrol(who, group=group, start=SEPT_LESSONS[0]):
+        return enroll(
+            who, group, contract_number=f"LS-{next(counter)}", start_date=start, by=manager
+        )
+
+    return {
+        "branch": branch,
+        "other_branch": other_branch,
+        "room": room,
+        "far_room": far_room,
+        "teacher": teacher,
+        "other_teacher": other_teacher,
+        "manager": manager,
+        "supporter": supporter,
+        "admin": admin,
+        "group": group,
+        "make_group": make_group,
+        "student": student,
+        "enrol": enrol,
+    }
+
+
+def charge_of(enrollment, month=SEPTEMBER):
+    return Charge.objects.get(enrollment=enrollment, billing_month=month)
+
+
+def charge_one(world, start, *, studied_before=True, last="Иванов"):
+    enrollment = world["enrol"](world["student"](last, studied_before=studied_before), start=start)
+    return services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+
+
+# --- the rule without a database -----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("amount", "rounded"),
+    [
+        (402_500, 400_000),  # SPEC §5.8: 690 / 12 × 7
+        (404_000, 400_000),
+        (405_000, 405_000),
+        (406_000, 410_000),
+        (405_500, 405_000),  # ASSUMPTION(Q-02)
+        (409_999, 410_000),
+        (400_000, 400_000),
+        (690_000, 690_000),
+        (999, 0),
+        (0, 0),
+    ],
+)
+def test_round_sum_follows_spec_examples(amount, rounded):
+    from decimal import Decimal
+
+    assert round_sum(Decimal(amount)) == rounded
+
+
+def test_round_sum_takes_decimal_fractions_without_float():
+    from decimal import Decimal
+
+    assert round_sum(Decimal(690_000) / 12 * 7) == 400_000
+    assert round_sum(Decimal("405999.99")) == 405_000
+
+
+def test_spec_example_690_over_12_times_7():
+    assert month_amount(PRICE, 7) == 400_000
+
+
+@pytest.mark.parametrize(
+    ("passed", "trial", "lessons"),
+    [(0, False, 12), (0, True, 11), (5, False, 7), (4, True, 7), (12, False, 0), (12, True, 0)],
+)
+def test_billable_count(passed, trial, lessons):
+    assert billable_count(passed=passed, trial=trial) == lessons
+
+
+def test_full_month_is_the_price():
+    assert month_amount(PRICE, 12) == PRICE
+
+
+@pytest.mark.parametrize(
+    ("terms", "lessons", "amount"),
+    [
+        (DiscountTerms(percent=15), 12, 590_000),  # 586 500 → 586 → 590
+        (DiscountTerms(percent=20), 12, 550_000),  # 552 000 → 550
+        (DiscountTerms(percent=10), 7, 360_000),  # 402 500 × 0.9 = 362 250 → 360
+        (DiscountTerms(fixed_price=500_000), 12, 500_000),
+        # ASSUMPTION(Q-10): a fixed price is per month, divided in a first month.
+        (DiscountTerms(fixed_price=500_000), 7, 290_000),  # 291 666.67 → 291 → 290
+        (DiscountTerms(percent=100), 12, 0),
+    ],
+)
+def test_discount_applies_before_rounding(terms, lessons, amount):
+    assert month_amount(PRICE, lessons, terms) == amount
+
+
+# --- charges --------------------------------------------------------------------
+
+
+def test_returning_student_full_month(world):
+    charge = charge_one(world, SEPT_LESSONS[0])
+    assert (charge.lessons, charge.trial, charge.amount) == (12, False, PRICE)
+    assert charge.base_price == PRICE and charge.calculated_amount == PRICE
+
+
+def test_new_student_first_lesson_is_a_trial(world):
+    charge = charge_one(world, SEPT_LESSONS[0], studied_before=False)
+    assert (charge.lessons, charge.trial) == (11, True)
+    assert charge.amount == 630_000  # 632 500 → 630 000
+
+
+def test_spec_example_returning_student_after_fifth_lesson(world):
+    """Came after the 5th lesson, studied before: 12 − 5 = 7 lessons."""
+    charge = charge_one(world, SEPT_LESSONS[5])
+    assert (charge.lessons, charge.trial, charge.amount) == (7, False, 400_000)
+
+
+def test_spec_example_new_student_on_fifth_lesson(world):
+    """Came to the 5th lesson, new: the 5th is the trial, pays 6–12 (7 lessons)."""
+    charge = charge_one(world, SEPT_LESSONS[4], studied_before=False)
+    assert (charge.lessons, charge.trial, charge.amount) == (7, True, 400_000)
+
+
+def test_lesson_on_the_start_day_is_not_passed(world):
+    charge = charge_one(world, SEPT_LESSONS[2])
+    assert charge.lessons == 10
+
+
+def test_start_between_lessons_counts_lessons_before(world):
+    charge = charge_one(world, D(2026, 9, 8))  # Tue, after the 3rd lesson
+    assert charge.lessons == 9
+
+
+def test_thirteenth_lesson_is_not_charged(world):
+    """A student whose first lesson is the extra 13th is not charged in September."""
+    enrollment = world["enrol"](world["student"](), start=EXTRA_LESSON)
+    run = services.charge_month(world["group"], billing_month=SEPTEMBER, by=world["manager"])
+    assert run.created == []
+    with pytest.raises(ValidationError) as error:
+        services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert "billing_month" in error.value.message_dict
+
+
+def test_zero_charge_when_trial_is_the_last_billable_lesson(world):
+    charge = charge_one(world, SEPT_LESSONS[-1], studied_before=False)
+    assert (charge.lessons, charge.trial, charge.amount) == (0, True, 0)
+
+
+def test_cancelled_lesson_is_not_counted_as_passed(world):
+    """ASSUMPTION(Q-05): a cancelled lesson frees its place; the 13th becomes billable."""
+    lesson = Lesson.objects.get(group=world["group"], date=SEPT_LESSONS[2])
+    attendance.cancel_lesson(lesson, by=world["manager"])
+    charge = charge_one(world, SEPT_LESSONS[5])
+    assert charge.lessons == 8  # 4 billable lessons passed, not 5
+    assert charge.amount == 460_000
+
+
+def test_lesson_moved_across_the_month_stays_in_its_billing_month(world):
+    """ASSUMPTION(Q-05): the 28.09 lesson moved to 01.10 is ranked by its new day
+    within September's billing month, so 30.09 becomes billable."""
+    lesson = Lesson.objects.get(group=world["group"], date=SEPT_LESSONS[-1])
+    attendance.reschedule_lesson(lesson, rescheduled_to_date=D(2026, 10, 1), by=world["manager"])
+    charge = charge_one(world, EXTRA_LESSON)
+    assert (charge.lessons, charge.amount) == (1, 60_000)  # 57 500 → 60 000
+
+
+def test_month_not_open_is_refused(world):
+    enrollment = world["enrol"](world["student"]())
+    with pytest.raises(ValidationError) as error:
+        services.charge_enrollment(enrollment, billing_month=OCTOBER, by=world["manager"])
+    assert "billing_month" in error.value.message_dict
+    with pytest.raises(ValidationError):
+        services.charge_month(world["group"], billing_month=OCTOBER, by=world["manager"])
+
+
+def test_next_month_is_full_price_without_trial(world):
+    enrollment = world["enrol"](world["student"](studied_before=False), start=SEPT_LESSONS[4])
+    attendance.open_month(world["group"], year=2026, month=10, by=world["manager"])
+    charge = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=world["manager"])
+    assert (charge.lessons, charge.trial, charge.amount) == (12, False, PRICE)
+
+
+def test_charge_month_charges_everyone_once_and_repeats_safely(world):
+    manager = world["manager"]
+    first = world["enrol"](world["student"]("Аа"))
+    second = world["enrol"](world["student"]("Бб", studied_before=False), start=SEPT_LESSONS[4])
+    run = services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    assert {c.enrollment_id for c in run.created} == {first.pk, second.pk}
+    again = services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    assert again.created == [] and again.existing == 2
+    assert Charge.objects.count() == 2
+
+
+def test_rerun_keeps_a_manual_recalculation(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"]())
+    services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    services.recalculate_charge(
+        charge_of(enrollment), amount=100_000, reason="Договорились", by=manager
+    )
+    services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    assert charge_of(enrollment).amount == 100_000
+
+
+def test_one_charge_per_enrollment_and_month(world):
+    enrollment = world["enrol"](world["student"]())
+    services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    with pytest.raises(ValidationError):
+        services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+
+
+def test_trial_is_granted_once_for_two_enrollments_starting_together(world):
+    """ASSUMPTION(Q-06): of two first enrollments on the same day, one has the trial."""
+    manager = world["manager"]
+    other = world["make_group"](weekdays=MWF, start_time=T(14, 0))
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    pupil = world["student"](studied_before=False)
+    a = world["enrol"](pupil)
+    b = world["enrol"](pupil, group=other)
+    services.charge_month(other, billing_month=SEPTEMBER, by=manager)
+    services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    assert [charge_of(a).trial, charge_of(b).trial] == [True, False]
+
+
+def test_second_course_later_has_no_trial(world):
+    manager = world["manager"]
+    other = world["make_group"](weekdays=TTS)
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    pupil = world["student"](studied_before=False)
+    world["enrol"](pupil)
+    later = world["enrol"](pupil, group=other, start=D(2026, 9, 15))
+    charge = services.charge_enrollment(later, billing_month=SEPTEMBER, by=manager)
+    assert charge.trial is False
+
+
+def test_studied_before_means_no_trial(world):
+    assert charge_one(world, SEPT_LESSONS[0], studied_before=True).trial is False
+
+
+def test_transfer_in_the_month_is_left_for_the_manager(world):
+    """ASSUMPTION(Q-09): the old charge stays, the new group's first month is
+    charged only explicitly, and a transfer has no trial."""
+    manager = world["manager"]
+    other = world["make_group"](weekdays=TTS, start_time=T(14, 0))
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    old = world["enrol"](world["student"](studied_before=False))
+    services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    before = charge_of(old).amount
+    new = transfer(old, other, start_date=D(2026, 9, 15), by=manager)
+
+    run = services.charge_month(other, billing_month=SEPTEMBER, by=manager)
+    assert run.created == [] and run.transfers == [new]
+    assert charge_of(old).amount == before
+
+    charge = services.charge_enrollment(new, billing_month=SEPTEMBER, by=manager)
+    assert charge.trial is False
+    attendance.open_month(other, year=2026, month=10, by=manager)
+    run = services.charge_month(other, billing_month=OCTOBER, by=manager)
+    assert [c.amount for c in run.created] == [PRICE]
+
+
+def test_left_mid_month_is_not_reduced(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"]())
+    leave(enrollment, end_date=D(2026, 9, 15), left_reason="Переезд", by=manager)
+    run = services.charge_month(world["group"], billing_month=SEPTEMBER, by=manager)
+    assert [c.amount for c in run.created] == [PRICE]
+
+
+def test_archived_group_is_not_charged(world):
+    group = Group.objects.create(
+        direction=world["group"].direction,
+        level=world["group"].level,
+        teacher=world["other_teacher"],
+        room=world["far_room"],
+        weekdays=MWF,
+        start_time=T(18, 0),
+        start_date=D(2026, 9, 1),
+        capacity=5,
+        monthly_price=PRICE,
+    )
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    group.archive(by=world["manager"])
+    with pytest.raises(ValidationError) as error:
+        services.charge_month(group, billing_month=SEPTEMBER, by=world["manager"])
+    assert "group" in error.value.message_dict
+
+
+def test_discount_is_applied_when_charging(world):
+    enrollment = world["enrol"](world["student"]())
+    services.set_discount(enrollment, kind=DiscountKind.STAFF_RELATIVE, by=world["manager"])
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.discount_kind, charge.discount_percent, charge.amount) == (
+        DiscountKind.STAFF_RELATIVE,
+        20,
+        550_000,
+    )
+
+
+# --- discounts ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra", "percent", "fixed"),
+    [
+        (DiscountKind.FAMILY, {}, 15, None),
+        (DiscountKind.STAFF_RELATIVE, {"percent": 50}, 20, None),
+        (DiscountKind.PERCENT, {"percent": 30, "reason": "Олимпиада"}, 30, None),
+        (
+            DiscountKind.FIXED_PRICE,
+            {"fixed_price": 450_000, "reason": "Старая цена"},
+            None,
+            450_000,
+        ),
+    ],
+)
+def test_each_discount_kind(world, kind, extra, percent, fixed):
+    enrollment = world["enrol"](world["student"]())
+    discount = services.set_discount(enrollment, kind=kind, by=world["manager"], **extra)
+    assert (discount.percent, discount.fixed_price) == (percent, fixed)
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra", "field"),
+    [
+        (DiscountKind.PERCENT, {"reason": "x"}, "percent"),
+        (DiscountKind.PERCENT, {"percent": 10}, "reason"),
+        (DiscountKind.FIXED_PRICE, {"reason": "x"}, "fixed_price"),
+        (DiscountKind.FIXED_PRICE, {"fixed_price": 1, "reason": "  "}, "reason"),
+    ],
+)
+def test_other_discounts_need_their_value_and_a_reason(world, kind, extra, field):
+    enrollment = world["enrol"](world["student"]())
+    with pytest.raises(ValidationError) as error:
+        services.set_discount(enrollment, kind=kind, by=world["manager"], **extra)
+    assert field in error.value.message_dict
+
+
+def test_one_discount_per_enrollment_and_its_history(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"]())
+    services.set_discount(enrollment, kind=DiscountKind.FAMILY, by=manager)
+    services.set_discount(enrollment, kind=DiscountKind.STAFF_RELATIVE, by=manager)
+    assert Discount.objects.filter(enrollment=enrollment).count() == 1
+    discount = Discount.objects.get(enrollment=enrollment)
+    with pytest.raises(ValidationError):
+        Discount(enrollment=enrollment, kind=DiscountKind.FAMILY).full_clean()
+    entries = history_entries(discount)
+    assert len(entries) == 2
+    assert entries[0].action.value == "changed"
+    assert services.remove_discount(enrollment, by=manager) is True
+    assert not Discount.objects.filter(enrollment=enrollment).exists()
+    assert services.remove_discount(enrollment, by=manager) is False
+
+
+def test_new_discount_does_not_change_existing_charges_until_recalculated(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"]())
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    services.set_discount(enrollment, kind=DiscountKind.FAMILY, by=manager)
+    assert charge_of(enrollment).amount == PRICE
+    services.recalculate_charge(charge, amount=None, reason="Скидка 15%", by=manager)
+    charge = charge_of(enrollment)
+    assert (charge.amount, charge.discount_kind) == (590_000, DiscountKind.FAMILY)
+
+
+def test_family_discount_hint_for_a_second_course(world):
+    manager = world["manager"]
+    other = world["make_group"](weekdays=TTS)
+    pupil = world["student"]()
+    first = world["enrol"](pupil)
+    second = world["enrol"](pupil, group=other, start=D(2026, 9, 15))
+    assert not qualifies_for_family_discount(first)
+    assert qualifies_for_family_discount(second)
+    assert family_discount_notice(second, None) == "hint"
+    assert family_discount_notice(first, None) is None
+    discount = services.set_discount(second, kind=DiscountKind.FAMILY, by=manager)
+    assert family_discount_notice(second, discount) is None
+
+
+def test_family_discount_hint_for_a_second_child_and_warning_when_first_leaves(world):
+    manager = world["manager"]
+    family = Family.objects.create(name="Каримовы")
+    elder = world["enrol"](world["student"]("Каримов", family=family))
+    younger = world["enrol"](world["student"]("Каримова", family=family), start=SEPT_LESSONS[3])
+    assert family_discount_notice(younger, None) == "hint"
+    discount = services.set_discount(younger, kind=DiscountKind.FAMILY, by=manager)
+    leave(elder, end_date=D(2026, 9, 20), left_reason="Ушёл", by=manager)
+    assert family_discount_notice(younger, discount) == "warning"
+
+
+def test_unrelated_students_do_not_qualify(world):
+    world["enrol"](world["student"]("Аа"))
+    later = world["enrol"](world["student"]("Бб"), start=SEPT_LESSONS[3])
+    assert family_discount_notice(later, None) is None
+
+
+# --- recalculation --------------------------------------------------------------
+
+
+def test_manual_recalculation_keeps_the_calculated_sum_and_records_history(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"]())
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    services.recalculate_charge(charge, amount=500_000, reason="Болел две недели", by=manager)
+    charge = charge_of(enrollment)
+    assert (charge.amount, charge.calculated_amount, charge.reason) == (
+        500_000,
+        PRICE,
+        "Болел две недели",
+    )
+    assert charge.is_recalculated
+    latest = history_entries(charge)[0]
+    assert latest.actor == manager
+    changes = {c.old: c.new for c in latest.changes}
+    assert changes[format_sum(PRICE)] == format_sum(500_000)
+    assert "Болел две недели" in changes.values()
+
+
+def test_recalculation_needs_a_reason(world):
+    enrollment = world["enrol"](world["student"]())
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    with pytest.raises(ValidationError) as error:
+        services.recalculate_charge(charge, amount=1, reason=" ", by=world["manager"])
+    assert "reason" in error.value.message_dict
+
+
+def test_recalculation_by_rule_uses_the_current_price(world):
+    manager = world["manager"]
+    enrollment = world["enrol"](world["student"]())
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    group = world["group"]
+    group.monthly_price = 720_000
+    save_group(group, by=manager)
+    services.recalculate_charge(charge, amount=None, reason="Новая цена", by=manager)
+    assert charge_of(enrollment).amount == 720_000
+
+
+# --- payments and balance -------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", list(PaymentMethod))
+def test_every_payment_method(world, method):
+    pupil = world["student"]()
+    payment = services.register_payment(
+        pupil, amount=100_000, paid_on=D(2026, 9, 3), method=method, by=world["manager"]
+    )
+    assert (payment.method, payment.received_by) == (method, world["manager"])
+
+
+def test_payment_must_be_positive(world):
+    with pytest.raises(ValidationError) as error:
+        services.register_payment(
+            world["student"](),
+            amount=0,
+            paid_on=D(2026, 9, 3),
+            method=PaymentMethod.CASH,
+            by=world["manager"],
+        )
+    assert "amount" in error.value.message_dict
+
+
+def test_balance_is_payments_minus_charges(world):
+    manager = world["manager"]
+    other = world["make_group"](weekdays=TTS)
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    pupil = world["student"]()
+    a = world["enrol"](pupil)
+    b = world["enrol"](pupil, group=other, start=D(2026, 9, 1))
+    services.charge_enrollment(a, billing_month=SEPTEMBER, by=manager)
+    services.charge_enrollment(b, billing_month=SEPTEMBER, by=manager)
+    for amount in (300_000, 400_000):
+        services.register_payment(
+            pupil, amount=amount, paid_on=D(2026, 9, 5), method=PaymentMethod.CASH, by=manager
+        )
+    cancelled = services.register_payment(
+        pupil, amount=999_000, paid_on=D(2026, 9, 5), method=PaymentMethod.CARD, by=manager
+    )
+    cancelled.archive(by=manager)
+    balance = student_balance(pupil)
+    assert (balance.paid, balance.charged, balance.amount) == (700_000, 2 * PRICE, -680_000)
+    assert balance.is_debt
+    assert with_balance(Student.objects.filter(pk=pupil.pk)).get().balance == -680_000
+
+
+def test_balance_without_rows_is_zero(world):
+    balance = student_balance(world["student"]())
+    assert (balance.amount, balance.is_debt) == (0, False)
+
+
+# --- screens and access ---------------------------------------------------------
+
+
+@pytest.fixture
+def billed(world):
+    """One enrollment charged for September, one payment, one discount."""
+    manager = world["manager"]
+    pupil = world["student"]()
+    enrollment = world["enrol"](pupil)
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    services.set_discount(enrollment, kind=DiscountKind.STAFF_RELATIVE, by=manager)
+    services.register_payment(
+        pupil, amount=123_000, paid_on=D(2026, 9, 3), method=PaymentMethod.CLICK, by=manager
+    )
+    return {**world, "pupil": pupil, "enrollment": enrollment, "charge": charge}
+
+
+def _requests(b):
+    group, enrollment, charge, pupil = b["group"], b["enrollment"], b["charge"], b["pupil"]
+    return {
+        "debtors": ("get", reverse("billing:debtor_list"), {}),
+        "group_charges": ("get", reverse("billing:group_charges", args=[group.pk]), {}),
+        "charge_month": (
+            "post",
+            reverse("billing:group_charge_month", args=[group.pk]),
+            {"billing_month": "2026-09"},
+        ),
+        "charge_one": (
+            "post",
+            reverse("billing:enrollment_charge", args=[enrollment.pk]) + "?month=2026-09",
+            {},
+        ),
+        "discount_form": ("get", reverse("billing:enrollment_discount", args=[enrollment.pk]), {}),
+        "discount_save": (
+            "post",
+            reverse("billing:enrollment_discount", args=[enrollment.pk]),
+            {"kind": DiscountKind.FAMILY},
+        ),
+        "discount_remove": (
+            "post",
+            reverse("billing:enrollment_discount_remove", args=[enrollment.pk]),
+            {},
+        ),
+        "recalc_form": ("get", reverse("billing:charge_recalculate", args=[charge.pk]), {}),
+        "recalc_save": (
+            "post",
+            reverse("billing:charge_recalculate", args=[charge.pk]),
+            {"mode": "manual", "amount": "1 000", "reason": "Тест"},
+        ),
+        "payment_form": ("get", reverse("billing:student_payment", args=[pupil.pk]), {}),
+        "payment_save": (
+            "post",
+            reverse("billing:student_payment", args=[pupil.pk]),
+            {"amount": "50 000", "paid_on": "2026-09-04", "method": "cash"},
+        ),
+    }
+
+
+ACTIONS = [
+    "debtors",
+    "group_charges",
+    "charge_month",
+    "charge_one",
+    "discount_form",
+    "discount_save",
+    "discount_remove",
+    "recalc_form",
+    "recalc_save",
+    "payment_form",
+    "payment_save",
+]
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [("admin", True), ("manager", True), ("teacher", False), ("supporter", False)],
+)
+def test_role_action_matrix(client, billed, role, allowed, action):
+    client.force_login(billed[role])
+    method, path, data = _requests(billed)[action]
+    response = getattr(client, method)(path, data)
+    if allowed:
+        assert response.status_code in (200, 302), response.content[:300]
+    else:
+        assert response.status_code == 403
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_anonymous_goes_to_sign_in(client, billed, action):
+    method, path, data = _requests(billed)[action]
+    response = getattr(client, method)(path, data)
+    assert response.status_code == 302
+    assert reverse("login") in response["Location"]
+
+
+def test_manager_actions_change_data(client, billed):
+    client.force_login(billed["manager"])
+    requests = _requests(billed)
+    for action in ("recalc_save", "payment_save", "discount_save"):
+        method, path, data = requests[action]
+        assert getattr(client, method)(path, data).status_code == 302
+    assert charge_of(billed["enrollment"]).amount == 1_000
+    assert Payment.objects.filter(student=billed["pupil"]).count() == 2
+    assert Discount.objects.get(enrollment=billed["enrollment"]).kind == DiscountKind.FAMILY
+
+
+def test_form_errors_are_shown_next_to_fields(client, billed):
+    client.force_login(billed["manager"])
+    path = reverse("billing:enrollment_discount", args=[billed["enrollment"].pk])
+    response = client.post(path, {"kind": DiscountKind.PERCENT, "percent": "10"})
+    assert response.status_code == 200
+    assert response.context["form"].errors["reason"]
+    path = reverse("billing:charge_recalculate", args=[billed["charge"].pk])
+    response = client.post(path, {"mode": "manual", "reason": "x"})
+    assert response.context["form"].errors["amount"]
+
+
+def test_charge_month_from_the_card_comes_back_with_a_message(client, world):
+    client.force_login(world["manager"])
+    world["enrol"](world["student"]())
+    group = world["group"]
+    response = client.post(
+        reverse("billing:group_charge_month", args=[group.pk]),
+        {"billing_month": "2026-09", "next": group.get_absolute_url()},
+    )
+    assert response["Location"] == group.get_absolute_url()
+    assert Charge.objects.count() == 1
+    response = client.post(
+        reverse("billing:group_charge_month", args=[group.pk]), {"billing_month": "2026-10"}
+    )
+    messages = [str(m) for m in response.wsgi_request._messages]
+    assert any("10.2026" in m for m in messages)
+
+
+def test_bad_month_is_a_400(client, billed):
+    client.force_login(billed["manager"])
+    response = client.get(
+        reverse("billing:group_charges", args=[billed["group"].pk]) + "?month=0001-01"
+    )
+    assert response.status_code == 400
+    response = client.post(
+        reverse("billing:enrollment_charge", args=[billed["enrollment"].pk]) + "?month=zz"
+    )
+    assert response.status_code == 400
+
+
+def test_group_charges_page_lists_charged_and_missing(client, billed):
+    client.force_login(billed["manager"])
+    later = billed["enrol"](billed["student"]("Петров"), start=SEPT_LESSONS[3])
+    response = client.get(
+        reverse("billing:group_charges", args=[billed["group"].pk]) + "?month=2026-09"
+    )
+    content = response.content.decode()
+    assert format_sum(PRICE) in content
+    assert reverse("billing:enrollment_charge", args=[later.pk]) in content
+    assert response.context["table"].missing == 1
+
+
+def test_open_another_teachers_group_is_404_for_manager_scope(client, billed):
+    """Managers see every group; a missing group is a 404."""
+    client.force_login(billed["manager"])
+    assert client.get(reverse("billing:group_charges", args=[999_999])).status_code == 404
+
+
+# --- debtors --------------------------------------------------------------------
+
+
+def _debtor(world, last, *, group=None, paid=0):
+    manager = world["manager"]
+    pupil = world["student"](last)
+    enrollment = world["enrol"](pupil, group=group or world["group"])
+    services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    if paid:
+        services.register_payment(
+            pupil, amount=paid, paid_on=D(2026, 9, 3), method=PaymentMethod.CASH, by=manager
+        )
+    return pupil
+
+
+def _debtor_names(client, query=""):
+    response = client.get(reverse("billing:debtor_list") + query)
+    assert response.status_code == 200
+    return [row["object"].last_name for row in response.context["rows"]]
+
+
+def test_debtors_list_shows_only_debts_largest_first(client, world):
+    client.force_login(world["manager"])
+    _debtor(world, "Мало", paid=600_000)
+    _debtor(world, "Много")
+    _debtor(world, "Ноль", paid=PRICE)
+    _debtor(world, "Переплата", paid=PRICE + 10_000)
+    assert _debtor_names(client) == ["Много", "Мало"]
+    content = client.get(reverse("billing:debtor_list")).content.decode()
+    assert format_sum(PRICE) in content and format_sum(90_000) in content
+
+
+def test_debtor_filters_by_branch_group_and_sum(client, world):
+    manager = world["manager"]
+    client.force_login(manager)
+    far = world["make_group"](room=world["far_room"], teacher=world["other_teacher"])
+    attendance.open_month(far, year=2026, month=9, by=manager)
+    _debtor(world, "Близко", paid=600_000)
+    _debtor(world, "Далеко", group=far)
+    assert _debtor_names(client, f"?branch={world['other_branch'].pk}") == ["Далеко"]
+    assert _debtor_names(client, f"?group={world['group'].pk}") == ["Близко"]
+    assert _debtor_names(client, "?debt=500000") == ["Далеко"]
+    assert _debtor_names(client, "?debt=100000") == ["Далеко"]
+    assert _debtor_names(client, "?debt=3000000") == []
+
+
+def test_group_filter_shows_the_whole_balance(client, world):
+    """The filter chooses the student; the debt is over all their groups."""
+    manager = world["manager"]
+    client.force_login(manager)
+    other = world["make_group"](weekdays=TTS)
+    attendance.open_month(other, year=2026, month=9, by=manager)
+    pupil = _debtor(world, "Двойной")
+    services.charge_enrollment(
+        world["enrol"](pupil, group=other, start=D(2026, 9, 1)),
+        billing_month=SEPTEMBER,
+        by=manager,
+    )
+    response = client.get(reverse("billing:debtor_list") + f"?group={other.pk}")
+    rows = response.context["rows"]
+    assert len(rows) == 1
+    assert rows[0]["cells"][2]["value"] == format_sum(2 * PRICE)
+
+
+def test_debtors_query_count_does_not_grow(client, world):
+    manager = world["manager"]
+    client.force_login(manager)
+    other = world["make_group"](weekdays=TTS, teacher=world["other_teacher"])
+    attendance.open_month(other, year=2026, month=9, by=manager)
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(reverse("billing:debtor_list")).status_code == 200
+        return len(queries)
+
+    _debtor(world, "Один")
+    _debtor(world, "Два", group=other)
+    few = count()
+    for index in range(6):
+        _debtor(world, f"Ещё{index}", group=other if index % 2 else None)
+    assert count() == few
+
+
+def test_group_charges_query_count_does_not_grow(client, world):
+    manager = world["manager"]
+    client.force_login(manager)
+    url = reverse("billing:group_charges", args=[world["group"].pk]) + "?month=2026-09"
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(url).status_code == 200
+        return len(queries)
+
+    _debtor(world, "Один")
+    few = count()
+    for index in range(5):
+        _debtor(world, f"Ещё{index}")
+    assert count() == few
+
+
+# --- leaks ----------------------------------------------------------------------
+
+
+SECRET_SUM = 777_000  # a recalculated sum no screen shows otherwise
+
+
+@pytest.fixture
+def secret(billed):
+    services.recalculate_charge(
+        billed["charge"], amount=SECRET_SUM, reason="Секретная причина", by=billed["manager"]
+    )
+    return billed
+
+
+def _cards(b):
+    return [b["group"].get_absolute_url(), b["pupil"].get_absolute_url()]
+
+
+@pytest.mark.parametrize("role", ["teacher", "supporter"])
+def test_no_money_on_cards_for(client, secret, role):
+    client.force_login(secret[role])
+    for path in _cards(secret):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        content = response.content.decode()
+        assert format_sum(SECRET_SUM) not in content
+        assert format_sum(123_000) not in content
+        assert "Секретная причина" not in content
+        assert "group-billing" not in content and "student-billing" not in content
+        assert "/charges/" not in content and "/payments/" not in content
+        assert "/discount/" not in content
+        subjects = " ".join(entry.subject for entry in response.context["history"])
+        assert str(Charge._meta.verbose_name).capitalize() not in subjects
+        assert str(Payment._meta.verbose_name).capitalize() not in subjects
+        assert str(Discount._meta.verbose_name).capitalize() not in subjects
+
+
+@pytest.mark.parametrize("role", ["admin", "manager"])
+def test_money_on_cards_for(client, secret, role):
+    """Positive control for the leak tests."""
+    client.force_login(secret[role])
+    group_card, student_card = (client.get(p).content.decode() for p in _cards(secret))
+    # The group card shows this month's charges; September's are a click away.
+    assert "group-billing" in group_card
+    assert reverse("billing:group_charges", args=[secret["group"].pk]) in group_card
+    assert "student-billing" in student_card
+    assert format_sum(SECRET_SUM) in student_card and format_sum(123_000) in student_card
+    assert "Секретная причина" in student_card
+
+
+@pytest.mark.parametrize(
+    ("role", "shown"), [("manager", True), ("teacher", False), ("supporter", False)]
+)
+def test_debtors_link_in_header_only_for_money_roles(client, secret, role, shown):
+    client.force_login(secret[role])
+    content = client.get(reverse("students:student_list")).content.decode()
+    assert (reverse("billing:debtor_list") in content) is shown
+
+
+@pytest.mark.parametrize("role", ["teacher", "supporter"])
+def test_regions_and_history_fields_withheld_for(secret, role):
+    user = secret[role]
+    assert group_billing_region(secret["group"], user) is None
+    assert student_billing_region(secret["pupil"], user) is None
+    withheld = history_withheld_fields(user)
+    assert {"amount", "reason"} <= withheld[Charge]
+    assert {"amount", "comment"} <= withheld[Payment]
+    assert {"kind", "percent", "fixed_price"} <= withheld[Discount]
+    entries = history_entries(
+        secret["charge"], *Payment.objects.all(), *Discount.objects.all(), withheld=withheld
+    )
+    shown = " ".join(f"{c.old} {c.new}" for entry in entries for c in entry.changes)
+    assert format_sum(SECRET_SUM) not in shown and "Секретная причина" not in shown
+
+
+def test_regions_for_manager_include_history(secret):
+    region = student_billing_region(secret["pupil"], secret["manager"])
+    assert history_withheld_fields(secret["manager"]) == {}
+    models = {type(record) for record in region.history_records}
+    assert models == {Charge, Discount, Payment}
+    assert region.context["money"].balance.amount == 123_000 - SECRET_SUM
+
+
+def test_student_card_shows_family_hint_to_manager(client, world):
+    client.force_login(world["manager"])
+    other = world["make_group"](weekdays=TTS)
+    pupil = world["student"]()
+    world["enrol"](pupil)
+    second = world["enrol"](pupil, group=other, start=D(2026, 9, 15))
+    content = client.get(pupil.get_absolute_url()).content.decode()
+    assert reverse("billing:enrollment_discount", args=[second.pk]) in content
+    form = client.get(reverse("billing:enrollment_discount", args=[second.pk]))
+    assert form.context["notice"] == "hint"
