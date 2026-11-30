@@ -40,12 +40,12 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 - Роли: ADMIN, MANAGER, TEACHER, SUPPORTER (`apps/accounts/roles.py`).
 - На экранах: класс-секция с `SectionAccessMixin` + `ScreenMixin`: `read_roles`, `write_roles`, `restore_roles` (по умолчанию ADMIN), `scope_queryset` (сужение видимого). Проверки ролей — в Python-хелперах `policy.py`, **не** в шаблонах.
 - Преподаватель видит только свои группы и их учеников (`groups.policy.visible_groups`, `students.policy.visible_students`), **не видит телефонов, денег, номеров договоров**. Скрытые поля истории — `history_withheld_fields`.
-- Цены видят только админ и менеджер (`can_see_price`). Деньги (начисления, скидки, оплаты, баланс, должники) — тоже только они: `apps.billing.policy.can_see_money`, `MONEY_ROLES`; регионы денег для остальных не строятся, поля — в `billing.policy.history_withheld_fields`.
+- Цены и деньги (начисления, скидки, оплаты, баланс, должники) видят только админ и менеджер: одно правило `accounts.roles.MONEY_ROLES` / `can_handle_money`, через него `groups.policy.can_see_price` и `billing.policy.can_see_money`; регионы денег для остальных не строятся, поля — в `billing.policy.history_withheld_fields`.
 
 ## Экраны (общий слой `apps/ui`)
 - Списки: `ArchivableListView` / `FilteredListView` + `Column`, `ListFilter`, `RowAction` (`apps/ui/listing.py`), шаблон `ui/list.html`.
 - Карточки: `ArchivableDetailView` (`ui/detail.html`): сведения, регионы, комментарии, история.
-- Формы: `WriteCreateView` / `WriteUpdateView` (`ui/form.html`), `StyledFormMixin`, `InlineFormsetMixin`.
+- Формы: `WriteCreateView` / `WriteUpdateView` (`ui/form.html`), `StyledFormMixin`, `InlineFormsetMixin`; поля `SumField` (сумма «690 000») и `MonthField` (`YYYY-MM`) — в `apps/ui/forms.py`; годы CRM и `shift_month` — `apps/core/months.py`.
 - Архив/восстановление: `ArchiveView` / `RestoreView` (хуки `archive_record` / `restore_record`).
 - URL'ы набора экранов: `archivable_urls(route, list_view=..., form_class=..., section=..., ...)`.
 - Комментарии: `CommentFeedMixin` + `comment_urls`. История: `history_entries`.
