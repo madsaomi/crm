@@ -7,6 +7,7 @@ urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),
     path("references/", include("apps.catalog.urls")),
     path("staff/", include("apps.staff.urls")),
+    path("schedule/", include("apps.schedule.urls")),
     path("", include("apps.students.urls")),
     path("", include("apps.groups.urls")),
     path("", include("apps.dashboard.urls")),

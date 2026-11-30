@@ -1,0 +1,10 @@
+{% load i18n %}
+{# Sidebar of the "Schedule" section. Param: nav_key — the current item. #}
+<nav aria-label="{% translate 'Schedule' %}">
+  <ul class="space-y-1 text-sm">
+    {% url 'schedule:grid' as url %}{% translate "Grid" as label %}
+    {% include "components/nav_item.html" with key="grid" %}
+    {% url 'schedule:booking_list' as url %}{% translate "Room bookings" as label %}
+    {% include "components/nav_item.html" with key="bookings" %}
+  </ul>
+</nav>

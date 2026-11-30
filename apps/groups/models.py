@@ -1,5 +1,13 @@
-"""Study groups (SPEC §5.4), the schedule-overlap rule (SPEC §5.9) and
-enrollments of students in groups (SPEC §5.5)."""
+"""Study groups (SPEC §5.4), one-off room bookings and the room-overlap
+rules between them (SPEC §5.9), and enrollments of students in groups
+(SPEC §5.5).
+
+Bookings live here rather than in the schedule app because the overlap rule
+runs both ways: a booking may not take a running group's time, and a group
+may not take a future booking's. ``occupancy`` holds both rules and their
+date window; ``apps.groups.services`` runs them
+under the same room lock; the schedule app only reads and calls services.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +19,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
@@ -20,10 +29,10 @@ from apps.core.models import ArchivableQuerySet, AuditedModel, NotArchivedManage
 from apps.core.money import format_sum
 from apps.students.models import Student
 
+from .timespans import MINUTES_PER_DAY, minutes_of
 from .weekdays import ALL_DAYS, Weekday, days_label
 
 DEFAULT_DURATION_MINUTES = 90
-MINUTES_PER_DAY = 24 * 60
 
 
 class GroupStatus(models.TextChoices):
@@ -34,13 +43,29 @@ class GroupStatus(models.TextChoices):
     FINISHED = "finished", _("Finished")
 
 
+class GroupQuerySet(ArchivableQuerySet):
+    def running_on(self, day: datetime.date) -> GroupQuerySet:
+        """Groups whose course is on at ``day``: started, not ended, not
+        finished, not archived (also when called on ``all_objects``)."""
+        return self.filter(
+            Q(end_date__isnull=True) | Q(end_date__gte=day),
+            start_date__lte=day,
+            archived_at__isnull=True,
+        ).exclude(status=GroupStatus.FINISHED)
+
+    def meeting_on_any(self, mask: int) -> GroupQuerySet:
+        """Groups with at least one weekday in ``mask`` (see ``weekdays``)."""
+        return self.annotate(shared_days=F("weekdays").bitand(mask)).filter(shared_days__gt=0)
+
+
 class Group(AuditedModel):
     """A group of students with one teacher, room and weekly time slot.
 
     The name is never typed: it is derived from teacher, level, days and time
     (``"Aysulu · Kids 5-6 · MWF 09:00"``). An individual lesson is a group
     with one seat. ``clean()`` (forms) and ``restore()`` refuse a room or a
-    teacher booked twice at the same time (``schedule_conflicts``).
+    teacher booked twice at the same time (``group_conflicts``), or a future
+    room booking (``booking_conflicts``); the rules are in ``occupancy``.
     """
 
     direction = models.ForeignKey(
@@ -99,6 +124,9 @@ class Group(AuditedModel):
     )
     note = models.TextField(_("note"), blank=True)
 
+    objects = NotArchivedManager.from_queryset(GroupQuerySet)()
+    all_objects = models.Manager.from_queryset(GroupQuerySet)()
+
     history_formatters = {"weekdays": days_label, "monthly_price": format_sum}
 
     class Meta(AuditedModel.Meta):
@@ -143,8 +171,18 @@ class Group(AuditedModel):
 
     @property
     def end_time(self) -> datetime.time:
-        minutes = _minutes(self.start_time) + self.duration_minutes
+        minutes = minutes_of(self.start_time) + self.duration_minutes
         return datetime.time(minutes // 60 % 24, minutes % 60)
+
+    @property
+    def start_minute(self) -> int:
+        """Minutes after midnight the lesson starts."""
+        return minutes_of(self.start_time)
+
+    @property
+    def end_minute(self) -> int:
+        """Minutes after midnight the lesson ends (1440 when it ends at midnight)."""
+        return self.start_minute + self.duration_minutes
 
     @property
     def monthly_price_display(self) -> str:
@@ -185,21 +223,26 @@ class Group(AuditedModel):
         errors = self._field_errors()
         if errors:
             raise ValidationError(errors)
-        self.validate_schedule()
+        self.validate_schedule(today=timezone.localdate())
 
     def validate_restore(self) -> None:
-        self.validate_schedule()
+        self.validate_schedule(today=timezone.localdate())
 
-    def validate_schedule(self) -> None:
-        """``ValidationError`` naming each group that books the same room or
-        teacher at an overlapping time; a finished group books nothing."""
+    def validate_schedule(self, *, today: datetime.date) -> None:
+        """``ValidationError`` naming each group that takes the same room or
+        teacher at an overlapping time (``group_conflicts``) and each booking
+        of the room from ``today`` on that a lesson would run into
+        (``booking_conflicts``); a finished group takes no time."""
+        from . import occupancy  # imports this module
+
         errors: dict[str, list[str]] = {}
-        for other in self.schedule_conflicts():
+        for booking in self.booking_conflicts(today=today):
+            errors.setdefault("room", []).append(
+                gettext("The room is booked on %(booking)s.") % {"booking": booking}
+            )
+        for other in self.group_conflicts():
             if other.room_id == self.room_id:
-                errors.setdefault("room", []).append(
-                    gettext("The room is taken at this time by group “%(group)s”.")
-                    % {"group": other}
-                )
+                errors.setdefault("room", []).append(occupancy.room_taken_message(other))
             if other.teacher_id == self.teacher_id:
                 errors.setdefault("teacher", []).append(
                     gettext("The teacher has group “%(group)s” at this time.") % {"group": other}
@@ -207,45 +250,19 @@ class Group(AuditedModel):
         if errors:
             raise ValidationError(errors)
 
-    def schedule_conflicts(self) -> list[Group]:
-        """Groups (not archived, not finished) sharing this room or teacher on a
-        common weekday, at an overlapping time, within overlapping course dates.
+    def group_conflicts(self) -> list[Group]:
+        """Other groups taking this group's room or teacher at the same time
+        (see ``occupancy.groups_clashing_with_group``)."""
+        from . import occupancy  # imports this module
 
-        Days and dates are compared in the database; times in Python, on the
-        few candidates left (time arithmetic is not portable across databases).
-        """
-        if self.status == GroupStatus.FINISHED or self.is_archived or not self._has_slot():
-            return []
-        candidates = (
-            Group.objects.exclude(status=GroupStatus.FINISHED)
-            .filter(Q(room_id=self.room_id) | Q(teacher_id=self.teacher_id))
-            .annotate(shared_days=F("weekdays").bitand(self.weekdays))
-            .filter(shared_days__gt=0)
-            .filter(Q(end_date__isnull=True) | Q(end_date__gte=self.start_date))
-            .select_related("teacher", "level")
-            .order_by("start_time", "pk")
-        )
-        if self.pk is not None:
-            candidates = candidates.exclude(pk=self.pk)
-        if self.end_date is not None:
-            candidates = candidates.filter(start_date__lte=self.end_date)
-        return [other for other in candidates if self._overlaps_in_time(other)]
+        return occupancy.groups_clashing_with_group(self)
 
-    def _has_slot(self) -> bool:
-        return None not in (
-            self.room_id,
-            self.teacher_id,
-            self.weekdays or None,
-            self.start_time,
-            self.duration_minutes,
-            self.start_date,
-        )
+    def booking_conflicts(self, *, today: datetime.date) -> list[RoomBooking]:
+        """Bookings of the room from ``today`` on that the lessons run into
+        (see ``occupancy.bookings_clashing_with_group``)."""
+        from . import occupancy  # imports this module
 
-    def _overlaps_in_time(self, other: Group) -> bool:
-        start, other_start = _minutes(self.start_time), _minutes(other.start_time)
-        return start < other_start + other.duration_minutes and other_start < (
-            start + self.duration_minutes
-        )
+        return occupancy.bookings_clashing_with_group(self, today=today)
 
     def _field_errors(self) -> dict[str, str]:
         errors: dict[str, str] = {}
@@ -264,14 +281,121 @@ class Group(AuditedModel):
         if (
             self.start_time
             and self.duration_minutes
-            and _minutes(self.start_time) + self.duration_minutes > MINUTES_PER_DAY
+            and minutes_of(self.start_time) + self.duration_minutes > MINUTES_PER_DAY
         ):
             errors["duration_minutes"] = gettext("A lesson must end on the same day.")
         return errors
 
 
-def _minutes(value: datetime.time) -> int:
-    return value.hour * 60 + value.minute
+class RoomBooking(AuditedModel):
+    """A room taken once, on one date, for something other than a group:
+    a parents' meeting, a training (SPEC §5.9).
+
+    A booking from today on may not overlap a running group's lesson or
+    another booking of the room, and groups refuse such bookings in turn; a
+    past booking blocks nothing (``apps.groups.occupancy`` owns these rules).
+    Saved, archived and restored through ``apps.groups.services``
+    (``save_booking`` / ``archive_booking`` / ``restore_booking``), which lock
+    the room row, so the bookings and groups of a room are serialised.
+
+    Its screens (and so its URLs) belong to ``apps.schedule``, which this
+    app does not import: there is no ``get_absolute_url`` here.
+    """
+
+    room = models.ForeignKey(
+        Room, verbose_name=_("room"), on_delete=models.PROTECT, related_name="bookings"
+    )
+    date = models.DateField(_("date"))
+    start_time = models.TimeField(_("start time"))
+    end_time = models.TimeField(_("end time"))
+    reason = models.CharField(
+        _("reason"), max_length=200, help_text=_("E.g. a parents' meeting or a training.")
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("booked by"),
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        editable=False,
+    )
+
+    class Meta(AuditedModel.Meta):
+        verbose_name = _("room booking")
+        verbose_name_plural = _("room bookings")
+        ordering = ["date", "start_time", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_time__gt=F("start_time")), name="room_booking_times_ordered"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="room_booking_has_reason"),
+        ]
+
+    def __str__(self) -> str:
+        # No relations here: the history and the lists name bookings for free.
+        return f"{self.date:%d.%m.%Y} {self.time_label} · {self.reason}"
+
+    @property
+    def time_label(self) -> str:
+        """``14:00–15:30``."""
+        return f"{self.start_time:%H:%M}–{self.end_time:%H:%M}"
+
+    @property
+    def start_minute(self) -> int:
+        return minutes_of(self.start_time)
+
+    @property
+    def end_minute(self) -> int:
+        return minutes_of(self.end_time)
+
+    # --- validation ---------------------------------------------------------
+
+    def clean(self) -> None:
+        super().clean()
+        self.reason = (self.reason or "").strip()
+        errors: dict[str, str] = {}
+        if not self.reason:
+            errors["reason"] = gettext("Say what the room is booked for.")
+        if self.start_time and self.end_time and self.end_time <= self.start_time:
+            errors["end_time"] = gettext("The booking must end after it starts.")
+        if errors:
+            raise ValidationError(errors)
+        self.validate_schedule(today=timezone.localdate())
+
+    def validate_restore(self) -> None:
+        self.validate_schedule(today=timezone.localdate())
+
+    def validate_schedule(self, *, today: datetime.date) -> None:
+        """``ValidationError`` on ``room`` naming each running group
+        (``group_conflicts``) and each other booking (``booking_conflicts``)
+        that takes the room at an overlapping time that day. A booking before
+        ``today`` is history and is never refused."""
+        from . import occupancy  # imports this module
+
+        messages = [
+            occupancy.room_taken_message(group) for group in self.group_conflicts(today=today)
+        ]
+        messages += [
+            gettext("The room is already booked at this time: %(booking)s.") % {"booking": other}
+            for other in self.booking_conflicts(today=today)
+        ]
+        if messages:
+            raise ValidationError({"room": messages})
+
+    def group_conflicts(self, *, today: datetime.date) -> list[Group]:
+        """Groups taking the room at this time that day
+        (see ``occupancy.groups_clashing_with_booking``)."""
+        from . import occupancy  # imports this module
+
+        return occupancy.groups_clashing_with_booking(self, today=today)
+
+    def booking_conflicts(self, *, today: datetime.date) -> list[RoomBooking]:
+        """Other bookings taking the room at this time that day
+        (see ``occupancy.bookings_clashing_with_booking``)."""
+        from . import occupancy  # imports this module
+
+        return occupancy.bookings_clashing_with_booking(self, today=today)
 
 
 def _short_name(user) -> str:

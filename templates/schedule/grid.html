@@ -1,0 +1,104 @@
+{% extends "ui/section.html" %}
+{% load i18n %}
+{# The schedule grid (apps.schedule.views.ScheduleGridView). Every link is a GET query of the same page. #}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title add_url=book_url add_label=book_label %}
+{% include "components/messages.html" %}
+
+<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
+  <input type="hidden" name="mode" value="{{ selection.mode }}">
+  <input type="hidden" name="days" value="{{ selection.day_set.value }}">
+  <input type="hidden" name="layout" value="{{ selection.layout }}">
+  {% if branches %}
+    <div>
+      <label for="schedule-branch" class="field-label">{% translate "Branch" %}</label>
+      <select id="schedule-branch" name="branch" class="input">
+        {% for branch in branches %}
+          <option value="{{ branch.pk }}" {% if branch.pk == selection.branch_id %}selected{% endif %}>{{ branch.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endif %}
+  <div>
+    <label for="schedule-date" class="field-label">{% translate "Date" %}</label>
+    <input id="schedule-date" type="date" name="date" value="{{ selection.date|date:'Y-m-d' }}" class="input">
+  </div>
+  {% if offers_only_mine %}
+    <label class="flex items-center gap-2 py-2">
+      <input type="checkbox" name="mine" value="1" {% if selection.only_mine %}checked{% endif %}>
+      {% translate "Only my groups" %}
+    </label>
+  {% endif %}
+  <button type="submit" class="btn">{% translate "Apply" %}</button>
+  {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+</form>
+
+<div class="mb-4 flex flex-wrap items-center gap-4 text-sm">
+  <nav class="flex items-center gap-2" aria-label="{% translate 'Dates' %}">
+    <a href="{{ selection.previous_query }}" class="btn btn-sm" aria-label="{% translate 'Earlier' %}">←</a>
+    <a href="{{ today_query }}" class="btn btn-sm {% if is_today %}bg-hover font-medium{% endif %}" {% if is_today %}aria-current="date"{% endif %}>{% translate "Today" %}</a>
+    <a href="{{ selection.next_query }}" class="btn btn-sm" aria-label="{% translate 'Later' %}">→</a>
+    <span class="text-muted">{{ selection.date|date:"D, d.m.Y" }}</span>
+  </nav>
+  <nav class="flex flex-wrap items-center gap-1" aria-label="{% translate 'Days' %}">
+    {% for tab in selection.set_tabs %}
+      <a href="{{ tab.query }}" class="rounded px-2 py-1 {% if tab.is_current %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+    {% endfor %}
+    <span class="mx-1 text-muted" aria-hidden="true">|</span>
+    {% for tab in selection.day_tabs %}
+      <a href="{{ tab.query }}" class="rounded px-2 py-1 {% if tab.is_current %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+    {% endfor %}
+  </nav>
+  <nav class="flex items-center gap-1" aria-label="{% translate 'Layout' %}">
+    {% for tab in layout_tabs %}
+      <a href="{{ tab.query }}" class="rounded px-2 py-1 {% if tab.is_current %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+{% if rooms and has_blocks %}
+<div class="card overflow-x-auto">
+  <table class="w-full border-collapse text-left text-sm" id="schedule-grid">
+    <thead class="border-b border-line text-muted">
+      <tr>
+        <th scope="col" class="px-2 py-2 font-medium">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
+        {% for heading in grid.column_headings %}
+          <th scope="col" class="px-2 py-2 font-medium whitespace-nowrap">
+            {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}{{ heading }}{% endif %}
+          </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in grid.rows %}
+        <tr class="border-b border-line">
+          <th scope="row" class="px-2 py-1 align-top font-medium text-muted whitespace-nowrap">
+            {% if grid.spans_rows %}{{ row.heading }}{% else %}{% include "schedule/room_heading.html" with room=row.heading %}{% endif %}
+          </th>
+          {% for cell in row.cells %}
+            <td {% if grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="min-w-32 border-l border-line p-1 align-top">
+              {% if not cell.is_empty %}
+                {% if cell.has_conflict %}<span class="badge badge-alert mb-1 inline-block">{% translate "Overlap" %}</span>{% endif %}
+                <div class="flex flex-col gap-1">
+                  {% for block in cell.items %}{% include "schedule/block.html" %}{% endfor %}
+                </div>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif rooms %}
+  {% translate "No lessons or bookings on this day." as nothing_on %}
+  {% include "components/empty_state.html" with text=nothing_on %}
+{% elif not branches %}
+  {% translate "No branches yet: add a branch and its rooms in the reference data." as no_branches %}
+  {% include "components/empty_state.html" with text=no_branches %}
+{% else %}
+  {% translate "This branch has no rooms yet." as no_rooms %}
+  {% include "components/empty_state.html" with text=no_rooms %}
+{% endif %}
+{% endblock %}

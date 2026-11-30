@@ -970,3 +970,123 @@ msgstr "Ученик в архиве: сначала восстановите е
 
 msgid "The group is in the archive: restore it first."
 msgstr "Группа в архиве: сначала восстановите её."
+
+# --- step 5: schedule grid and room bookings ---
+
+#, python-format
+msgid "The room is booked on %(booking)s."
+msgstr "Кабинет забронирован: %(booking)s."
+
+msgid "date"
+msgstr "дата"
+
+msgid "end time"
+msgstr "время окончания"
+
+msgid "reason"
+msgstr "причина"
+
+msgid "E.g. a parents' meeting or a training."
+msgstr "Например, родительское собрание или тренинг."
+
+msgid "booked by"
+msgstr "кто забронировал"
+
+msgid "room booking"
+msgstr "бронь кабинета"
+
+msgid "room bookings"
+msgstr "брони кабинетов"
+
+msgid "Say what the room is booked for."
+msgstr "Укажите, для чего бронируется кабинет."
+
+msgid "The booking must end after it starts."
+msgstr "Бронь должна заканчиваться позже, чем начинается."
+
+#, python-format
+msgid "The room is already booked at this time: %(booking)s."
+msgstr "Кабинет уже забронирован на это время: %(booking)s."
+
+msgid "The booking is in the archive: restore it first."
+msgstr "Бронь в архиве: сначала восстановите её."
+
+msgid "Schedule"
+msgstr "Расписание"
+
+msgid "Rooms across"
+msgstr "Кабинеты по горизонтали"
+
+msgid "Time across"
+msgstr "Время по горизонтали"
+
+msgid "From today on"
+msgstr "С сегодняшнего дня"
+
+msgid "Today"
+msgstr "Сегодня"
+
+msgid "Past"
+msgstr "Прошедшие"
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Time"
+msgstr "Время"
+
+msgid "Reason"
+msgstr "Причина"
+
+msgid "Booked by"
+msgstr "Кто забронировал"
+
+msgid "No room bookings yet."
+msgstr "Броней кабинетов пока нет."
+
+#, python-format
+msgid "Booking: %(reason)s"
+msgstr "Бронь: %(reason)s"
+
+msgid "Only my groups"
+msgstr "Только мои группы"
+
+msgid "Earlier"
+msgstr "Раньше"
+
+msgid "Later"
+msgstr "Позже"
+
+msgid "Layout"
+msgstr "Вид"
+
+msgid "Room"
+msgstr "Кабинет"
+
+#, python-format
+msgid "seats: %(capacity)s"
+msgstr "мест: %(capacity)s"
+
+msgid "Overlap"
+msgstr "Накладка"
+
+msgid "This branch has no rooms yet."
+msgstr "В этом филиале пока нет кабинетов."
+
+msgid "Grid"
+msgstr "Сетка"
+
+msgid "Room bookings"
+msgstr "Брони кабинетов"
+
+msgid "Book a room"
+msgstr "Забронировать кабинет"
+
+msgid "A room cannot be booked for a past date."
+msgstr "Нельзя забронировать кабинет на прошедшую дату."
+
+msgid "No lessons or bookings on this day."
+msgstr "В этот день занятий и броней нет."
+
+msgid "No branches yet: add a branch and its rooms in the reference data."
+msgstr "Филиалов пока нет: добавьте филиал и его кабинеты в справочниках."
