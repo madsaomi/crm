@@ -1,0 +1,44 @@
+{% load i18n %}
+{# The «Attendance» region of the student card, registered by apps.attendance. #}
+<section id="student-attendance" class="card card-padded" aria-labelledby="student-attendance-title">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="student-attendance-title" class="text-lg font-semibold">{% translate "Attendance" %}</h2>
+    {% if region.marks %}
+      <div class="flex items-center gap-2 text-xs text-muted">
+        <span>{% translate "Present" %}: {{ region.counts.present }}</span>
+        <span>·</span>
+        <span>{% translate "Absent" %}: {{ region.counts.absent }}</span>
+        <span>·</span>
+        <span>{% translate "Excused" %}: {{ region.counts.excused }}</span>
+      </div>
+    {% endif %}
+  </div>
+  {% if region.marks %}
+    <div class="sheet-boxed mt-3">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Date" %}</th>
+            <th scope="col">{% translate "Group" %}</th>
+            <th scope="col">{% translate "Mark" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for mark in region.marks %}
+            <tr>
+              <td class="whitespace-nowrap tabular-nums">{{ mark.lesson.date|date:"d.m.Y" }}</td>
+              <td>{{ mark.lesson.group }}</td>
+              <td>
+                <span class="badge {% if mark.status == 'absent' %}badge-alert{% endif %}">
+                  {{ mark.get_status_display }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">{% translate "No attendance marks yet." %}</p>
+  {% endif %}
+</section>

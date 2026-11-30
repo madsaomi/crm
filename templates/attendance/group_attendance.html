@@ -1,0 +1,115 @@
+{% extends "ui/section.html" %}
+{% load i18n ui %}
+{% block title %}{% translate "Attendance" %} — {{ group }}{% endblock %}
+{% block section_content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <p class="text-sm text-muted">
+      <a href="{{ back_url }}" class="link">{{ group }}</a>
+    </p>
+    <h1 class="text-2xl font-semibold">{% translate "Attendance" %} · {{ month_label }}</h1>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="flex items-center gap-1">
+      <a href="{{ prev_month_url }}" class="btn btn-sm" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" "size-4" %}</a>
+      <span class="px-2 text-sm font-medium tabular-nums">{{ month_label }}</span>
+      <a href="{{ next_month_url }}" class="btn btn-sm" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" "size-4" %}</a>
+    </div>
+    {% if can_manage %}
+      <form method="post" action="{{ open_month_url }}">
+        {% csrf_token %}
+        <input type="hidden" name="month" value="{{ month_str }}">
+        <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if lessons and rows %}
+  <div class="card overflow-hidden">
+    <div class="sheet-frame">
+      <table class="sheet sheet-sticky-col">
+        <thead>
+          <tr>
+            <th scope="col" class="min-w-48">{% translate "Student" %}</th>
+            {% for lesson in lessons %}
+              <th scope="col" class="min-w-28 text-center align-top">
+                <div class="font-medium tabular-nums">{{ lesson.date|date:"d.m" }}</div>
+                <div class="text-xs font-normal text-muted">{{ lesson.date|date:"D" }}</div>
+                {% if lesson.status == "cancelled" %}
+                  <div class="mt-1"><span class="badge badge-alert">{% translate "Cancelled" %}</span></div>
+                {% elif lesson.status == "rescheduled" %}
+                  <div class="mt-1">
+                    <span class="badge" title="{% translate 'Rescheduled' %}">
+                      → {{ lesson.rescheduled_to_date|date:"d.m" }}
+                      {{ lesson.rescheduled_to_time|default:lesson.start_time|time:"H:i" }}
+                    </span>
+                  </div>
+                {% endif %}
+                {% if not lesson.is_billable %}
+                  <div class="mt-1 text-[11px] font-normal text-muted">{% translate "Extra (13th+)" %}</div>
+                {% endif %}
+                {% if can_manage %}
+                  <div class="mt-1.5 flex items-center justify-center gap-1 text-xs font-normal">
+                    {% if lesson.status == "planned" %}
+                      <a href="{% url 'attendance:lesson_reschedule' lesson.pk %}?next={{ request.get_full_path|urlencode }}" class="link">{% translate "Move" %}</a>
+                      <form method="post" action="{% url 'attendance:lesson_cancel' lesson.pk %}" class="inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="text-danger hover:underline">{% translate "Cancel" %}</button>
+                      </form>
+                    {% else %}
+                      <form method="post" action="{% url 'attendance:lesson_restore_planned' lesson.pk %}" class="inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="link">{% translate "Restore" %}</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <th scope="row" class="font-medium whitespace-nowrap">
+                {% if row.student_url %}
+                  <a href="{{ row.student_url }}" class="link">{{ row.student }}</a>
+                {% else %}
+                  {{ row.student }}
+                {% endif %}
+                {% if not row.enrollment.is_active %}
+                  <span class="ml-1 badge">{{ row.enrollment.get_status_display }}</span>
+                {% endif %}
+              </th>
+              {% for cell in row.cells %}
+                {% include "attendance/_cell.html" with lesson=cell.lesson enrollment=cell.enrollment status=cell.status can_mark=cell.can_mark month_str=cell.month_str mark_url=cell.mark_url attendance=cell.attendance %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% elif not lessons %}
+  {% url 'attendance:open_month' group.pk as empty_open_url %}
+  <div class="card card-padded">
+    <p class="text-sm text-muted">
+      {% translate "No lessons have been opened for this month yet." %}
+    </p>
+    {% if can_manage %}
+      <form method="post" action="{{ open_month_url }}" class="mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="month" value="{{ month_str }}">
+        <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>
+      </form>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="card card-padded">
+    <p class="text-sm text-muted">{% translate "There are no enrolled students in this group yet." %}</p>
+  </div>
+{% endif %}
+{% endblock %}

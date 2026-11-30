@@ -10,5 +10,6 @@ urlpatterns = [
     path("schedule/", include("apps.schedule.urls")),
     path("", include("apps.students.urls")),
     path("", include("apps.groups.urls")),
+    path("", include("apps.attendance.urls")),
     path("", include("apps.dashboard.urls")),
 ]
