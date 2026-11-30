@@ -103,6 +103,13 @@ def open_month(group: Group, *, year: int, month: int, by: Actor) -> list[Lesson
         taken = set(
             Lesson.objects.filter(group=locked_group, date__in=dates).values_list("date", flat=True)
         )
+        taken.update(
+            Lesson.objects.filter(
+                group=locked_group,
+                status=LessonStatus.RESCHEDULED,
+                rescheduled_to_date__in=dates,
+            ).values_list("rescheduled_to_date", flat=True)
+        )
         created = [
             Lesson(
                 group=locked_group,

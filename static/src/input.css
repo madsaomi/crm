@@ -214,6 +214,10 @@
   .sheet-frame .sheet thead th {
     @apply sticky top-0 z-10;
   }
+  /* An open column menu must paint above neighboring sticky headers. */
+  .sheet-frame .sheet thead th:has([aria-haspopup="menu"][aria-expanded="true"]) {
+    @apply z-30;
+  }
   .sheet tbody tr:first-child > * {
     @apply border-t-0;
   }
