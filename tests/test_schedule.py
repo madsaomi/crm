@@ -63,6 +63,10 @@ def shown_groups(response) -> list[Group]:
 
 
 def get_grid(client, user, **params):
+    # Pin the date to this week's Monday unless a test chooses one: the default
+    # day set follows the date's weekday (MWF/TTS), so "today" made these tests
+    # pass or fail depending on the day they ran.
+    params.setdefault("date", MONDAY.isoformat())
     client.force_login(user)
     return client.get(GRID, params)
 
@@ -248,9 +252,9 @@ def test_layouts_switch_and_the_choice_is_remembered(world, client):
     response = get_grid(client, world["manager"], layout="times")
     assert response.context["grid"].layout is Layout.TIMES_AS_COLUMNS
     assert 'colspan="3"' in response.content.decode()
-    response = client.get(GRID)
+    response = client.get(GRID, {"date": MONDAY.isoformat()})
     assert response.context["grid"].layout is Layout.TIMES_AS_COLUMNS
-    response = client.get(GRID, {"layout": "rooms"})
+    response = client.get(GRID, {"layout": "rooms", "date": MONDAY.isoformat()})
     assert 'rowspan="3"' in response.content.decode()
 
 
@@ -532,7 +536,8 @@ def test_the_grid_offers_to_book_a_room(world, client):
 
 def test_the_filter_bar_is_a_search_form_with_reset_when_filtered(world, client):
     group(world)
-    html = get_grid(client, world["manager"]).content.decode()
+    client.force_login(world["manager"])
+    html = client.get(GRID).content.decode()  # no parameters at all: nothing to reset
     assert 'role="search"' in html
     assert f'href="{GRID}" class="btn"' not in html
     html = get_grid(client, world["manager"], days="tts").content.decode()
