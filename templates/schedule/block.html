@@ -1,19 +1,20 @@
 {% load i18n %}
 {# One block of the schedule grid. Param: block — a GroupBlock or a BookingBlock. Never a price or students. #}
+{# Colour: .tint-booking for a booking, .tint-<block.tint> (by direction) for a group; the text takes the tint's own dark ink. #}
 {% if block.kind == "booking" %}
-  <div class="rounded border border-line-strong bg-hover px-2 py-1">
+  <div class="grid-block tint-booking">
     <a href="{{ block.url }}" class="link">{% blocktranslate with reason=block.reason %}Booking: {{ reason }}{% endblocktranslate %}</a>
-    <div class="text-xs text-muted">{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
+    <div>{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
   </div>
 {% else %}
-  <div class="rounded border border-line bg-surface px-2 py-1">
+  <div class="grid-block tint-{{ block.tint }}">
     {% if block.url %}
       <a href="{{ block.url }}" class="link">{{ block.teacher }}</a>
     {% else %}
       <span class="font-medium">{{ block.teacher }}</span>
     {% endif %}
-    <div class="text-xs">{{ block.level }}</div>
-    <div class="text-xs text-muted">{{ block.time_label }}{% if block.days_note %} · {{ block.days_note }}{% endif %}</div>
-    <div class="text-xs">{{ block.seats }}{% if block.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</div>
+    <div>{{ block.level }}</div>
+    <div>{{ block.time_label }}{% if block.days_note %} · {{ block.days_note }}{% endif %}</div>
+    <div class="tabular-nums">{{ block.seats }}{% if block.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</div>
   </div>
 {% endif %}

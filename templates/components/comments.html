@@ -1,6 +1,6 @@
 {% load i18n %}
 {# Param: feed — apps.comments.feed.CommentFeed. Re-rendered on its own by the comment endpoints (HTMX), so it reads nothing else from the page. #}
-<section id="comments" class="card p-6" aria-labelledby="comments-title">
+<section id="comments" class="card card-padded" aria-labelledby="comments-title">
   <h2 id="comments-title" class="text-lg font-semibold">{% translate "Comments" %}</h2>
   {% if feed.add_url %}
     <form method="post" action="{{ feed.add_url }}" class="mt-4 space-y-4"
@@ -15,22 +15,25 @@
   {% if feed.items %}
     <ol class="mt-4 divide-y divide-line">
       {% for item in feed.items %}
-        <li class="py-3">
-          <div class="flex items-start justify-between gap-2 text-sm">
-            <p>
-              <span class="font-medium">{{ item.comment.author }}</span>
-              <span class="text-muted">· <time datetime="{{ item.comment.created_at|date:'c' }}">{{ item.comment.created_at|date:"d.m.Y H:i" }}</time></span>
-            </p>
-            {% if item.archive_url %}
-              <form method="post" action="{{ item.archive_url }}"
-                    hx-post="{{ item.archive_url }}" hx-target="#comments" hx-swap="outerHTML"
-                    hx-confirm="{% translate 'Move this comment to the archive?' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-danger btn-sm">{% translate "Archive" %}</button>
-              </form>
-            {% endif %}
+        <li class="flex gap-3 py-3">
+          {% include "components/avatar.html" with person=item.comment.author %}
+          <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2 text-sm">
+              <p>
+                <span class="font-medium">{{ item.comment.author }}</span>
+                <span class="text-muted">· <time datetime="{{ item.comment.created_at|date:'c' }}">{{ item.comment.created_at|date:"d.m.Y H:i" }}</time></span>
+              </p>
+              {% if item.archive_url %}
+                <form method="post" action="{{ item.archive_url }}"
+                      hx-post="{{ item.archive_url }}" hx-target="#comments" hx-swap="outerHTML"
+                      hx-confirm="{% translate 'Move this comment to the archive?' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-danger btn-sm">{% translate "Archive" %}</button>
+                </form>
+              {% endif %}
+            </div>
+            <p class="mt-1 whitespace-pre-line break-words text-sm">{{ item.comment.text }}</p>
           </div>
-          <p class="mt-1 whitespace-pre-line break-words text-sm">{{ item.comment.text }}</p>
         </li>
       {% endfor %}
     </ol>

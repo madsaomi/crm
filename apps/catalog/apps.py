@@ -19,5 +19,6 @@ class CatalogConfig(AppConfig):
                 url_name="catalog:branch_list",
                 roles=BranchListView.read_roles,  # the screen the link opens
                 order=90,
+                icon="books",
             )
         )

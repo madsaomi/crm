@@ -1,29 +1,29 @@
 {% load i18n %}
 {# Param: table — apps.groups.enrollment_table.EnrollmentTable (group card: students; student card: groups; no contract column unless table.show_contract). #}
 {% if table.rows %}
-  <div class="mt-4 overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="border-b border-line text-muted">
+  <div class="sheet-boxed mt-4">
+    <table class="sheet">
+      <thead>
         <tr>
-          <th scope="col" class="py-2 pr-4 font-medium">{{ table.subject_label }}</th>
-          {% if table.show_contract %}<th scope="col" class="py-2 pr-4 font-medium">{% translate "Contract" %}</th>{% endif %}
-          <th scope="col" class="py-2 pr-4 font-medium">{% translate "Dates" %}</th>
-          <th scope="col" class="py-2 pr-4 font-medium">{% translate "Status" %}</th>
-          {% if table.has_actions %}<th scope="col" class="py-2 font-medium"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+          <th scope="col">{{ table.subject_label }}</th>
+          {% if table.show_contract %}<th scope="col">{% translate "Contract" %}</th>{% endif %}
+          <th scope="col">{% translate "Dates" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          {% if table.has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
-      <tbody class="divide-y divide-line">
+      <tbody>
         {% for row in table.rows %}
           <tr class="{% if row.muted %}text-muted{% endif %}">
-            <td class="py-2 pr-4">{% if row.subject_url %}<a href="{{ row.subject_url }}" class="link">{{ row.subject }}</a>{% else %}{{ row.subject }}{% endif %}</td>
-            {% if table.show_contract %}<td class="py-2 pr-4">{{ row.enrollment.contract_number }}</td>{% endif %}
-            <td class="py-2 pr-4 whitespace-nowrap">{{ row.enrollment.start_date|date:"d.m.Y" }} – {{ row.enrollment.end_date|date:"d.m.Y"|default:"…" }}</td>
-            <td class="py-2 pr-4">
+            <td>{% if row.subject_url %}<a href="{{ row.subject_url }}" class="link">{{ row.subject }}</a>{% else %}{{ row.subject }}{% endif %}</td>
+            {% if table.show_contract %}<td>{{ row.enrollment.contract_number }}</td>{% endif %}
+            <td class="whitespace-nowrap">{{ row.enrollment.start_date|date:"d.m.Y" }} – {{ row.enrollment.end_date|date:"d.m.Y"|default:"…" }}</td>
+            <td>
               {{ row.enrollment.get_status_display }}
               {% if row.enrollment.left_reason %}<div class="text-sm text-muted">{{ row.enrollment.left_reason }}</div>{% endif %}
             </td>
             {% if table.has_actions %}
-              <td class="py-2">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
+              <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
             {% endif %}
           </tr>
         {% endfor %}

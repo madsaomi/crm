@@ -18,5 +18,6 @@ class StudentsConfig(AppConfig):
                 url_name="students:student_list",
                 roles=StudentSection.read_roles,
                 order=10,
+                icon="users",
             )
         )

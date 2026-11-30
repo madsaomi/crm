@@ -106,9 +106,6 @@ msgstr "Логин"
 msgid "Password"
 msgstr "Пароль"
 
-msgid "Welcome"
-msgstr "Добро пожаловать"
-
 msgid "Groups, students and payments will appear here."
 msgstr "Здесь появятся группы, ученики и оплаты."
 
@@ -1090,3 +1087,14 @@ msgstr "В этот день занятий и броней нет."
 
 msgid "No branches yet: add a branch and its rooms in the reference data."
 msgstr "Филиалов пока нет: добавьте филиал и его кабинеты в справочниках."
+
+msgid "Sections"
+msgstr "Разделы"
+
+#, python-format
+msgid "Welcome, %(user)s"
+msgstr "Добро пожаловать, %(user)s"
+
+#, python-format
+msgid "%(count)s of %(capacity)s"
+msgstr "%(count)s из %(capacity)s"

@@ -2,8 +2,9 @@
 {% load i18n %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
 {% block content %}
-<div class="card mx-auto mt-16 max-w-sm p-6">
-  <h1 class="mb-4 text-xl font-semibold">{% translate "Sign in" %}</h1>
+<div class="card card-padded mx-auto mt-16 max-w-sm">
+  {% translate "Sign in" as sign_in %}
+  {% include "components/page_header.html" with title=sign_in %}
   {% if form.errors %}
     <p class="mb-4 text-sm text-danger" role="alert">{% translate "Wrong username or password." %}</p>
   {% endif %}

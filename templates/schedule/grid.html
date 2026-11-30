@@ -1,5 +1,5 @@
 {% extends "ui/section.html" %}
-{% load i18n %}
+{% load i18n ui %}
 {# The schedule grid (apps.schedule.views.ScheduleGridView). Every link is a GET query of the same page. #}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
@@ -36,35 +36,35 @@
 
 <div class="mb-4 flex flex-wrap items-center gap-4 text-sm">
   <nav class="flex items-center gap-2" aria-label="{% translate 'Dates' %}">
-    <a href="{{ selection.previous_query }}" class="btn btn-sm" aria-label="{% translate 'Earlier' %}">←</a>
-    <a href="{{ today_query }}" class="btn btn-sm {% if is_today %}bg-hover font-medium{% endif %}" {% if is_today %}aria-current="date"{% endif %}>{% translate "Today" %}</a>
-    <a href="{{ selection.next_query }}" class="btn btn-sm" aria-label="{% translate 'Later' %}">→</a>
+    <a href="{{ selection.previous_query }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Earlier' %}">{% icon "chevron-left" %}</a>
+    <a href="{{ today_query }}" class="btn btn-sm" {% if is_today %}aria-current="date"{% endif %}>{% translate "Today" %}</a>
+    <a href="{{ selection.next_query }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Later' %}">{% icon "chevron-right" %}</a>
     <span class="text-muted">{{ selection.date|date:"D, d.m.Y" }}</span>
   </nav>
   <nav class="flex flex-wrap items-center gap-1" aria-label="{% translate 'Days' %}">
     {% for tab in selection.set_tabs %}
-      <a href="{{ tab.query }}" class="rounded px-2 py-1 {% if tab.is_current %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+      <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
     <span class="mx-1 text-muted" aria-hidden="true">|</span>
     {% for tab in selection.day_tabs %}
-      <a href="{{ tab.query }}" class="rounded px-2 py-1 {% if tab.is_current %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+      <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
   </nav>
   <nav class="flex items-center gap-1" aria-label="{% translate 'Layout' %}">
     {% for tab in layout_tabs %}
-      <a href="{{ tab.query }}" class="rounded px-2 py-1 {% if tab.is_current %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+      <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
   </nav>
 </div>
 
 {% if rooms and has_blocks %}
-<div class="card overflow-x-auto">
-  <table class="w-full border-collapse text-left text-sm" id="schedule-grid">
-    <thead class="border-b border-line text-muted">
+<div class="card sheet-frame">
+  <table class="sheet sheet-sticky-col" id="schedule-grid">
+    <thead>
       <tr>
-        <th scope="col" class="px-2 py-2 font-medium">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
+        <th scope="col">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
         {% for heading in grid.column_headings %}
-          <th scope="col" class="px-2 py-2 font-medium whitespace-nowrap">
+          <th scope="col">
             {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}{{ heading }}{% endif %}
           </th>
         {% endfor %}
@@ -72,14 +72,14 @@
     </thead>
     <tbody>
       {% for row in grid.rows %}
-        <tr class="border-b border-line">
-          <th scope="row" class="px-2 py-1 align-top font-medium text-muted whitespace-nowrap">
+        <tr>
+          <th scope="row" class="align-top font-medium whitespace-nowrap text-ink-soft">
             {% if grid.spans_rows %}{{ row.heading }}{% else %}{% include "schedule/room_heading.html" with room=row.heading %}{% endif %}
           </th>
           {% for cell in row.cells %}
-            <td {% if grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="min-w-32 border-l border-line p-1 align-top">
+            <td {% if grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="min-w-36 p-1 align-top">
               {% if not cell.is_empty %}
-                {% if cell.has_conflict %}<span class="badge badge-alert mb-1 inline-block">{% translate "Overlap" %}</span>{% endif %}
+                {% if cell.has_conflict %}<span class="badge badge-alert mb-1">{% translate "Overlap" %}</span>{% endif %}
                 <div class="flex flex-col gap-1">
                   {% for block in cell.items %}{% include "schedule/block.html" %}{% endfor %}
                 </div>

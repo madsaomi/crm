@@ -1,6 +1,7 @@
-{# Params: url, label, key; compares key with nav_key to mark the current page. #}
+{% load ui %}
+{# Params: url, label, key, icon (optional: a name from static/icons); compares key with nav_key to mark the current page. #}
 <li>
   <a href="{{ url }}"
-     class="block rounded px-3 py-2 {% if key == nav_key %}bg-ink text-white{% else %}hover:bg-hover{% endif %}"
-     {% if key == nav_key %}aria-current="page"{% endif %}>{{ label }}</a>
+     class="nav-link {% if key == nav_key %}nav-link-current{% endif %}"
+     {% if key == nav_key %}aria-current="page"{% endif %}>{% icon icon %}{{ label }}</a>
 </li>

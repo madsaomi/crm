@@ -1,6 +1,6 @@
-// Copies pinned front-end libraries from node_modules into static/vendor so
-// Django serves them locally (no CDN: the CRM runs on an offline network).
-import { copyFileSync, mkdirSync } from "node:fs";
+// Copies pinned front-end libraries from node_modules into static/ so Django
+// serves them locally (no CDN: the CRM runs on an offline network).
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const files = [
   ["node_modules/htmx.org/dist/htmx.min.js", "static/vendor/htmx.min.js"],
@@ -12,3 +12,40 @@ for (const [from, to] of files) {
   copyFileSync(from, to);
   console.log(`copied ${from} -> ${to}`);
 }
+
+// Tabler outline icons, only the ones the templates use: `{% icon "name" %}`
+// (apps/ui/templatetags/ui.py) inlines them. Add a name here before using it.
+const icons = [
+  "book", // textbooks
+  "books", // reference data
+  "building", // branches
+  "calendar-event", // room bookings
+  "calendar-week", // schedule
+  "chevron-left",
+  "chevron-right",
+  "compass", // directions
+  "door", // rooms
+  "id-badge-2", // staff
+  "layout-grid", // schedule grid
+  "logout",
+  "school", // product mark
+  "stairs", // levels
+  "users", // students
+  "users-group", // groups
+];
+
+// The tag sets size, class and aria attributes itself, so the copies keep only
+// the drawing: no width/height/class, no blank lines.
+rmSync("static/icons", { recursive: true, force: true });
+mkdirSync("static/icons", { recursive: true });
+for (const name of icons) {
+  const svg = readFileSync(`node_modules/@tabler/icons/icons/outline/${name}.svg`, "utf8")
+    .replace(/\s+(width|height|class)="[^"]*"/g, "")
+    .replace(/<path stroke="none" d="M0 0h24v24H0z" fill="none" \/>/, "")
+    .replace(/\s*\n\s*/g, " ")
+    .replace(/>\s+</g, "><")
+    .replace(/\s+>/g, ">")
+    .trim();
+  writeFileSync(`static/icons/${name}.svg`, `${svg}\n`);
+}
+console.log(`copied ${icons.length} Tabler icons -> static/icons`);

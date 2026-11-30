@@ -1,6 +1,6 @@
 {% load i18n %}
 {# Param: entries — from apps.ui.history.history_entries (newest first). #}
-<section class="card p-6" aria-labelledby="history-title">
+<section class="card card-padded" aria-labelledby="history-title">
   <h2 id="history-title" class="text-lg font-semibold">{% translate "Change history" %}</h2>
   {% if entries %}
     <ol class="mt-4 divide-y divide-line">

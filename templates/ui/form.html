@@ -3,7 +3,7 @@
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title %}
-<div class="card {% block form_width %}max-w-xl{% endblock %} p-6">
+<div class="card card-padded {% block form_width %}max-w-xl{% endblock %}">
   {% block form_intro %}{% endblock %}
   <form method="post" class="space-y-4" novalidate>
     {% csrf_token %}
