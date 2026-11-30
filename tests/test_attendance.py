@@ -119,6 +119,19 @@ def billable_dates(group, month=COURSE_START):
     ]
 
 
+def test_open_month_keeps_a_day_occupied_by_a_rescheduled_lesson(world, september):
+    group, manager = world["group"], world["manager"]
+    day = D(2026, 10, 2)
+    moved = services.reschedule_lesson(september[-1], rescheduled_to_date=day, by=manager).lesson
+
+    services.open_month(group, year=2026, month=10, by=manager)
+
+    assert list(
+        Lesson.objects.filter(group=group).with_effective_date().filter(effective_on=day)
+    ) == [moved]
+    assert services.open_month(group, year=2026, month=10, by=manager) == []
+
+
 def post_mark(client, group, lesson, enrollment, status, *, htmx=True):
     extra = {"HTTP_HX_REQUEST": "true"} if htmx else {}
     data = {"lesson": lesson.pk, "enrollment": enrollment.pk, "status": status}
@@ -848,6 +861,39 @@ def test_archived_enrollment_with_marks_stays_visible_and_clearable(client, worl
     assert f'id="cell-{enrollment.pk}-{september[0].pk}"' in html
     assert post_mark(client, world["group"], september[0], enrollment, "clear").status_code == 200
     assert not Attendance.objects.filter(lesson=september[0], enrollment=enrollment).exists()
+
+
+def test_a_mark_cannot_be_set_on_an_archived_enrollment_through_the_endpoint(
+    client, world, september
+):
+    # S6-OOD-28 / S6-CA-20: the endpoint resolves archived enrollments (to clear
+    # their marks) but must still refuse to set one.
+    enrollment = world["enrollment"]
+    services.set_attendance(
+        september[0], enrollment, status=AttendanceStatus.PRESENT, by=world["admin"]
+    )
+    enrollment.archive(by=world["admin"])
+    client.force_login(world["manager"])
+
+    response = post_mark(client, world["group"], september[0], enrollment, "absent")
+
+    assert response.status_code == 200
+    assert 'role="alert"' in response.content.decode()
+    mark = Attendance.objects.get(lesson=september[0], enrollment=enrollment)
+    assert mark.status == AttendanceStatus.PRESENT
+
+
+def test_a_mark_cannot_be_set_on_an_archived_enrollment_through_the_service(world, september):
+    # S6-OOD-28 / S6-CA-20
+    enrollment = world["enrollment"]
+    enrollment.archive(by=world["admin"])
+
+    with pytest.raises(ValidationError):
+        services.set_attendance(
+            september[0], enrollment, status=AttendanceStatus.PRESENT, by=world["admin"]
+        )
+
+    assert not Attendance.all_objects.filter(lesson=september[0], enrollment=enrollment).exists()
 
 
 def test_reschedule_refuses_another_lesson_day_and_days_outside_the_course(world, september):
