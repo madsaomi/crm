@@ -60,9 +60,12 @@ class Application(AuditedModel):
     application sets ``status`` to "enrolled" and keeps the enrollment.
     """
 
+    # ASSUMPTION(Q-18): an application always has a student; new students are
+    # created with the usual student form first.
     student = models.ForeignKey(
         Student, verbose_name=_("student"), on_delete=models.PROTECT, related_name="applications"
     )
+    # ASSUMPTION(Q-19): one application is about one direction.
     direction = models.ForeignKey(
         Direction,
         verbose_name=_("direction"),
