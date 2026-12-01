@@ -31,6 +31,7 @@ from apps.groups.models import Enrollment
 from apps.students.models import Student
 
 from .models import ACTIVE_STATUSES, Application, ApplicationStatus
+from .realtime import application_changed
 
 Actor = AbstractBaseUser | None
 
@@ -66,6 +67,7 @@ def save_application(application: Application, *, by: Actor) -> Application:
             application.archived_at, application.archived_by_id = None, None
         application.full_clean()
         application.save_as(by)
+        application_changed(application, by=by)
     return application
 
 
@@ -73,6 +75,8 @@ def archive_application(application: Application, *, by: Actor) -> bool:
     """Move the application to the archive; ``True`` if it changed."""
     with transaction.atomic():
         archived = _lock_one(Application, application.pk).archive(by=by)
+        if archived:
+            application_changed(application, by=by)
     application.refresh_from_db()
     return archived
 
@@ -81,6 +85,8 @@ def restore_application(application: Application, *, by: Actor) -> bool:
     """Bring an archived application back; ``True`` if it changed."""
     with transaction.atomic():
         restored = _lock_one(Application, application.pk).restore(by=by)
+        if restored:
+            application_changed(application, by=by)
     application.refresh_from_db()
     return restored
 
@@ -118,6 +124,7 @@ def mark_enrolled(application: Application, enrollment: Enrollment, *, by: Actor
         locked.enrollment = enrollment
         locked.full_clean()
         locked.save_as(by)
+        application_changed(locked, by=by)
     application.refresh_from_db()
     return locked
 

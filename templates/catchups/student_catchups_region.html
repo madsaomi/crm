@@ -1,6 +1,8 @@
 {% load i18n %}
 {# The «Catch-ups» region of the student card, registered by apps.catchups. #}
-<section id="student-catchups" class="card card-padded" aria-labelledby="student-catchups-title">
+<section id="student-catchups" class="card card-padded" aria-labelledby="student-catchups-title"
+         {% include "ui/live_attrs.html" with fragment="student-catchups" topic=region.topic %}>
+  {% include "ui/live_notice.html" %}
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 id="student-catchups-title" class="text-lg font-semibold">{% translate "Catch-ups" %}</h2>
     {% if region.can_change %}
@@ -49,7 +51,7 @@
                   {% for mark in catchup.missed.all %}{{ mark.lesson.date|date:"d.m" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
                 </td>
                 {% if region.can_change %}
-                  <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+                  <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next record=catchup %}</td>
                 {% endif %}
               </tr>
             {% endwith %}

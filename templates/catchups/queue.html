@@ -28,50 +28,5 @@
   {% if is_filtered %}<a href="{{ reset_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
 </form>
 
-{% if rows %}
-<form method="post" action="{{ assign_url }}">
-  {% csrf_token %}
-  <input type="hidden" name="branch" value="{{ selected_branch }}">
-  <input type="hidden" name="group" value="{{ selected_group }}">
-  <div class="card sheet-frame">
-    <table class="sheet">
-      <thead>
-        <tr>
-          {% if can_change %}<th scope="col" class="w-px"><span class="sr-only">{% translate "Select" %}</span></th>{% endif %}
-          <th scope="col">{% translate "Student" %}</th>
-          <th scope="col">{% translate "Group" %}</th>
-          <th scope="col">{% translate "Lesson" %}</th>
-          <th scope="col">{% translate "Mark" %}</th>
-          <th scope="col">{% translate "Days ago" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-          <tr>
-            {% if can_change %}
-              <td><input type="checkbox" name="missed" value="{{ row.mark.pk }}"
-                         aria-label="{% blocktranslate with student=row.student date=row.lesson.effective_date|date:'d.m' %}Select {{ student }} · {{ date }}{% endblocktranslate %}"></td>
-            {% endif %}
-            <td><a href="{{ row.student.get_absolute_url }}" class="link">{{ row.student }}</a></td>
-            <td>{{ row.group }}</td>
-            <td class="whitespace-nowrap tabular-nums">{{ row.lesson.effective_date|date:"d.m.Y" }}</td>
-            <td>{% include "attendance/_mark.html" with status=row.status %}</td>
-            <td class="tabular-nums">{{ row.days_ago }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% if can_change %}
-    <div class="mt-4">
-      <button type="submit" class="btn btn-primary">{% translate "Schedule a catch-up" %}</button>
-    </div>
-  {% endif %}
-</form>
-{% elif is_filtered %}
-  {% translate "Nothing matches these filters." as nothing_found %}
-  {% include "components/empty_state.html" with text=nothing_found %}
-{% else %}
-  {% include "components/empty_state.html" with text=empty_text %}
-{% endif %}
+{% include "catchups/queue_fragment.html" %}
 {% endblock %}

@@ -59,7 +59,7 @@ from apps.groups.weekdays import from_mask
 
 from .billing import assign_billability
 from .models import Attendance, AttendanceStatus, Lesson, LessonStatus, enrollment_covers
-from .realtime import attendance_changed
+from .realtime import absence_changed, attendance_changed
 
 Actor = AbstractBaseUser | None
 
@@ -320,10 +320,15 @@ def set_attendance(
             .filter(lesson=locked_lesson, enrollment=locked_enrollment)
             .first()
         )
+        missed = (AttendanceStatus.ABSENT, AttendanceStatus.EXCUSED)
+        was_missed = mark is not None and mark.status in missed
+        student_id = locked_enrollment.student_id
         if status is None:
             if mark is not None:
                 mark.archive(by=by)
                 attendance_changed(locked_lesson.group_id, by=by)
+                if was_missed:
+                    absence_changed.send(sender=Attendance, student_id=student_id, by=by)
             return None
         _require_coverage(locked_enrollment, locked_lesson)
         if mark is None:
@@ -335,6 +340,8 @@ def set_attendance(
         mark.full_clean()
         mark.save_as(by)
         attendance_changed(locked_lesson.group_id, by=by)
+        if was_missed or status in missed:
+            absence_changed.send(sender=Attendance, student_id=student_id, by=by)
     return mark
 
 
@@ -349,6 +356,8 @@ def restore_attendance(mark: Attendance, *, by: Actor) -> bool:
     changed = locked.restore(by=by)
     if changed:
         attendance_changed(lesson.group_id, by=by)
+        if locked.status in (AttendanceStatus.ABSENT, AttendanceStatus.EXCUSED):
+            absence_changed.send(sender=Attendance, student_id=enrollment.student_id, by=by)
     return changed
 
 

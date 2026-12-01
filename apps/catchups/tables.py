@@ -24,6 +24,7 @@ MARK_DONE = RowAction(
     label=CatchUpStatus.DONE.label,
     url_for=lambda c: links.mark_done_url(c.pk),
     method="post",
+    versioned=True,
     visible=lambda c, _u: not c.is_archived and c.status == CatchUpStatus.PLANNED,
 )
 
@@ -37,6 +38,7 @@ MARK_NO_SHOW = RowAction(
     label=CatchUpStatus.NO_SHOW.label,
     url_for=lambda c: links.mark_no_show_url(c.pk),
     method="post",
+    versioned=True,
     visible=lambda c, _u: not c.is_archived and c.status == CatchUpStatus.PLANNED,
 )
 

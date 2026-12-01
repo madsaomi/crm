@@ -138,6 +138,7 @@ class RowAction:
     method: Literal["get", "post"] = "get"
     style: str = "btn"
     confirm: Label | None = None
+    versioned: bool = False  # POST the displayed record's version with the action.
     requires: Access = Access.WRITE
     visible: Callable[[Model, AbstractBaseUser], bool] = _always
 

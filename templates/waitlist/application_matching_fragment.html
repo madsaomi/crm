@@ -1,0 +1,50 @@
+{% load i18n %}
+<div id="application-matching" class="space-y-6" {% include "ui/live_attrs.html" with fragment="application-matching" topic=realtime_topic other_topic=matching_topic %}>
+{% include "ui/live_notice.html" %}
+{% if show_matching %}
+<section class="card card-padded" aria-labelledby="application-matching-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="application-matching-title" class="text-lg font-semibold">{% translate "Matching groups" %}</h2>
+    {% if matches %}<span class="text-sm text-muted">{% translate "Groups with a free seat, best first." %}</span>{% endif %}
+  </div>
+  {% if matches %}
+    <div class="sheet-boxed mt-3">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Group" %}</th>
+            <th scope="col">{% translate "Students / seats" %}</th>
+            <th scope="col">{% translate "Days and time" %}</th>
+            <th scope="col">{% translate "Branch" %}</th>
+            <th scope="col">{% translate "Notes" %}</th>
+            {% if can_change %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in matches %}
+            <tr>
+              <td><a href="{{ row.group.get_absolute_url }}" class="link">{{ row.group.name }}</a></td>
+              <td class="whitespace-nowrap">
+                {% include "components/seat_bar.html" with count=row.group.enrolled_count capacity=row.group.capacity is_full=False %}
+              </td>
+              <td class="whitespace-nowrap">{{ row.group.slot_label }}</td>
+              <td>{{ row.group.room }}</td>
+              <td>
+                {% for note in row.notes %}<span class="badge badge-alert mr-1">{{ note }}</span>{% empty %}<span class="badge">{% translate "Fits" %}</span>{% endfor %}
+              </td>
+              {% if can_change %}
+                <td class="w-px whitespace-nowrap">
+                  {% if row.enroll_url %}<a href="{{ row.enroll_url }}" class="btn btn-sm">{% translate "Enroll" %}</a>{% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">{% translate "No group with a free seat fits yet." %}</p>
+  {% endif %}
+</section>
+{% endif %}
+</div>

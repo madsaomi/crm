@@ -14,6 +14,7 @@ class WaitlistConfig(AppConfig):
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.navigation import HeaderLink, register_header_link
 
+        from . import realtime
         from .card_regions import student_applications_region
         from .hooks import mark_application_enrolled
         from .views import ApplicationSection
@@ -38,3 +39,4 @@ class WaitlistConfig(AppConfig):
             )
         )
         register_enrollment_listener(mark_application_enrolled)
+        realtime.register()
