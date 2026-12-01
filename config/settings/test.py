@@ -15,3 +15,6 @@ DATABASES = {"default": env.db("TEST_DATABASE_URL", default=env("DATABASE_URL"))
 INSTALLED_APPS = [*INSTALLED_APPS, "tests.testapp"]
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+REDIS_URL = None
