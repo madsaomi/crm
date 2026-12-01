@@ -16,7 +16,7 @@
       {% for row in rows %}
         <tr class="{% if row.muted %}text-muted{% endif %}">
           {% for cell in row.cells %}
-            <td>{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge {{ cell.badge_style }} ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
+            <td>{% if cell.template_name %}{% include cell.template_name with value=cell.value %}{% elif cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge {{ cell.badge_style }} ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
             <td class="w-px whitespace-nowrap">

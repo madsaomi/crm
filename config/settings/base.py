@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.schedule",
     "apps.dashboard",
     "apps.catchups",
+    "apps.audit",
 ]
 
 MIDDLEWARE = [
@@ -93,6 +94,9 @@ DATABASES = {"default": env.db("DATABASE_URL")}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ["apps.audit.auth.LockoutBackend"]
+LOGIN_FAIL_LIMIT = env.int("LOGIN_FAIL_LIMIT", default=5)
+LOGIN_LOCK_MINUTES = env.int("LOGIN_LOCK_MINUTES", default=15)
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

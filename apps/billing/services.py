@@ -372,6 +372,17 @@ def remove_discount(enrollment: Enrollment, *, by: Actor) -> bool:
         return True
 
 
+@transaction.atomic
+def restore_discount(discount: Discount, *, by: Actor) -> bool:
+    """Restore a discount and notify the affected cards. Locks: enrollment, discount."""
+    enrollment = _lock_enrollment(discount.enrollment_id)
+    locked = Discount.all_objects.select_for_update().get(pk=discount.pk)
+    restored = locked.restore(by=by)
+    if restored:
+        _discount_changed(enrollment, by=by)
+    return restored
+
+
 # --- payments ---------------------------------------------------------------
 
 

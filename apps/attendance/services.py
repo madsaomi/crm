@@ -47,6 +47,7 @@ from typing import NamedTuple
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -243,13 +244,7 @@ def set_attendance(
     A mark is set only on a day the enrollment covers (``enrollment_covers``).
     """
     with transaction.atomic():
-        locked_enrollment = Enrollment.all_objects.select_for_update().get(pk=enrollment.pk)
-        _lock_open_group(locked_enrollment.group_id)
-        locked_lesson = Lesson.all_objects.select_for_update().get(pk=lesson.pk)
-        if locked_lesson.group_id != locked_enrollment.group_id:
-            raise ValidationError({"enrollment": _("The enrollment belongs to another group.")})
-        if locked_lesson.is_archived or locked_lesson.status == LessonStatus.CANCELLED:
-            raise ValidationError({"lesson": _("Cannot mark attendance for a cancelled lesson.")})
+        locked_enrollment, locked_lesson = _lock_mark_context(enrollment.pk, lesson.pk)
         mark = (
             Attendance.objects.select_for_update()
             .filter(lesson=locked_lesson, enrollment=locked_enrollment)
@@ -260,10 +255,7 @@ def set_attendance(
                 mark.archive(by=by)
                 attendance_changed(locked_lesson.group_id, by=by)
             return None
-        if not enrollment_covers(locked_enrollment, locked_lesson.effective_date):
-            raise ValidationError(
-                {"enrollment": _("The student did not study in the group on this day.")}
-            )
+        _require_coverage(locked_enrollment, locked_lesson)
         if mark is None:
             mark = Attendance(lesson=locked_lesson, enrollment=locked_enrollment, status=status)
         elif mark.status == status:
@@ -276,7 +268,61 @@ def set_attendance(
     return mark
 
 
+@transaction.atomic
+def restore_attendance(mark: Attendance, *, by: Actor) -> bool:
+    """Restore a mark only when it can still be entered on the current lesson."""
+    enrollment, lesson = _lock_mark_context(mark.enrollment_id, mark.lesson_id)
+    locked = Attendance.all_objects.select_for_update().get(pk=mark.pk)
+    if not locked.is_archived:
+        return False
+    _require_coverage(enrollment, lesson)
+    changed = locked.restore(by=by)
+    if changed:
+        attendance_changed(lesson.group_id, by=by)
+    return changed
+
+
+@transaction.atomic
+def restore_lesson(lesson: Lesson, *, by: Actor) -> bool:
+    """Restore under the group and month locks, then rank the billable lessons."""
+    group = _lock_open_group(lesson.group_id)
+    locked_month = list(
+        Lesson.all_objects.select_for_update()
+        .filter(group=group, billing_month=lesson.billing_month)
+        .filter(Q(archived_at__isnull=True) | Q(pk=lesson.pk))
+        .order_by("pk")
+    )
+    locked = next((row for row in locked_month if row.pk == lesson.pk), None)
+    if locked is None or not locked.is_archived:
+        return False
+    if locked.status != LessonStatus.CANCELLED:
+        _ensure_day_free(locked)
+    locked.restore(by=by)
+    for changed in assign_billability(locked_month):
+        changed.save_as(by, update_fields=["is_billable", "updated_at"])
+    attendance_changed(group.pk, by=by)
+    return True
+
+
 # --- helpers ----------------------------------------------------------------
+
+
+def _lock_mark_context(enrollment_pk: int, lesson_pk: int) -> tuple[Enrollment, Lesson]:
+    enrollment = Enrollment.all_objects.select_for_update().get(pk=enrollment_pk)
+    _lock_open_group(enrollment.group_id)
+    lesson = Lesson.all_objects.select_for_update().get(pk=lesson_pk)
+    if lesson.group_id != enrollment.group_id:
+        raise ValidationError({"enrollment": _("The enrollment belongs to another group.")})
+    if lesson.is_archived or lesson.status == LessonStatus.CANCELLED:
+        raise ValidationError({"lesson": _("Cannot mark attendance for a cancelled lesson.")})
+    return enrollment, lesson
+
+
+def _require_coverage(enrollment: Enrollment, lesson: Lesson) -> None:
+    if not enrollment_covers(enrollment, lesson.effective_date):
+        raise ValidationError(
+            {"enrollment": _("The student did not study in the group on this day.")}
+        )
 
 
 def _lock_open_group(pk: int) -> Group:

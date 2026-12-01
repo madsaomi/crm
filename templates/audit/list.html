@@ -1,0 +1,23 @@
+{% extends "ui/section.html" %}
+{% load i18n %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title %}
+{% include "components/messages.html" %}
+<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
+  {% for field in filter_form %}
+    {% include "components/form_field.html" with field=field %}
+  {% endfor %}
+  <button type="submit" class="btn">{% translate "Apply" %}</button>
+  {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+</form>
+{% if not filter_form.errors %}
+  {% include "ui/list_rows.html" %}
+  {% if previous_url or next_url %}
+    <nav class="mt-4 flex justify-end gap-2" aria-label="{% translate 'Pages' %}">
+      {% if previous_url %}<a href="{{ previous_url }}" class="btn btn-sm">{% translate "Previous" %}</a>{% endif %}
+      {% if next_url %}<a href="{{ next_url }}" class="btn btn-sm">{% translate "Next" %}</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -6,7 +6,7 @@
   {% translate "Sign in" as sign_in %}
   {% include "components/page_header.html" with title=sign_in %}
   {% if form.errors %}
-    <p class="mb-4 text-sm text-danger" role="alert">{% translate "Wrong username or password." %}</p>
+    <p class="mb-4 text-sm text-danger" role="alert">{% translate "Wrong username or password, or sign-in is temporarily locked." %}</p>
   {% endif %}
   <form method="post" class="space-y-4">
     {% csrf_token %}

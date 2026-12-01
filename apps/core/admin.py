@@ -12,6 +12,8 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from simple_history.admin import SimpleHistoryAdmin
 
+from apps.core.archiving import restore_record
+
 from .versions import VERSION_FIELD, EditVersion, record_version, version_field
 
 
@@ -97,7 +99,7 @@ class AuditedModelAdmin(SimpleHistoryAdmin):
         return obj.archive(by=by)
 
     def _restore_one(self, obj, by) -> bool:
-        return obj.restore(by=by)
+        return restore_record(obj, by=by)
 
     # --- refusals become messages ----------------------------------------
 

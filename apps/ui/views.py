@@ -37,13 +37,15 @@ from django.views.generic.detail import SingleObjectMixin
 
 from apps.accounts.access import RoleRequiredMixin
 from apps.accounts.roles import Role, can_act_as
+from apps.core.archiving import restore_record
 from apps.realtime.topics import topic_for
 
 from .card_regions import card_regions_for
 from .forms import ArchivingInlineFormSet, add_validation_error
 from .history import Withheld, field_names, history_entries
-from .listing import Access, Column, ListFilter, Option, RowAction
+from .listing import Access, Column, ListFilter, Option, RowAction, render_row
 from .routing import screen_url_name
+from .signals import record_viewed
 from .versions import VersionedModelUpdateMixin
 
 ANY_STAFF_ROLE: tuple[Role, ...] = tuple(Role)
@@ -342,22 +344,7 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
         return _("Archived") if getattr(obj, "is_archived", False) else None
 
     def _row(self, obj, columns: Iterable[Column], actions: list[RowAction], user) -> dict:
-        badge = self.get_row_badge(obj)
-        return {
-            "object": obj,
-            "cells": [
-                {
-                    "value": column.render(obj),
-                    "url": column.url(obj),
-                    "badge": column.badge_for(obj),
-                    "badge_style": column.badge_style_for(obj),
-                }
-                for column in columns
-            ],
-            "badge": badge,
-            "muted": badge is not None,
-            "actions": [(a, a.url(obj)) for a in actions if a.visible(obj, user)],
-        }
+        return render_row(obj, columns, actions, user, badge=self.get_row_badge(obj))
 
 
 def _not_archived(obj, user) -> bool:
@@ -435,6 +422,13 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
     template_name = "ui/detail.html"
     show_record_presence = False
     show_live_regions = True
+    audit_views = False
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        response = super().get(request, *args, **kwargs)
+        if self.audit_views and request.method == "GET" and not self.live_target():
+            record_viewed.send(sender=type(self), request=request, record=self.object)
+        return response
 
     def get_queryset(self) -> QuerySet:
         return self.model.all_objects.all()
@@ -667,7 +661,7 @@ class RestoreView(RestoreRequiredMixin, RowActionView):
         return self.model.all_objects.all()
 
     def restore_record(self, obj) -> bool:
-        return obj.restore(by=self.request.user)
+        return restore_record(obj, by=self.request.user)
 
     def perform(self, obj) -> None:
         try:

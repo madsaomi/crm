@@ -20,4 +20,5 @@ urlpatterns = [
         "contracts/<int:pk>/restore/", views.ContractRestoreView.as_view(), name="contract_restore"
     ),
     path("contracts/<int:pk>/scan/", views.ContractScanView.as_view(), name="contract_scan"),
+    path("contracts/<int:pk>/", views.ContractDetailView.as_view(), name="contract_detail"),
 ]

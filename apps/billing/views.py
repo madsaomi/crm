@@ -39,6 +39,7 @@ from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
 from apps.realtime.topics import topic_for
 from apps.students.models import Student
+from apps.ui.exports import ExcelExportMixin
 from apps.ui.forms import add_validation_error
 from apps.ui.listing import Column, ListFilter
 from apps.ui.versions import VersionedFormMixin
@@ -661,7 +662,7 @@ def _debt_label(student: Student) -> str:
     return format_sum(-student.balance)
 
 
-class DebtorListView(BillingSection, FilteredListView):
+class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
     """Students whose balance is below zero, the largest debt first.
 
     The branch and group filters choose students (any of their enrollments);
@@ -670,6 +671,10 @@ class DebtorListView(BillingSection, FilteredListView):
     the «Archived» badge (the shared row badge).
     """
 
+    nav_template = "billing/nav.html"
+    nav_key = "debtors"
+    export_url_name = "billing:debtor_export"
+    export_section = "billing.debtors"
     live_fragments = {"live-list": "ui/list_rows.html"}
     filters = (
         ListFilter(
@@ -715,3 +720,37 @@ class DebtorListView(BillingSection, FilteredListView):
         context["page_title"] = _("Debtors")
         context["realtime_list_topic"] = debtors_topic()
         return context
+
+
+class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
+    model = Payment
+    list_url_name = "billing:payment_list"
+    nav_template = "billing/nav.html"
+    nav_key = "payments"
+    export_url_name = "billing:payment_export"
+    select_related = ("student", "received_by")
+    search_fields = ("student__last_name", "student__first_name", "student__middle_name")
+    filters = (
+        ListFilter(
+            param="method",
+            label=gettext_lazy("Payment method"),
+            lookup="method",
+            choices=lambda user: PaymentMethod.choices,
+        ),
+    )
+    columns = (
+        Column(label=gettext_lazy("Payment date"), value="paid_on"),
+        Column(
+            label=gettext_lazy("Student"),
+            value="student",
+            link=lambda p: p.student.get_absolute_url(),
+        ),
+        Column(label=gettext_lazy("Amount"), value="amount_display"),
+        Column(label=gettext_lazy("Payment method"), value=lambda p: p.get_method_display()),
+        Column(label=gettext_lazy("Received by"), value=lambda p: p.received_by or "—"),
+        Column(label=gettext_lazy("Comment"), value="comment"),
+    )
+    empty_text = gettext_lazy("No payments yet.")
+
+    def get_base_queryset(self):
+        return super().get_base_queryset().order_by("-paid_on", "-pk")

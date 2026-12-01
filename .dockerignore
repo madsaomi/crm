@@ -7,3 +7,6 @@ __pycache__
 .ruff_cache
 staticfiles
 media
+# Local tool folders left by external agents
+.task*-tools/
+.venv-tools/

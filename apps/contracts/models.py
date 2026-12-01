@@ -20,6 +20,7 @@ import os
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
+from django.urls import reverse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
@@ -140,6 +141,9 @@ class Contract(ArchivedWithReason):
 
     def __str__(self) -> str:
         return f"{self.number} · {self.get_status_display()}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("contracts:contract_detail", args=[self.pk])
 
     @property
     def is_signed(self) -> bool:

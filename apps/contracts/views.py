@@ -20,6 +20,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import FormView
@@ -29,6 +30,7 @@ from apps.students.models import Student
 from apps.ui.forms import add_validation_error
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
+    ArchivableDetailView,
     ReadRequiredMixin,
     RestoreView,
     ScreenMixin,
@@ -52,6 +54,31 @@ class ContractsSection(SectionAccessMixin, ScreenMixin):
     read_roles = CONTRACT_ROLES
     write_roles = CONTRACT_ROLES
     restore_roles = RESTORE_ROLES
+    url_prefix = "contracts:contract"
+
+
+class ContractDetailView(ContractsSection, ArchivableDetailView):
+    template_name = "contracts/detail.html"
+    audit_views = True  # ASSUMPTION(Q-24)
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("student")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.live_target():
+            return context
+        # Cancellation is a separate form with a reason and a record version.
+        context["cancel_contract_url"] = context.pop("archive_url")
+        if context["edit_url"]:
+            context["edit_url"] = reverse(
+                self.url_name("update"),
+                args=[self.object.pk],
+                query={"next": self.object.get_absolute_url()},
+            )
+        if self.object.scan:
+            context["scan_url"] = reverse("contracts:contract_scan", args=[self.object.pk])
+        return context
 
 
 def _back(request: HttpRequest, fallback: str) -> str:

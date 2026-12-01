@@ -33,6 +33,7 @@ from apps.core.versions import EditVersion
 from apps.students.models import Student
 from apps.students.policy import can_see_contacts, visible_students
 from apps.students.search import student_search_condition
+from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
@@ -118,7 +119,8 @@ def _slot(group: Group) -> str:
     return f"{group.days_label} {group.start_time:%H:%M}–{group.end_time:%H:%M}"
 
 
-class GroupListView(GroupSection, ArchivableListView):
+class GroupListView(ExcelExportMixin, GroupSection, ArchivableListView):
+    export_url_name = "groups:group_export"
     select_related = GROUP_RELATIONS
     filters = (
         ListFilter(
