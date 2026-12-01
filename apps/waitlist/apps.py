@@ -1,0 +1,40 @@
+from django.apps import AppConfig
+from django.utils.translation import gettext_lazy as _
+
+
+class WaitlistConfig(AppConfig):
+    name = "apps.waitlist"
+    verbose_name = _("Applications")
+
+    def ready(self) -> None:
+        # Students, groups and the header do not import this app: it plugs
+        # into them (a card region, a header link, an enrollment listener).
+        from apps.groups.events import register_enrollment_listener
+        from apps.students.models import Student
+        from apps.ui.card_regions import CardRegion, register_card_region
+        from apps.ui.navigation import HeaderLink, register_header_link
+
+        from .card_regions import student_applications_region
+        from .hooks import mark_application_enrolled
+        from .views import ApplicationSection
+
+        register_header_link(
+            HeaderLink(
+                key=ApplicationSection.section_key,
+                label=_("Applications"),
+                url_name="waitlist:application_list",
+                roles=ApplicationSection.read_roles,
+                order=25,
+                icon="clipboard-list",
+            )
+        )
+        register_card_region(
+            CardRegion(
+                key="applications",
+                model=Student,
+                template_name="waitlist/student_applications_region.html",
+                build=student_applications_region,
+                order=15,
+            )
+        )
+        register_enrollment_listener(mark_application_enrolled)

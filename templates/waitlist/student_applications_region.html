@@ -1,0 +1,36 @@
+{% load i18n %}
+{# The «Applications» region of the student card, registered by apps.waitlist (administrators, managers, supporters). Params: region.applications, region.create_url. #}
+<section id="student-applications" class="card card-padded" aria-labelledby="student-applications-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="student-applications-title" class="text-lg font-semibold">{% translate "Applications" %}</h2>
+    {% if region.create_url %}<a href="{{ region.create_url }}" class="btn btn-sm">{% translate "New application" %}</a>{% endif %}
+  </div>
+  {% if region.applications %}
+    <div class="sheet-boxed mt-3">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Direction · level" %}</th>
+            <th scope="col">{% translate "Preferences" %}</th>
+            <th scope="col">{% translate "Test results" %}</th>
+            <th scope="col">{% translate "Status" %}</th>
+            <th scope="col">{% translate "Date" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for application in region.applications %}
+            <tr>
+              <td><a href="{{ application.get_absolute_url }}" class="link">{{ application.direction_level_label }}</a></td>
+              <td>{{ application.preferences_label }}</td>
+              <td>{{ application.scores_label }}</td>
+              <td><span class="badge{% if application.status == 'declined' %} badge-alert{% endif %}">{{ application.get_status_display }}</span></td>
+              <td class="whitespace-nowrap tabular-nums">{{ application.created_at|date:"d.m.Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">{% translate "No applications yet." %}</p>
+  {% endif %}
+</section>

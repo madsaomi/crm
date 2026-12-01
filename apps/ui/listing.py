@@ -39,13 +39,16 @@ class Column:
 
     ``badge``, when given, takes the row object and returns the label of a
     pill shown after the value (``"No seats"`` on a full group), or ``None``.
-    Unlike the row badge it does not mute the row.
+    Unlike the row badge it does not mute the row. ``badge_style`` names the
+    pill's extra classes (``"badge-alert"`` for something to act on; the
+    default when a badge is shown).
     """
 
     label: Label
     value: str | Callable[[Any], Any]
     link: Callable[[Any], str | None] | None = None
     badge: Callable[[Any], Label | None] | None = None
+    badge_style: Callable[[Any], str] | None = None
 
     def render(self, obj: Model) -> Any:
         if callable(self.value):
@@ -57,6 +60,9 @@ class Column:
 
     def badge_for(self, obj: Model) -> Label | None:
         return self.badge(obj) if self.badge else None
+
+    def badge_style_for(self, obj: Model) -> str:
+        return self.badge_style(obj) if self.badge_style else "badge-alert"
 
 
 @dataclass(frozen=True, kw_only=True)

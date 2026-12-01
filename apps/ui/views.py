@@ -316,6 +316,7 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
                     "value": column.render(obj),
                     "url": column.url(obj),
                     "badge": column.badge_for(obj),
+                    "badge_style": column.badge_style_for(obj),
                 }
                 for column in columns
             ],

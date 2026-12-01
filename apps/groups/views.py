@@ -48,6 +48,7 @@ from apps.ui.views import (
 
 from . import services
 from .enrollment_table import group_enrollments_table
+from .events import notify_enrolled
 from .forms import EnrollForm, LeaveForm, TransferForm
 from .models import Enrollment, Group, GroupStatus
 from .policy import can_see_price, history_withheld_fields, visible_groups
@@ -325,7 +326,16 @@ class EnrollView(GroupChildFormView):
     def get_initial(self) -> dict[str, Any]:
         group = self.group
         first_lesson = group.next_lesson_on_or_after(timezone.localdate())
-        return {"start_date": first_lesson or group.start_date}
+        initial: dict[str, Any] = {"start_date": first_lesson or group.start_date}
+        # A link from an application puts the student in (the list still works).
+        raw_student = self.request.GET.get("student", "")
+        try:
+            student_pk = int(raw_student)
+        except (TypeError, ValueError):
+            student_pk = None
+        if student_pk and self.student_choices().filter(pk=student_pk).exists():
+            initial["student"] = student_pk
+        return initial
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
@@ -344,7 +354,7 @@ class EnrollView(GroupChildFormView):
 
     def save_forms(self, form: EnrollForm) -> Enrollment:
         data = form.cleaned_data
-        return services.enroll(
+        enrollment = services.enroll(
             data["student"],
             self.group,
             contract_number=data["contract_number"],
@@ -352,6 +362,10 @@ class EnrollView(GroupChildFormView):
             textbook_given=data["textbook_given"],
             by=self.request.user,
         )
+        # Other apps may follow the enrollment (the waitlist marks its
+        # application enrolled); they are told, not imported.
+        notify_enrolled(self.request, enrollment)
+        return enrollment
 
 
 class TransferView(EnrollmentChildMixin, GroupChildFormView):

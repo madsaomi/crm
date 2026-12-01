@@ -42,6 +42,12 @@ class ContactKind(models.TextChoices):
     OTHER = "other", _("Other")
 
 
+# The order in which a student's numbers are tried: the student, the parents,
+# then the rest by kind (``Student.primary_contact``).
+_CALL_ORDER = {ContactKind.OWN: 0, ContactKind.MOTHER: 1, ContactKind.FATHER: 2}
+_OTHER_RANK = 3
+
+
 class Family(AuditedModel):
     """Students of one family (siblings); the basis of the family discount."""
 
@@ -140,6 +146,24 @@ class Student(AuditedModel):
         if self.family_id is None:
             return Student.objects.none()
         return Student.objects.filter(family_id=self.family_id).exclude(pk=self.pk)
+
+    @property
+    def primary_contact(self) -> Contact | None:
+        """The number to call first: the student's own, then mother, father,
+        then the rest by kind; ``None`` without contacts.
+
+        Reads ``contacts`` as they are (prefetched lists are reused), so a list
+        may call it for every row without extra queries.
+        """
+        return min(
+            self.contacts.all(),
+            key=lambda contact: (
+                _CALL_ORDER.get(contact.kind, _OTHER_RANK),
+                contact.kind,
+                contact.pk,
+            ),
+            default=None,
+        )
 
 
 class Contact(AuditedModel):

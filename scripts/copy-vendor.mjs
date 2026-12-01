@@ -24,6 +24,7 @@ const icons = [
   "calendar-week", // schedule
   "chevron-left",
   "chevron-right",
+  "clipboard-list", // applications (waitlist)
   "compass", // directions
   "dots", // a column's actions menu (attendance sheet)
   "door", // rooms
