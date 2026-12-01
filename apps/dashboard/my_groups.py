@@ -17,14 +17,20 @@ from collections import Counter
 from dataclasses import dataclass
 
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.db.models import Case, Count, Exists, F, OuterRef, Q, QuerySet, When
+from django.db.models import Count, Exists, F, OuterRef, QuerySet
 from django.db.models.expressions import Window
 from django.db.models.functions import RowNumber
 
 from apps.accounts.roles import Role, can_act_as, is_admin
-from apps.attendance.models import Attendance, AttendanceStatus, Lesson, LessonStatus
+from apps.attendance.models import (
+    Attendance,
+    AttendanceStatus,
+    Lesson,
+    LessonStatus,
+    effective_date_expr,
+    effective_time_expr,
+)
 from apps.billing.balances import with_balance
-from apps.billing.policy import can_see_money
 from apps.groups.models import Enrollment, Group, GroupStatus
 from apps.groups.policy import visible_groups
 from apps.groups.seats import is_full, seats_label, with_enrolled_count
@@ -47,6 +53,12 @@ def shows_all_groups_by_default(user: AbstractBaseUser) -> bool:
     return is_admin(user)
 
 
+def wants_all_groups(user: AbstractBaseUser, requested: bool) -> bool:
+    """The one place deciding between «My groups» and every group: administrators
+    always see all, a manager when they asked for it (``?all=1``)."""
+    return shows_all_groups_by_default(user) or requested
+
+
 def can_toggle_all_groups(user: AbstractBaseUser) -> bool:
     return can_see_my_groups(user) and not shows_all_groups_by_default(user)
 
@@ -56,8 +68,8 @@ class GroupRow:
     group: Group
     seats: str
     is_full: bool
-    debtors: int | None  # None: the reader may not see money
-    absent_in_a_row: int
+    debtors: int
+    absences_in_a_row_count: int
     month_unopened: bool
     # Contracts without a signature: arrives with task 08 (contracts); no model yet.
     unsigned_contracts: int | None = None
@@ -67,21 +79,24 @@ def my_groups_rows(
     user: AbstractBaseUser, *, today: datetime.date, everyone: bool
 ) -> list[GroupRow]:
     """Rows for ``user``: their own groups, or every group when ``everyone``
-    (administrators always)."""
+    (decided by ``wants_all_groups``).
+
+    Only managers and administrators get rows, and both handle money
+    (``MONEY_ROLES``), so the debtors column needs no separate money check."""
     if not can_see_my_groups(user):
         return []
     month = today.replace(day=1)
-    groups = list(_groups(user, month, everyone=everyone or shows_all_groups_by_default(user)))
+    groups = list(_groups(user, month, everyone=everyone))
     ids = [group.pk for group in groups]
-    debtors = _debtors_by_group(ids) if can_see_money(user) else None
+    debtors = _debtors_by_group(ids)
     absences = _absences_by_group(ids)
     return [
         GroupRow(
             group=group,
             seats=seats_label(group),
             is_full=is_full(group),
-            debtors=None if debtors is None else debtors.get(group.pk, 0),
-            absent_in_a_row=absences.get(group.pk, 0),
+            debtors=debtors.get(group.pk, 0),
+            absences_in_a_row_count=absences.get(group.pk, 0),
             month_unopened=_overlaps(group, month) and not group.has_month_lessons,
         )
         for group in groups
@@ -92,6 +107,8 @@ def _groups(user: AbstractBaseUser, month: datetime.date, *, everyone: bool) -> 
     queryset = visible_groups(Group.objects.all(), user).exclude(status=GroupStatus.FINISHED)
     if not everyone:
         queryset = queryset.filter(responsible_manager=user)
+    # A month with only cancelled lessons counts as opened: the manager did
+    # open it (cancelling is a later decision about single lessons).
     opened = Lesson.objects.filter(group=OuterRef("pk"), billing_month=month)
     return (
         with_enrolled_count(queryset)
@@ -103,7 +120,13 @@ def _groups(user: AbstractBaseUser, month: datetime.date, *, everyone: bool) -> 
 
 def _overlaps(group: Group, month: datetime.date) -> bool:
     """Whether the course runs in ``month`` (a group that has not started or
-    has ended cannot have lessons to open)."""
+    has ended cannot have lessons to open).
+
+    Inclusive at both ends: a course ending on the 1st or starting on the last
+    day still has a lesson day in the month. A group whose weekdays give no
+    lesson in the month anyway (a course of a few days) is still flagged:
+    ``open_month`` refuses an empty month and says why.
+    """
     next_month = (month.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
     return group.start_date < next_month and (group.end_date is None or group.end_date >= month)
 
@@ -130,23 +153,6 @@ def _absences_by_group(group_ids: list[int]) -> dict[int, int]:
     Marks are ranked per enrollment by the day and time the lesson took place
     (a rescheduled lesson: its new day); cancelled lessons carry no marks.
     """
-    lesson = "lesson__"
-    on_day = Case(
-        When(
-            Q(**{lesson + "status": LessonStatus.RESCHEDULED})
-            & Q(**{lesson + "rescheduled_to_date__isnull": False}),
-            then=F(lesson + "rescheduled_to_date"),
-        ),
-        default=F(lesson + "date"),
-    )
-    at_time = Case(
-        When(
-            Q(**{lesson + "status": LessonStatus.RESCHEDULED})
-            & Q(**{lesson + "rescheduled_to_time__isnull": False}),
-            then=F(lesson + "rescheduled_to_time"),
-        ),
-        default=F(lesson + "start_time"),
-    )
     latest = (
         Attendance.objects.filter(
             enrollment__in=Enrollment.objects.active().filter(group__in=group_ids),
@@ -157,7 +163,11 @@ def _absences_by_group(group_ids: list[int]) -> dict[int, int]:
             recency=Window(
                 RowNumber(),
                 partition_by=F("enrollment_id"),
-                order_by=[on_day.desc(), at_time.desc(), F("lesson_id").desc()],
+                order_by=[
+                    effective_date_expr("lesson__").desc(),
+                    effective_time_expr("lesson__").desc(),
+                    F("lesson_id").desc(),
+                ],
             )
         )
         .filter(recency__lte=ABSENCES_IN_A_ROW)

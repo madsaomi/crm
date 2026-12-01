@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 13:56+0500\n"
+"POT-Creation-Date: 2026-12-01 14:03+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -97,109 +97,109 @@ msgctxt "lesson status"
 msgid "Rescheduled"
 msgstr "Перенесено"
 
-#: apps/attendance/models.py:94 apps/groups/models.py:133
+#: apps/attendance/models.py:102 apps/groups/models.py:133
 #: apps/groups/models.py:443
 msgid "group"
 msgstr "группа"
 
-#: apps/attendance/models.py:96 apps/billing/models.py:245
+#: apps/attendance/models.py:104 apps/billing/models.py:245
 #: apps/groups/models.py:308
 msgid "date"
 msgstr "дата"
 
-#: apps/attendance/models.py:97 apps/groups/models.py:97
+#: apps/attendance/models.py:105 apps/groups/models.py:97
 #: apps/groups/models.py:309
 msgid "start time"
 msgstr "время начала"
 
-#: apps/attendance/models.py:99 apps/groups/models.py:99
+#: apps/attendance/models.py:107 apps/groups/models.py:99
 msgid "duration, minutes"
 msgstr "длительность, минут"
 
-#: apps/attendance/models.py:104 apps/attendance/models.py:218
+#: apps/attendance/models.py:112 apps/attendance/models.py:226
 #: apps/groups/models.py:115 apps/groups/models.py:453
 msgid "status"
 msgstr "статус"
 
-#: apps/attendance/models.py:106
+#: apps/attendance/models.py:114
 msgid "rescheduled to date"
 msgstr "перенесено на дату"
 
-#: apps/attendance/models.py:107
+#: apps/attendance/models.py:115
 msgid "rescheduled to time"
 msgstr "перенесено на время"
 
-#: apps/attendance/models.py:110 apps/billing/models.py:164
+#: apps/attendance/models.py:118 apps/billing/models.py:164
 msgid "billing month"
 msgstr "расчётный месяц"
 
-#: apps/attendance/models.py:112
+#: apps/attendance/models.py:120
 msgid "billable"
 msgstr "оплачиваемое"
 
-#: apps/attendance/models.py:118 apps/attendance/models.py:210
+#: apps/attendance/models.py:126 apps/attendance/models.py:218
 msgid "lesson"
 msgstr "занятие"
 
-#: apps/attendance/models.py:119
+#: apps/attendance/models.py:127
 msgid "lessons"
 msgstr "занятия"
 
-#: apps/attendance/models.py:126
+#: apps/attendance/models.py:134
 msgid "A lesson for this group on this date already exists."
 msgstr "Занятие для этой группы на эту дату уже существует."
 
-#: apps/attendance/models.py:158
+#: apps/attendance/models.py:166
 msgid "Specify the new date for the lesson."
 msgstr "Укажите новую дату занятия."
 
-#: apps/attendance/models.py:166
+#: apps/attendance/models.py:174
 msgid "Choose a new date or time for the lesson."
 msgstr "Выберите новую дату или время для занятия."
 
-#: apps/attendance/models.py:182
+#: apps/attendance/models.py:190
 #, python-format
 msgid "The course runs %(start)s – %(end)s."
 msgstr "Курс идёт %(start)s – %(end)s."
 
-#: apps/attendance/models.py:201
+#: apps/attendance/models.py:209
 msgctxt "attendance status"
 msgid "Present"
 msgstr "Был"
 
-#: apps/attendance/models.py:202
+#: apps/attendance/models.py:210
 msgctxt "attendance status"
 msgid "Absent"
 msgstr "Не был"
 
-#: apps/attendance/models.py:203
+#: apps/attendance/models.py:211
 msgctxt "attendance status"
 msgid "Excused"
 msgstr "Отпросился"
 
-#: apps/attendance/models.py:214 apps/billing/models.py:63
+#: apps/attendance/models.py:222 apps/billing/models.py:63
 #: apps/billing/models.py:162 apps/groups/models.py:475
 msgid "enrollment"
 msgstr "зачисление"
 
-#: apps/attendance/models.py:219 apps/groups/models.py:125
+#: apps/attendance/models.py:227 apps/groups/models.py:125
 #: apps/students/models.py:51 apps/students/models.py:102
 msgid "note"
 msgstr "заметка"
 
-#: apps/attendance/models.py:222
+#: apps/attendance/models.py:230
 msgid "attendance"
 msgstr "посещаемость"
 
-#: apps/attendance/models.py:223
+#: apps/attendance/models.py:231
 msgid "attendances"
 msgstr "посещаемость"
 
-#: apps/attendance/models.py:230
+#: apps/attendance/models.py:238
 msgid "Attendance for this student at this lesson is already marked."
 msgstr "Посещаемость для этого ученика на этом занятии уже отмечена."
 
-#: apps/attendance/models.py:245 apps/attendance/services.py:240
+#: apps/attendance/models.py:253 apps/attendance/services.py:240
 msgid "The enrollment belongs to another group."
 msgstr "Зачисление относится к другой группе."
 
@@ -1051,11 +1051,11 @@ msgstr "Выберите дату с %(first)s по %(last)s год."
 msgid "Dashboard"
 msgstr "Главная"
 
-#: apps/dashboard/views.py:34 templates/dashboard/_my_groups_toggle.html:5
+#: apps/dashboard/views.py:31 templates/dashboard/_my_groups_toggle.html:5
 msgid "All groups"
 msgstr "Все группы"
 
-#: apps/dashboard/views.py:34 apps/groups/views.py:136
+#: apps/dashboard/views.py:31 apps/groups/views.py:136
 #: templates/dashboard/_my_groups_toggle.html:4
 msgid "My groups"
 msgstr "Мои группы"
@@ -2264,15 +2264,19 @@ msgstr "Месяц не открыт"
 msgid "Contracts without a signature"
 msgstr "Договоры без подписи"
 
-#: templates/dashboard/_my_groups.html:25
+#: templates/dashboard/_my_groups.html:23
 msgid "Not opened"
 msgstr "Не открыт"
 
-#: templates/dashboard/_my_groups.html:34
+#: templates/dashboard/_my_groups.html:26
+msgid "Will appear with contracts"
+msgstr "Появится с договорами"
+
+#: templates/dashboard/_my_groups.html:36
 msgid "No groups are running."
 msgstr "Нет групп в работе."
 
-#: templates/dashboard/_my_groups.html:37
+#: templates/dashboard/_my_groups.html:39
 msgid "You are not responsible for any running group."
 msgstr "Вы не ведёте ни одной группы в работе."
 

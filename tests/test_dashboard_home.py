@@ -6,6 +6,7 @@ with the number of groups.
 """
 
 import datetime
+import re
 
 import pytest
 from django.db import connection
@@ -18,7 +19,7 @@ from apps.attendance.models import AttendanceStatus, Lesson
 from apps.billing import services as billing
 from apps.billing.models import PaymentMethod
 from apps.catalog.models import Branch, Direction, Level, Room
-from apps.dashboard.my_groups import my_groups_rows
+from apps.dashboard.my_groups import my_groups_rows, wants_all_groups
 from apps.groups.models import Group, GroupStatus
 from apps.groups.services import enroll, leave, save_group
 from apps.groups.weekdays import MWF
@@ -108,7 +109,9 @@ def world(make_user):
 
 
 def rows(world, user=None, *, everyone=False):
-    return my_groups_rows(user or world["manager"], today=TODAY, everyone=everyone)
+    """Rows as the view builds them: ``wants_all_groups`` decides «everyone»."""
+    user = user or world["manager"]
+    return my_groups_rows(user, today=TODAY, everyone=wants_all_groups(user, everyone))
 
 
 def row_of(world, group, **kwargs):
@@ -183,7 +186,7 @@ def test_absences_in_a_row_use_the_last_two_marks(world):
     gone = world["enrol"](grp, "Ушёл")
     world["mark"](gone, ABSENT, ABSENT)
     leave(gone, end_date=D(2026, 9, 28), left_reason="moved", by=world["manager"])
-    assert row_of(world, grp).absent_in_a_row == 2
+    assert row_of(world, grp).absences_in_a_row_count == 2
 
 
 def test_absences_follow_the_day_a_rescheduled_lesson_took_place(world):
@@ -197,7 +200,7 @@ def test_absences_follow_the_day_a_rescheduled_lesson_took_place(world):
     for day, status in marks:
         attendance.set_attendance(lessons[day], enrollment, status=status, by=world["manager"])
     # Latest two by the day they took place: 29.09 (absent) and 07.09 (absent).
-    assert row_of(world, grp).absent_in_a_row == 1
+    assert row_of(world, grp).absences_in_a_row_count == 1
 
 
 def test_month_not_opened(world):
@@ -241,6 +244,9 @@ def test_admin_sees_all_groups_by_default(world):
     mine = world["group"](hour=9)
     other = world["group"](hour=11, manager=world["other_manager"])
     assert {r.group.pk for r in rows(world, world["admin"])} == {mine.pk, other.pk}
+    assert wants_all_groups(world["admin"], False)
+    assert not wants_all_groups(world["manager"], False)
+    assert wants_all_groups(world["manager"], True)
 
 
 def test_page_for_manager_and_toggle(client, world):
@@ -327,3 +333,112 @@ def test_query_count_does_not_grow_with_groups(client, world):
 
     assert len(rows(world, everyone=True)) == 6
     assert many == one
+
+
+# --- review 07b, round 1 ---------------------------------------------------------------
+
+
+def _lesson(grp, day):
+    return Lesson.objects.get(group=grp, date=day)
+
+
+def test_cancelling_the_latest_present_mark_exposes_the_absences_before_it_S7b_01(world):
+    grp = world["group"]()
+    enrollment = world["enrol"](grp)
+    world["mark"](enrollment, ABSENT, ABSENT, PRESENT)
+    attendance.cancel_lesson(_lesson(grp, D(2026, 9, 7)), by=world["manager"])
+    assert row_of(world, grp).absences_in_a_row_count == 1
+
+
+def test_same_day_lessons_are_ordered_by_their_time_S7b_01(world):
+    """A lesson moved onto 07.09 at 07:00 is earlier than the 09:00 lesson of that day."""
+    grp = world["group"]()
+    enrollment = world["enrol"](grp)
+    early = _lesson(grp, D(2026, 9, 9))
+    Lesson.objects.filter(pk=early.pk).update(
+        status="rescheduled",
+        rescheduled_to_date=D(2026, 9, 7),
+        rescheduled_to_time=datetime.time(7, 0),
+    )
+    marks = (
+        (D(2026, 9, 7), ABSENT),  # 09:00
+        (D(2026, 9, 9), PRESENT),  # now 07.09 07:00, created later than the 09:00 lesson
+        (D(2026, 9, 11), ABSENT),
+    )
+    for day, status in marks:
+        attendance.set_attendance(_lesson(grp, day), enrollment, status=status, by=world["manager"])
+    # Latest two: 11.09 and the 09:00 lesson of 07.09, both absent. Ordering the
+    # tie by lesson id instead of time would pick the 07:00 «present» mark.
+    assert row_of(world, grp).absences_in_a_row_count == 1
+
+
+def test_archived_lesson_with_marks_is_ignored_S7b_01(world):
+    grp = world["group"]()
+    enrollment = world["enrol"](grp)
+    world["mark"](enrollment, ABSENT, ABSENT, PRESENT)
+    assert row_of(world, grp).absences_in_a_row_count == 0
+    assert _lesson(grp, D(2026, 9, 7)).archive(by=world["manager"])
+    assert row_of(world, grp).absences_in_a_row_count == 1
+
+
+def test_course_ending_on_the_first_and_starting_on_the_last_day_are_flagged_S7b_02(world):
+    ends_on_first = world["group"](
+        hour=9, open_month=False, start_date=D(2026, 8, 3), end_date=D(2026, 9, 1)
+    )
+    starts_on_last = world["group"](
+        hour=11, open_month=False, start_date=D(2026, 9, 30), end_date=D(2026, 12, 31)
+    )
+    ended_before = world["group"](
+        hour=13, open_month=False, start_date=D(2026, 6, 1), end_date=D(2026, 8, 31)
+    )
+    starts_after = world["group"](hour=15, open_month=False, start_date=D(2026, 10, 1))
+    assert row_of(world, ends_on_first).month_unopened
+    assert row_of(world, starts_on_last).month_unopened
+    assert not row_of(world, ended_before).month_unopened
+    assert not row_of(world, starts_after).month_unopened
+
+
+def test_month_with_only_cancelled_lessons_counts_as_opened_S7b_02(world):
+    grp = world["group"]()
+    for lesson in Lesson.objects.filter(group=grp):
+        attendance.cancel_lesson(lesson, by=world["manager"])
+    assert not row_of(world, grp).month_unopened
+
+
+def test_archived_lessons_do_not_open_the_month_S7b_02(world):
+    grp = world["group"]()
+    for lesson in Lesson.objects.filter(group=grp):
+        lesson.archive(by=world["manager"])
+    assert row_of(world, grp).month_unopened
+
+
+def _h1(content):
+    return re.search(r"<h1[^>]*>\s*(.*?)\s*</h1>", content, re.S).group(1)
+
+
+def test_title_switches_between_my_groups_and_all_groups_S7b_03(client, world):
+    world["group"]()
+    client.force_login(world["manager"])
+    assert _h1(client.get(reverse("dashboard:home")).content.decode()) == "Мои группы"
+    assert _h1(client.get(reverse("dashboard:home"), {"all": "1"}).content.decode()) == "Все группы"
+    client.force_login(world["admin"])
+    assert _h1(client.get(reverse("dashboard:home")).content.decode()) == "Все группы"
+
+
+def test_empty_state_texts_S7b_03(client, world):
+    client.force_login(world["other_manager"])
+    content = client.get(reverse("dashboard:home")).content.decode()
+    assert "Вы не ведёте ни одной группы в работе." in content
+    content = client.get(reverse("dashboard:home"), {"all": "1"}).content.decode()
+    assert "Нет групп в работе." in content
+    client.force_login(world["admin"])
+    content = client.get(reverse("dashboard:home")).content.decode()
+    assert "Нет групп в работе." in content
+    assert "Вы не ведёте" not in content
+
+
+def test_contracts_column_says_it_is_not_counted_yet_S7b_06(client, world):
+    world["group"]()
+    client.force_login(world["manager"])
+    content = client.get(reverse("dashboard:home")).content.decode()
+    assert "Появится с договорами" in content

@@ -1,5 +1,5 @@
 {% load i18n %}
-{# Params: rows — apps.dashboard.my_groups.GroupRow list; show_debtors — money column (managers and administrators only). #}
+{# Params: rows — apps.dashboard.my_groups.GroupRow list; built only for managers and administrators, who handle money, so the debtors column is always shown. #}
 {% if rows %}
 <div class="card sheet-frame">
   <table class="sheet">
@@ -7,7 +7,7 @@
       <tr>
         <th scope="col">{% translate "Group" %}</th>
         <th scope="col">{% translate "Students / seats" %}</th>
-        {% if show_debtors %}<th scope="col" class="sheet-num">{% translate "Debtors" %}</th>{% endif %}
+        <th scope="col" class="sheet-num">{% translate "Debtors" %}</th>
         <th scope="col" class="sheet-num">{% translate "Absences in a row" %}</th>
         <th scope="col">{% translate "Month not opened" %}</th>
         <th scope="col" class="sheet-num">{% translate "Contracts without a signature" %}</th>
@@ -18,13 +18,15 @@
         <tr>
           <td><a href="{{ row.group.get_absolute_url }}" class="link">{{ row.group.name }}</a></td>
           <td>{{ row.seats }}{% if row.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</td>
-          {% if show_debtors %}
-            <td class="sheet-num">{% if row.debtors %}<span class="badge badge-alert">{{ row.debtors }}</span>{% else %}—{% endif %}</td>
-          {% endif %}
-          <td class="sheet-num">{% if row.absent_in_a_row %}<span class="badge badge-alert">{{ row.absent_in_a_row }}</span>{% else %}—{% endif %}</td>
+          <td class="sheet-num">{% if row.debtors %}<span class="badge badge-alert">{{ row.debtors }}</span>{% else %}—{% endif %}</td>
+          <td class="sheet-num">{% if row.absences_in_a_row_count %}<span class="badge badge-alert">{{ row.absences_in_a_row_count }}</span>{% else %}—{% endif %}</td>
           <td>{% if row.month_unopened %}<span class="badge badge-alert">{% translate "Not opened" %}</span>{% else %}—{% endif %}</td>
-          {# Task 08 (contracts) fills this in; there is no contract status to count yet. #}
-          <td class="sheet-num">—</td>
+          {# Task 08 (contracts) fills row.unsigned_contracts; until then it is None, and «—» must not read as «none». #}
+          <td class="sheet-num">
+            {% if row.unsigned_contracts is None %}<span class="text-muted" title="{% translate 'Will appear with contracts' %}">—<span class="sr-only"> {% translate "Will appear with contracts" %}</span></span>
+            {% elif row.unsigned_contracts %}<span class="badge badge-alert">{{ row.unsigned_contracts }}</span>
+            {% else %}—{% endif %}
+          </td>
         </tr>
       {% endfor %}
     </tbody>
