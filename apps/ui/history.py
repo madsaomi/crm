@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.utils import formats, timezone
 from django.utils.text import capfirst
@@ -47,6 +48,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
 BOOKKEEPING_FIELDS = frozenset({"created_at", "updated_at", "archived_at", "archived_by"})
+SECRET_FIELDS = frozenset({"password"})
 EMPTY = "—"
 
 RelatedRows = dict[type[models.Model], dict[Any, models.Model]]
@@ -84,6 +86,7 @@ class HistoryEntry:
     action: Action
     subject: str  # what changed: "Contact · Mother: 93 485 60 80"
     changes: tuple[FieldChange, ...]
+    record_label: str
 
     @property
     def action_label(self) -> str:
@@ -128,15 +131,8 @@ def history_entries(
         # know at all: its subject ("Contract · LS-101") would leak on its own.
         if not _hidden_entirely(model, withheld.get(model, frozenset()))
     }
-    related = _load_related(versions)
-    formatter = _ValueFormatter(related)
-    entries = [
-        entry
-        for model, model_versions in versions.items()
-        for entry in _model_entries(
-            model, model_versions, formatter, related, withheld.get(model, frozenset())
-        )
-    ]
+    pairs = {model: list(_version_pairs(model, rows)) for model, rows in versions.items()}
+    entries = list(describe_versions(pairs, withheld).values())
     # Each record's versions come oldest first; a stable sort then a reversal
     # keeps versions saved within the same clock tick in the right order.
     entries.sort(key=lambda entry: entry.at)
@@ -145,7 +141,7 @@ def history_entries(
 
 
 def shown_fields(model: type[models.Model]) -> list[models.Field]:
-    hidden = BOOKKEEPING_FIELDS | set(getattr(model, "history_hidden_fields", ()))
+    hidden = BOOKKEEPING_FIELDS | SECRET_FIELDS | set(getattr(model, "history_hidden_fields", ()))
     return [
         field
         for field in model._meta.concrete_fields
@@ -157,6 +153,77 @@ def _hidden_entirely(model: type[models.Model], withheld: frozenset[str]) -> boo
     """Whether ``withheld`` covers every field the history would show: then not
     even the entry's subject may be shown."""
     return bool(withheld) and all(field.name in withheld for field in shown_fields(model))
+
+
+def historical_fields(model: type[models.Model], withheld: Collection[str]) -> list[models.Field]:
+    """Visible fields that simple-history actually stores for this model."""
+    stored = {field.attname for field in model.history.model._meta.concrete_fields}
+    return [
+        field
+        for field in shown_fields(model)
+        if field.name not in withheld and field.attname in stored
+    ]
+
+
+def historical_relations(model: type[models.Model], withheld: Collection[str]):
+    """Snapshot managers and target key fields for tracked many-to-many fields."""
+    history_model = model.history.model
+    hidden = set(getattr(model, "history_hidden_fields", ())) | set(withheld)
+    return [
+        (field, getattr(history_model, field.name), f"{field.m2m_reverse_field_name()}_id")
+        for field in history_model._history_m2m_fields
+        if field.name not in hidden
+    ]
+
+
+def describe_versions(
+    pairs: Mapping[type[models.Model], Sequence[tuple[Any, Any]]],
+    withheld: Withheld,
+) -> dict[tuple[type[models.Model], int], HistoryEntry]:
+    """Describe selected versions with their actual predecessors, loaded by the caller."""
+    related = _load_related(
+        {
+            model: [row for pair in rows for row in pair if row is not None]
+            for model, rows in pairs.items()
+        }
+    )
+    formatter = _ValueFormatter(related)
+    entries = {}
+    for model, rows in pairs.items():
+        hidden = withheld.get(model, ())
+        fields = historical_fields(model, hidden)
+        relations = tuple(_relation_snapshots(model, rows, hidden))
+        for version, previous in rows:
+            entry = _entry(model, version, previous, fields, formatter, related, relations)
+            if entry is not None:
+                entries[model, version.history_id] = entry
+    return entries
+
+
+def _relation_snapshots(model, pairs, withheld):
+    ids = {row.history_id for pair in pairs for row in pair if row is not None}
+    for field, manager, target in historical_relations(model, withheld):
+        members = defaultdict(set)
+        for history_id, key in manager.filter(history_id__in=ids).values_list("history_id", target):
+            members[history_id].add(key)
+        related = field.related_model._base_manager.select_related().in_bulk(
+            {key for values in members.values() for key in values}
+        )
+        labels = {
+            history_id: ", ".join(sorted(str(related.get(key, f"#{key}")) for key in keys))
+            for history_id, keys in members.items()
+        }
+        yield capfirst(field.verbose_name), members, labels
+
+
+def _relation_changes(version, previous, relations):
+    current_id = version.history_id
+    prior_id = previous.history_id if previous is not None else None
+    return [
+        FieldChange(label, labels.get(prior_id, EMPTY), labels.get(current_id, EMPTY))
+        for label, members, labels in relations
+        if members.get(prior_id, set()) != members.get(current_id, set())
+    ]
 
 
 def _foreign_keys(model: type[models.Model]) -> list[models.Field]:
@@ -193,45 +260,52 @@ def _load_related(versions: dict[type[models.Model], list[Any]]) -> RelatedRows:
     }
 
 
-def _subject(model: type[models.Model], version, related: RelatedRows) -> str:
-    custom = getattr(model, "history_subject", None)
-    if custom is not None:
-        return custom(version)
+def _record_label(model: type[models.Model], version, related: RelatedRows) -> str:
     instance = version.instance
     for field in _foreign_keys(model):
         row = related.get(field.related_model, {}).get(getattr(instance, field.attname))
         if row is not None:
             field.set_cached_value(instance, row)
-    return f"{capfirst(model._meta.verbose_name)} · {instance}"
+    try:
+        return str(instance)
+    except ObjectDoesNotExist:
+        return f"#{instance.pk}"
 
 
-def _model_entries(
-    model: type[models.Model],
-    versions: Iterable[Any],
-    formatter: _ValueFormatter,
-    related: RelatedRows,
-    withheld: frozenset[str],
-) -> Iterator[HistoryEntry]:
-    """Entries for ``model``'s versions, walked row by row."""
+def _version_pairs(model: type[models.Model], versions: Iterable[Any]) -> Iterator[tuple[Any, Any]]:
+    """Each version and its preceding version of the same record."""
     pk_name = model._meta.pk.attname
-    fields = [field for field in shown_fields(model) if field.name not in withheld]
-    custom = getattr(model, "history_formatters", {})
     previous = None
     for version in versions:
         if previous is not None and getattr(previous, pk_name) != getattr(version, pk_name):
             previous = None  # the next row's history starts
-        tracked = [f for f in fields if hasattr(version, f.attname)]
-        action, changes = _describe(version, previous, tracked, formatter, custom)
+        yield version, previous
         previous = version
-        if action is None:
-            continue
-        yield HistoryEntry(
-            at=version.history_date,
-            actor=version.history_user,
-            action=action,
-            subject=_subject(model, version, related),
-            changes=tuple(changes),
-        )
+
+
+def _entry(model, version, previous, fields, formatter, related, relations) -> HistoryEntry | None:
+    custom = getattr(model, "history_formatters", {})
+    action, changes = _describe(version, previous, fields, formatter, custom)
+    if action is not Action.DELETED:
+        changes.extend(_relation_changes(version, previous, relations))
+        if action is None and changes:
+            action = Action.CHANGED
+    if action is None:
+        return None
+    custom_subject = getattr(model, "history_subject", None)
+    if custom_subject is None:
+        label = _record_label(model, version, related)
+        subject = f"{capfirst(model._meta.verbose_name)} · {label}"
+    else:
+        subject = label = custom_subject(version)
+    return HistoryEntry(
+        at=version.history_date,
+        actor=version.history_user,
+        action=action,
+        subject=subject,
+        changes=tuple(changes),
+        record_label=label,
+    )
 
 
 def _describe(

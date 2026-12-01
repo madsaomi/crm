@@ -3234,3 +3234,84 @@ msgstr "Просмотр"
 #: apps/accounts/forms.py templates/registration/login.html
 msgid "Wrong username or password, or sign-in is temporarily locked."
 msgstr "Неверный логин или пароль, либо вход временно заблокирован."
+
+#: apps/audit/journal.py
+msgid "Sign-in and sign-out"
+msgstr "Вход и выход"
+
+#: apps/audit/forms.py apps/audit/views.py
+msgid "Section"
+msgstr "Раздел"
+
+#: apps/audit/forms.py
+msgid "From date"
+msgstr "Дата с"
+
+#: apps/audit/forms.py
+msgid "To date"
+msgstr "Дата по"
+
+#: apps/audit/forms.py
+msgid "The end date cannot be before the start date."
+msgstr "Дата окончания не может быть раньше даты начала."
+
+#: apps/audit/forms.py apps/audit/views.py
+msgid "Action"
+msgstr "Действие"
+
+#: apps/audit/views.py
+msgid "Unlock sign-in"
+msgstr "Снять блокировку"
+
+#: apps/audit/views.py
+msgid "Unlock sign-in for this username?"
+msgstr "Снять блокировку входа для этого логина?"
+
+#: apps/audit/views.py
+msgid "There are no entries for these dates."
+msgstr "За эти даты записей нет."
+
+#: apps/audit/views.py
+msgid "When"
+msgstr "Когда"
+
+#: apps/audit/views.py
+msgid "Record"
+msgstr "Запись"
+
+#: apps/audit/views.py templates/audit/nav.html
+msgid "Trash"
+msgstr "Корзина"
+
+#: apps/audit/views.py
+msgid "The trash is empty."
+msgstr "Корзина пуста."
+
+#: apps/audit/views.py
+msgid "Restore this record from the archive?"
+msgstr "Восстановить эту запись из архива?"
+
+#: apps/audit/views.py
+msgid "Sign-in unlocked."
+msgstr "Блокировка входа снята."
+
+#: templates/audit/journal_details.html
+msgid "More changes"
+msgstr "Ещё изменения"
+
+#: templates/audit/journal_details.html
+#, python-format
+msgid "Rows: %(count)s"
+msgstr "Строк: %(count)s"
+
+#: templates/ui/list_header_actions.html
+msgid "Export to Excel"
+msgstr "Экспорт в Excel"
+
+#: apps/billing/views.py
+msgid "Payment date"
+msgstr "Дата оплаты"
+
+#: apps/billing/views.py
+msgid "Amount"
+msgstr "Сумма"

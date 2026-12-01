@@ -7,4 +7,18 @@ class AuditConfig(AppConfig):
     verbose_name = _("Audit log")
 
     def ready(self) -> None:
+        from apps.accounts.roles import Role
+        from apps.ui.navigation import HeaderLink, register_header_link
+
         from . import receivers  # noqa: F401
+
+        register_header_link(
+            HeaderLink(
+                key="audit",
+                label=_("Audit log"),
+                url_name="audit:journal",
+                roles=(Role.ADMIN,),
+                order=95,
+                icon="clipboard-list",
+            )
+        )

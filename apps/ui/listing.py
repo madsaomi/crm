@@ -29,6 +29,25 @@ def _always(obj: Model, user: AbstractBaseUser) -> bool:
     return True
 
 
+def render_row(obj, columns, actions, user, *, badge=None) -> dict:
+    return {
+        "object": obj,
+        "cells": [
+            {
+                "value": column.render(obj),
+                "url": column.url(obj),
+                "badge": column.badge_for(obj),
+                "badge_style": column.badge_style_for(obj),
+                "template_name": column.template_name,
+            }
+            for column in columns
+        ],
+        "badge": badge,
+        "muted": badge is not None,
+        "actions": [(action, action.url(obj)) for action in actions if action.visible(obj, user)],
+    }
+
+
 @dataclass(frozen=True, kw_only=True)
 class Column:
     """A table column. ``value`` is an attribute name or a callable taking the row object.
@@ -49,6 +68,7 @@ class Column:
     link: Callable[[Any], str | None] | None = None
     badge: Callable[[Any], Label | None] | None = None
     badge_style: Callable[[Any], str] | None = None
+    template_name: str | None = None
 
     def render(self, obj: Model) -> Any:
         if callable(self.value):

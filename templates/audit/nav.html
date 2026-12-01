@@ -1,0 +1,9 @@
+{% load i18n %}
+<nav aria-label="{% translate 'Audit log' %}">
+  <ul class="space-y-0.5">
+    {% url 'audit:journal' as url %}{% translate "Audit log" as label %}
+    {% include "components/nav_item.html" with key="journal" icon="clipboard-list" %}
+    {% url 'audit:trash' as url %}{% translate "Trash" as label %}
+    {% include "components/nav_item.html" with key="trash" %}
+  </ul>
+</nav>

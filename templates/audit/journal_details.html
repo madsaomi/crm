@@ -1,0 +1,32 @@
+{% load i18n %}
+{% if value.changes %}
+  <ul class="space-y-1">
+    {% for change in value.changes|slice:":3" %}
+      <li>
+        <span class="text-muted">{{ change.label }}:</span>
+        {% if not value.creation %}{{ change.old|truncatechars:65 }} → {% endif %}{{ change.new|truncatechars:65 }}
+      </li>
+    {% endfor %}
+  </ul>
+  {% if value.changes|length > 3 %}
+    <details>
+      <summary class="text-muted">{% translate "More changes" %}</summary>
+      <ul class="space-y-1">
+        {% for change in value.changes|slice:"3:" %}
+          <li>
+            <span class="text-muted">{{ change.label }}:</span>
+            {% if not value.creation %}{{ change.old|truncatechars:65 }} → {% endif %}{{ change.new|truncatechars:65 }}
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+{% elif value.event.kind == "export" %}
+  {% blocktranslate with count=value.event.details.row_count %}Rows: {{ count }}{% endblocktranslate %}
+  {% if value.event.details.filter_display %}
+    <ul class="text-muted">
+      {% for filter in value.event.details.filter_display %}<li>{{ filter.label }}: {{ filter.value }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+{% endif %}
+{% if value.event.ip %}<div class="text-muted">{{ value.event.ip }}</div>{% endif %}
