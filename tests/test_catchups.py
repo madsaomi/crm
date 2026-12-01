@@ -56,12 +56,17 @@ def url(name: str, pk: int | None = None) -> str:
 
 
 def _next_mwf(day: D) -> D:
+    """The first Mon/Wed/Fri strictly after ``day`` (today itself is neither
+    past nor fully future, so tests never land on it)."""
+    day += datetime.timedelta(days=1)
     while day.weekday() not in (0, 2, 4):
         day += datetime.timedelta(days=1)
     return day
 
 
 def _prev_mwf(day: D) -> D:
+    """The last Mon/Wed/Fri strictly before ``day``."""
+    day -= datetime.timedelta(days=1)
     while day.weekday() not in (0, 2, 4):
         day -= datetime.timedelta(days=1)
     return day
