@@ -416,3 +416,27 @@ def test_card_topics_and_htmx_fragment_urls_keep_http_permissions(billing_world)
     assert f'hx-get="{sheet}"' in teacher.get(sheet).content.decode()
     debtors = reverse("billing:debtor_list") + "?debt=500000"
     assert f'hx-get="{debtors}"' in manager.get(debtors).content.decode()
+
+
+@pytest.mark.django_db
+def test_live_attendance_sheet_keeps_lesson_and_cell_popup_bindings(billing_world):
+    world = billing_world
+    enrollment = world["enrol"](world["student"]())
+    manager = signed_in(world["manager"])
+    url = reverse("attendance:group_attendance", args=[enrollment.group_id]) + "?month=2026-09"
+    page = manager.get(url)
+    fragment = manager.get(
+        url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="attendance-sheet", HTTP_X_CRM_LIVE="1"
+    )
+
+    assert page.status_code == fragment.status_code == 200
+    lesson = page.context["lessons"][0]
+    for response in (page, fragment):
+        html = response.content.decode()
+        assert 'hx-swap="innerHTML settle:0ms"' in html
+        assert 'hx-disinherit="hx-select hx-swap"' in html
+        assert 'x-data="popupMenu()" x-bind="root"' in html
+        assert 'hx-target="closest td" hx-swap="outerHTML settle:0ms"' in html
+        for prefix in (f"lesson-{lesson.pk}", f"cell-{enrollment.pk}-{lesson.pk}"):
+            assert f'id="{prefix}-trigger" x-ref="trigger" x-bind="trigger"' in html
+            assert f'id="{prefix}-menu" x-ref="menu" x-bind="menu" x-cloak' in html

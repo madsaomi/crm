@@ -1,5 +1,8 @@
 hx-get="{{ request.get_full_path }}"
 hx-select="#{{ fragment }} > *"
-hx-swap="innerHTML"
+{# Settle matching IDs before Alpine observes the swap and applies its bindings. #}
+hx-swap="innerHTML settle:0ms"
+{# Nested requests (such as attendance marks) have their own response fragments. #}
+hx-disinherit="hx-select hx-swap"
 hx-trigger="realtime:{{ topic }} from:body queue:last{% if other_topic %}, realtime:{{ other_topic }} from:body queue:last{% endif %}{% if third_topic %}, realtime:{{ third_topic }} from:body queue:last{% endif %}, realtime-refresh queue:last"
 data-live-topics="{{ topic }}{% if other_topic %} {{ other_topic }}{% endif %}{% if third_topic %} {{ third_topic }}{% endif %}"
