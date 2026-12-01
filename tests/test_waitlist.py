@@ -7,11 +7,12 @@ September 2026 (Mon/Wed/Fri) is the month of the groups.
 """
 
 import datetime
+from unittest.mock import AsyncMock
 from urllib.parse import urlencode
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -23,6 +24,8 @@ from apps.groups import events
 from apps.groups.models import Enrollment, Group, GroupStatus
 from apps.groups.services import archive_group, enroll, save_group
 from apps.groups.weekdays import MWF, TTS, to_mask
+from apps.realtime import publish
+from apps.realtime.topics import topic_for
 from apps.students.models import Contact, ContactKind, Student
 from apps.waitlist import links, services
 from apps.waitlist.card_regions import student_applications_region
@@ -35,6 +38,7 @@ from apps.waitlist.matching import (
 )
 from apps.waitlist.models import Application, ApplicationStatus, TestScore
 from apps.waitlist.policy import can_see_phones
+from apps.waitlist.realtime import LIST_TOPIC, MATCHING_TOPIC
 
 pytestmark = pytest.mark.django_db
 
@@ -764,6 +768,62 @@ def test_the_form_archives_a_removed_score(world, client):
     assert response.status_code == 302
     score.refresh_from_db()
     assert score.is_archived
+
+
+def test_live_application_fragments_follow_scores_and_seats(world, client, monkeypatch):
+    application = ready_application(world)
+    group = world["group"](capacity=1)
+    monkeypatch.setattr(timezone, "localdate", lambda: SEPTEMBER)
+    client.force_login(world["manager"])
+    path = application.get_absolute_url()
+
+    def fragment(path, target):
+        response = client.get(
+            path, headers={"HX-Request": "true", "HX-Target": target, "X-CRM-Live": "1"}
+        )
+        assert response.status_code == 200
+        assert response["Cache-Control"] == "private, no-store"
+        return response.content.decode()
+
+    assert f'data-presence-topic="{topic_for(application)}"' in client.get(path).content.decode()
+    assert group.get_absolute_url() in fragment(path, "application-matching")
+    assert "16/50" not in fragment(path, "application-details")
+    data = _form_data(world, application.student, record_version=record_version(application))
+    response = client.post(reverse("waitlist:application_update", args=[application.pk]), data)
+    assert response.status_code == 302
+    assert "16/50" in fragment(path, "application-details")
+    assert "Grammar" in fragment(reverse("waitlist:application_list"), "live-list")
+
+    world["enrol"](world["student"](), group)
+    assert group.get_absolute_url() not in fragment(path, "application-matching")
+
+
+def test_application_and_seats_publish_only_on_commit(
+    world, monkeypatch, django_capture_on_commit_callbacks
+):
+    group = world["group"]()
+    application = ready_application(world)
+    send = AsyncMock()
+    monkeypatch.setattr(publish.get_channel_layer(), "group_send", send)
+
+    def enroll_application():
+        enrollment = world["enrol"](application.student, group)
+        services.mark_enrolled(application, enrollment, by=world["manager"])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        with pytest.raises(ValueError), transaction.atomic():
+            enroll_application()
+            raise ValueError("rollback")
+    assert not send.called
+    application.refresh_from_db()
+    assert application.is_active
+
+    with django_capture_on_commit_callbacks(execute=True):
+        enroll_application()
+        assert not send.called
+    assert {topic_for(application), LIST_TOPIC, MATCHING_TOPIC} <= {
+        call.args[0] for call in send.await_args_list
+    }
 
 
 def test_an_enrolled_application_keeps_its_status_and_link(world, client):

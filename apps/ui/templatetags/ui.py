@@ -22,6 +22,8 @@ from django.contrib.staticfiles import finders
 from django.utils.html import format_html
 from django.utils.safestring import SafeString, mark_safe
 
+from apps.core.versions import VERSION_FIELD, record_version
+
 register = template.Library()
 
 TINT_COUNT = 8  # the .tint-0 … .tint-7 classes in static/src/input.css
@@ -48,6 +50,13 @@ def icon(name: str | None, size: str = "size-4") -> SafeString:
     attributes = format_html(' class="{} shrink-0" aria-hidden="true" focusable="false"', size)
     # The SVG is our own copied file, never user input.
     return mark_safe(svg.replace("<svg", f"<svg{attributes}", 1))
+
+
+@register.simple_tag
+def record_version_input(record) -> SafeString:
+    return format_html(
+        '<input type="hidden" name="{}" value="{}">', VERSION_FIELD, record_version(record)
+    )
 
 
 @register.filter

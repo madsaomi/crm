@@ -67,6 +67,9 @@
   --color-booking: #fef3c7;
   --color-booking-ink: #78350f;
   --color-booking-edge: #fbbf24;
+  --color-catchup: #ffe5d5;
+  --color-catchup-ink: #7c2d12;
+  --color-catchup-edge: #ea580c;
 
   --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04);
 }
@@ -305,4 +308,5 @@
   .tint-6 { @apply border-tint-6-edge bg-tint-6 text-tint-6-ink; }
   .tint-7 { @apply border-tint-7-edge bg-tint-7 text-tint-7-ink; }
   .tint-booking { @apply border-booking-edge bg-booking text-booking-ink; }
+  .tint-catchup { @apply border-catchup-edge bg-catchup text-catchup-ink; }
 }

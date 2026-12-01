@@ -55,6 +55,7 @@ from apps.accounts.roles import Role
 from apps.attendance.models import Attendance, AttendanceStatus, LessonStatus
 from apps.attendance.realtime import attendance_changed
 from apps.catalog.models import Room
+from apps.core.versions import EditVersion
 from apps.groups import occupancy
 from apps.groups.models import Enrollment, EnrollmentStatus, RoomBooking
 from apps.groups.timespans import MINUTES_PER_DAY, minutes_of, spans_overlap
@@ -62,6 +63,7 @@ from apps.groups.weekdays import from_mask
 from apps.students.models import Student
 
 from .models import CatchUp, CatchUpStatus
+from .realtime import catchup_changed
 
 Actor = AbstractBaseUser | None
 
@@ -120,6 +122,7 @@ def create_catchup(
         catchup.full_clean()
         catchup.save_as(by)
         catchup.missed.set(marks)
+        catchup_changed(catchup, by=by)
     return catchup
 
 
@@ -134,6 +137,7 @@ def update_catchup(
     reason: str = "",
     note: str = "",
     by: Actor,
+    version: EditVersion | None = None,
 ) -> CatchUp:
     """Move a planned catch-up to another slot (date, time, room, supporter).
 
@@ -145,6 +149,8 @@ def update_catchup(
     today = timezone.localdate()
     with transaction.atomic():
         locked = _lock_catchup(catchup.pk)
+        if version is not None:
+            version.check(locked)
         if locked.is_archived:
             raise ValidationError(_("The catch-up is in the archive."))
         if locked.status != CatchUpStatus.PLANNED:
@@ -172,10 +178,13 @@ def update_catchup(
             raise ValidationError({"reason": _("Say why the student needs a catch-up.")})
         locked.full_clean()
         locked.save_as(by)
+        catchup_changed(locked, by=by)
     return locked
 
 
-def mark_catchup(catchup: CatchUp, *, status: CatchUpStatus, by: Actor) -> CatchUp:
+def mark_catchup(
+    catchup: CatchUp, *, status: CatchUpStatus, by: Actor, version: EditVersion | None = None
+) -> CatchUp:
     """Record the result of a planned catch-up: done, or the student did not come.
 
     The result may be recorded before the catch-up's date (a supporter marking
@@ -183,6 +192,8 @@ def mark_catchup(catchup: CatchUp, *, status: CatchUpStatus, by: Actor) -> Catch
     """
     with transaction.atomic():
         locked = _lock_catchup(catchup.pk)
+        if version is not None:
+            version.check(locked)
         if locked.is_archived:
             raise ValidationError(_("The catch-up is in the archive."))
         if locked.status != CatchUpStatus.PLANNED:
@@ -190,6 +201,7 @@ def mark_catchup(catchup: CatchUp, *, status: CatchUpStatus, by: Actor) -> Catch
         locked.status = status
         locked.full_clean()
         locked.save_as(by)
+        catchup_changed(locked, by=by)
         if status == CatchUpStatus.DONE:
             _notify_groups(locked, by=by)
     return locked
@@ -213,6 +225,7 @@ def cancel_catchup(catchup: CatchUp, *, reason: str, by: Actor) -> CatchUp:
         locked.cancel_reason = reason
         locked.full_clean()
         locked.save_as(by)
+        catchup_changed(locked, by=by)
         _notify_groups(locked, by=by)
     return locked
 
@@ -223,6 +236,7 @@ def archive_catchup(catchup: CatchUp, *, by: Actor) -> bool:
         locked = _lock_catchup(catchup.pk)
         changed = locked.archive(by=by)
         if changed:
+            catchup_changed(locked, by=by)
             _notify_groups(locked, by=by)
         return changed
 
@@ -243,6 +257,7 @@ def restore_catchup(catchup: CatchUp, *, by: Actor) -> bool:
             _ensure_marks_free(locked)
         restored = locked.restore(by=by)
         if restored:
+            catchup_changed(locked, by=by)
             _notify_groups(locked, by=by)
         return restored
 

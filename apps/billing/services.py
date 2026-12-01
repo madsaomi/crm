@@ -71,7 +71,7 @@ from apps.students.models import Student
 
 from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
 from .realtime import money_changed
-from .rules import fill_charge, other_trial_charge, starts_within, studies_in
+from .rules import fill_charge, has_trial, other_trial_charge, starts_within, studies_in
 
 Actor = AbstractBaseUser | None
 
@@ -222,17 +222,7 @@ def recalculate_charge(
         discount = _lock_discounts([enrollment]).get(enrollment.pk)
         locked = _lock_live_charge(charge, version=version)
         if amount is None:
-            lessons = _month_lessons(group, locked.billing_month)
-            fill_charge(
-                locked,
-                enrollment=enrollment,
-                group=group,
-                lessons=lessons,
-                discount=discount,
-                start=first_billing_month_for(
-                    group.pk, enrollment.start_date, up_to=locked.billing_month
-                ),
-            )
+            _recalculate_by_rule(locked, enrollment, group, discount)
         else:
             locked.amount = amount
         locked.reason = reason
@@ -284,19 +274,25 @@ def restore_charge(charge: Charge, *, by: Actor) -> bool:
     meanwhile, or when the charge has the trial and another live charge of
     the student has it now (S7-OOD-16) — then the way out is to charge the
     month again, which makes a charge without the trial — or when its
-    enrollment is in the archive (S7-OOD-23). Locks: enrollment, student,
-    group, the charge."""
+    enrollment is in the archive (S7-OOD-23). If the student no longer
+    qualifies for the trial, remove it and recalculate an automatic amount.
+    Locks: enrollment, student, group, discount, charge."""
     with transaction.atomic():
         enrollment = _lock_owner_of(
             Charge.all_objects, charge.pk, missing=_("The charge no longer exists.")
         )
         if enrollment.is_archived:
             raise ValidationError(_("The enrollment is in the archive: restore it first."))
-        _lock_group(enrollment.group_id, require_open=False)
+        group = _lock_group(enrollment.group_id, require_open=False)
+        discount = _lock_discounts([enrollment]).get(enrollment.pk)
         locked = Charge.all_objects.select_for_update().get(pk=charge.pk)
         if locked.is_archived and locked.trial:
-            other = other_trial_charge(enrollment.student_id, exclude_pk=locked.pk)
-            if other is not None:
+            if not has_trial(enrollment):
+                if locked.amount == locked.calculated_amount:
+                    _recalculate_by_rule(locked, enrollment, group, discount)
+                else:
+                    locked.trial = False
+            elif other := other_trial_charge(enrollment.student_id, exclude_pk=locked.pk):
                 raise ValidationError(
                     _(
                         "The trial lesson is already in the charge for %(month)s. "
@@ -507,6 +503,19 @@ def _month_lessons(group: Group, billing_month: datetime.date) -> list[Lesson]:
             "from the month's lessons."
         )
     raise ValidationError({"billing_month": message % {"month": month}})
+
+
+def _recalculate_by_rule(
+    charge: Charge, enrollment: Enrollment, group: Group, discount: Discount | None
+) -> None:
+    fill_charge(
+        charge,
+        enrollment=enrollment,
+        group=group,
+        lessons=_month_lessons(group, charge.billing_month),
+        discount=discount,
+        start=first_billing_month_for(group.pk, enrollment.start_date, up_to=charge.billing_month),
+    )
 
 
 def _required_archive_reason(reason: str) -> str:

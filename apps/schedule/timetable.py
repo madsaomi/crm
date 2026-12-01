@@ -1,5 +1,5 @@
-"""What fills the schedule grid for a selection: the rooms and the blocks
-(group lessons and bookings), each block holding only what it shows.
+"""What fills the schedule grid for a selection: rooms and blocks from its
+built-in and registered sources, each block holding only what it shows.
 
 The number of queries does not depend on how many groups or bookings there
 are: one for the groups (teacher, level, direction joined, seats
@@ -19,8 +19,9 @@ so no price or student can be shown by mistake.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date
 from typing import ClassVar
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -44,6 +45,7 @@ class Block:
     """Where a block sits: a room, from ``start`` to ``end`` minutes after midnight."""
 
     kind: ClassVar[str]
+    template_name: ClassVar[str | None] = None
     room_id: int
     start: int
     end: int
@@ -92,11 +94,23 @@ class Timetable:
         return [block.placement() for block in self.blocks]
 
 
+BlockSource = Callable[[ScheduleSelection, AbstractBaseUser], list[Block]]
+_block_sources: list[BlockSource] = []
+
+
+def register_block_source(source: BlockSource) -> None:
+    """Add a source of blocks for the selected branch and dates."""
+    if source not in _block_sources:
+        _block_sources.append(source)
+
+
 def timetable_for(selection: ScheduleSelection, reader: AbstractBaseUser) -> Timetable:
     """Rooms and blocks of the selected branch, date and days for ``reader``."""
     if selection.branch_id is None:
         return Timetable(rooms=[], blocks=[])
     blocks: list[Block] = [*group_blocks(selection, reader), *booking_blocks(selection)]
+    for source in _block_sources:
+        blocks.extend(source(selection, reader))
     return Timetable(rooms=_rooms_for(selection.branch_id, blocks), blocks=blocks)
 
 
@@ -159,7 +173,7 @@ def _booking_block(booking: RoomBooking, *, with_date: bool) -> BookingBlock:
         end=booking.end_minute,
         time_label=booking.time_label,
         reason=booking.reason,
-        date_label=_date_label(booking) if with_date else None,
+        date_label=grid_date_label(booking.date) if with_date else None,
         url=booking_url(booking),
     )
 
@@ -171,6 +185,6 @@ def _days_note(weekdays: int, selection: ScheduleSelection) -> str | None:
     return ", ".join(day.abbreviation for day in from_mask(weekdays))
 
 
-def _date_label(booking: RoomBooking) -> str:
+def grid_date_label(day: date) -> str:
     """``Wed 12.11``."""
-    return f"{Weekday(booking.date.weekday()).abbreviation} {booking.date:%d.%m}"
+    return f"{Weekday(day.weekday()).abbreviation} {day:%d.%m}"

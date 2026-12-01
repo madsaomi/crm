@@ -1666,6 +1666,40 @@ def test_restoring_a_charge_cannot_bring_back_a_second_trial_S7_OOD_16(client, w
     assert Charge.objects.filter(enrollment=enrollment, trial=True).count() == 1
 
 
+@pytest.mark.parametrize("manual_amount", [None, 420_000])
+def test_restoring_charge_rechecks_trial_eligibility_S7_CA_21(client, world, manual_amount):
+    manager, admin = world["manager"], world["admin"]
+    pupil = world["student"](studied_before=False)
+    enrollment = world["enrol"](pupil)
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=manager)
+    assert charge.trial and charge.lessons == 11
+    if manual_amount is not None:
+        charge = services.recalculate_charge(
+            charge, amount=manual_amount, reason="Коррекция", by=manager
+        )
+    services.archive_charge(charge, reason="Ошибка", by=manager)
+    pupil.studied_before = True
+    pupil.save_as(manager)
+    history_count = charge.history.count()
+
+    client.force_login(admin)
+    response = client.post(reverse("billing:charge_restore", args=[charge.pk]))
+    assert response.status_code == 302
+    charge.refresh_from_db()
+    assert not charge.is_archived
+    assert not charge.trial
+    if manual_amount is None:
+        assert (charge.amount, charge.calculated_amount, charge.lessons) == (690_000, 690_000, 12)
+    else:
+        assert charge.amount == manual_amount
+        assert charge.reason == "Коррекция"
+    assert charge.history.count() == history_count + 1
+    change = charge.history.first()
+    assert change.history_user == admin
+    assert change.trial is False
+    assert change.amount == charge.amount
+
+
 def test_trial_on_an_archived_enrollment_does_not_count_S7_OOD_19(world):
     manager = world["manager"]
     pupil = world["student"](studied_before=False)

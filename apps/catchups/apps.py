@@ -17,17 +17,22 @@ class CatchUpsConfig(AppConfig):
         # ``attendance`` importing this app.
         from apps.attendance.annotations import register_mark_note
         from apps.groups import occupancy
+        from apps.schedule.timetable import register_block_source
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.navigation import HeaderLink, register_header_link
 
+        from . import realtime
         from .card_regions import student_catchups_region
         from .notes import mark_catchup_note
         from .policy import READ_ROLES
         from .services import catchup_clash_messages
+        from .timetable import catchup_blocks
 
         occupancy.register_room_occupancy_checker(catchup_clash_messages)
+        register_block_source(catchup_blocks)
         register_mark_note(mark_catchup_note)
+        realtime.register()
 
         register_header_link(
             HeaderLink(
@@ -44,6 +49,7 @@ class CatchUpsConfig(AppConfig):
                 key="catchups",
                 model=Student,
                 template_name="catchups/student_catchups_region.html",
+                fragment_id="student-catchups",
                 build=student_catchups_region,
                 order=35,
             )

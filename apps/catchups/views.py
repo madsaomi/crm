@@ -30,6 +30,7 @@ from apps.accounts.models import User
 from apps.accounts.roles import Role, user_role
 from apps.attendance.models import Attendance
 from apps.catalog.choices import branch_choices
+from apps.core.versions import VERSION_FIELD, EditVersion
 from apps.groups.models import Group
 from apps.groups.policy import visible_groups
 from apps.students.models import Student
@@ -37,6 +38,7 @@ from apps.students.policy import can_see_contacts, visible_students
 from apps.students.search import student_search_condition
 from apps.ui.forms import add_validation_error
 from apps.ui.listing import Column, ListFilter
+from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     ArchivableListView,
     ReadRequiredMixin,
@@ -48,7 +50,7 @@ from apps.ui.views import (
     safe_next_url,
 )
 
-from . import links, queue, services
+from . import links, queue, realtime, services
 from .forms import CancelForm, CatchUpForm, CatchUpUpdateForm
 from .models import CatchUp, CatchUpStatus
 from .policy import READ_ROLES, RESTORE_ROLES, WRITE_ROLES
@@ -94,6 +96,7 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
     """
 
     template_name = "catchups/queue.html"
+    live_fragments = {"catchup-queue": "catchups/queue_fragment.html"}
     nav_key = "queue"
 
     def _read_filter(self, param: str, options: list[tuple[int, str]]) -> str | None:
@@ -132,6 +135,7 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
             selected_group=group or "",
             is_filtered=bool(branch or group),
             empty_text=_("No missed lessons are waiting for a catch-up."),
+            queue_topic=realtime.QUEUE_TOPIC,
         )
         return context
 
@@ -210,6 +214,7 @@ class CatchUpListView(CatchUpSection, ArchivableListView):
     """The catch-ups, newest first; the status filter defaults to «Planned»."""
 
     nav_key = "list"
+    live_fragments = {"live-list": "ui/list_rows.html"}
     select_related = (
         "student",
         "room__branch",
@@ -279,6 +284,7 @@ class CatchUpListView(CatchUpSection, ArchivableListView):
                 for f, options, current in context["filters"]
             ]
         context["page_title"] = _("Catch-ups")
+        context["realtime_list_topic"] = realtime.LIST_TOPIC
         return context
 
 
@@ -417,7 +423,7 @@ class CatchUpCreateView(CatchUpFormView):
         return context
 
 
-class CatchUpUpdateView(CatchUpFormView):
+class CatchUpUpdateView(VersionedFormMixin, CatchUpFormView):
     """Edit a planned catch-up: only its slot (date, time, room, supporter)
     may move; the student and the missed marks stay as they are. Other statuses
     are refused by the service."""
@@ -426,7 +432,13 @@ class CatchUpUpdateView(CatchUpFormView):
 
     @cached_property
     def catchup(self) -> CatchUp:
-        return get_object_or_404(CatchUp.objects.select_related("student"), pk=self.kwargs["pk"])
+        manager = CatchUp.objects
+        if self.request.method == "POST" and self.request.POST.get(VERSION_FIELD):
+            manager = CatchUp.all_objects
+        return get_object_or_404(manager.select_related("student"), pk=self.kwargs["pk"])
+
+    def get_edit_record(self, form) -> CatchUp:
+        return self.catchup
 
     def load(self) -> CatchUp:
         return self.catchup
@@ -447,6 +459,7 @@ class CatchUpUpdateView(CatchUpFormView):
                 reason=data["reason"],
                 note=data["note"],
                 by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -515,7 +528,12 @@ class MarkResultView(CatchUpSection, WriteRequiredMixin, View):
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         try:
-            services.mark_catchup(self.catchup, status=self.status, by=request.user)
+            services.mark_catchup(
+                self.catchup,
+                status=self.status,
+                by=request.user,
+                version=EditVersion(request.POST.get(VERSION_FIELD, "")),
+            )
         except ValidationError as error:
             for message in error.messages:
                 messages.error(request, message)
