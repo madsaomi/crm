@@ -3091,6 +3091,11 @@ msgstr "Отработка перемещена в архив."
 msgid "Catch-up restored."
 msgstr "Отработка восстановлена."
 
+#: apps/catchups/notes.py:29
+#, python-format
+msgid "Worked off %(date)s"
+msgstr "Отработано %(date)s"
+
 msgid "Schedule a catch-up"
 msgstr "Назначить отработку"
 

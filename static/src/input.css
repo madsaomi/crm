@@ -280,6 +280,10 @@
   .mark-excused {
     @apply bg-accent-soft text-accent;
   }
+  /* «Worked off» badge next to a made-up absence (Q-21). */
+  .mark-note {
+    @apply ml-0.5 inline-flex text-success;
+  }
   /* A cell outside the student's dates or of a cancelled lesson. */
   .cell-off {
     @apply bg-hover;

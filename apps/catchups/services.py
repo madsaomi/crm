@@ -53,6 +53,7 @@ from django.utils.translation import gettext as _
 from apps.accounts.models import User
 from apps.accounts.roles import Role
 from apps.attendance.models import Attendance, AttendanceStatus, LessonStatus
+from apps.attendance.realtime import attendance_changed
 from apps.catalog.models import Room
 from apps.groups import occupancy
 from apps.groups.models import Enrollment, EnrollmentStatus, RoomBooking
@@ -189,6 +190,8 @@ def mark_catchup(catchup: CatchUp, *, status: CatchUpStatus, by: Actor) -> Catch
         locked.status = status
         locked.full_clean()
         locked.save_as(by)
+        if status == CatchUpStatus.DONE:
+            _notify_groups(locked, by=by)
     return locked
 
 
@@ -210,13 +213,18 @@ def cancel_catchup(catchup: CatchUp, *, reason: str, by: Actor) -> CatchUp:
         locked.cancel_reason = reason
         locked.full_clean()
         locked.save_as(by)
+        _notify_groups(locked, by=by)
     return locked
 
 
 def archive_catchup(catchup: CatchUp, *, by: Actor) -> bool:
     """Move a catch-up entered by mistake to the archive; ``True`` if it changed."""
     with transaction.atomic():
-        return _lock_catchup(catchup.pk).archive(by=by)
+        locked = _lock_catchup(catchup.pk)
+        changed = locked.archive(by=by)
+        if changed:
+            _notify_groups(locked, by=by)
+        return changed
 
 
 def restore_catchup(catchup: CatchUp, *, by: Actor) -> bool:
@@ -233,7 +241,10 @@ def restore_catchup(catchup: CatchUp, *, by: Actor) -> bool:
             return False
         if locked.status in _LIVE:
             _ensure_marks_free(locked)
-        return locked.restore(by=by)
+        restored = locked.restore(by=by)
+        if restored:
+            _notify_groups(locked, by=by)
+        return restored
 
 
 # --- helpers ---------------------------------------------------------------
@@ -262,6 +273,15 @@ def _lock_user(pk: int) -> User:
 
 def _lock_catchup(pk: int) -> CatchUp:
     return CatchUp.all_objects.select_for_update().get(pk=pk)
+
+
+def _notify_groups(catchup: CatchUp, *, by: Actor) -> None:
+    """Publish the sheet change for each group whose lesson the catch-up
+    covers, so the «Worked off» badge appears or leaves live (Q-21). Called
+    under the catch-up's lock, before the transaction commits."""
+    group_ids = set(catchup.missed.values_list("lesson__group_id", flat=True))
+    for group_id in group_ids:
+        attendance_changed(group_id, by=by)
 
 
 def _validate_marks(marks: list[Attendance], student: Student) -> None:

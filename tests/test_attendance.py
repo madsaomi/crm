@@ -698,11 +698,19 @@ def test_sheet_query_count_does_not_grow_with_students_and_lessons(client, world
     Lesson.objects.filter(group=small).exclude(date=SEPTEMBER[0]).update(
         archived_at=datetime.datetime(2026, 9, 1, tzinfo=datetime.UTC)
     )
-    enroll(
+    small_enrollment = enroll(
         Student.objects.create(last_name="А", first_name="Б"),
         small,
         contract_number="LS5-201",
         start_date=D(2026, 9, 2),
+        by=world["manager"],
+    )
+    # A mark on each sheet too, so the one «Worked off» note query (Q-21) runs
+    # for both and the comparison stays apples-to-apples.
+    services.set_attendance(
+        Lesson.objects.get(group=small, date=SEPTEMBER[0]),
+        small_enrollment,
+        status="present",
         by=world["manager"],
     )
     services.open_month(world["group"], year=2026, month=9, by=world["manager"])
