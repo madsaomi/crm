@@ -15,6 +15,7 @@ from .forms import GroupForm
 app_name = "groups"
 
 urlpatterns = [
+    path("groups/export/", views.GroupListView.as_view(export_xlsx=True), name="group_export"),
     *archivable_urls(
         "groups",
         list_view=views.GroupListView,

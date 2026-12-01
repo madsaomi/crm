@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.roles import Role
 from apps.comments.host import CommentFeedMixin
+from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
 from apps.ui.views import (
     ArchivableDetailView,
@@ -66,7 +67,8 @@ def _yes_no_choices(user):
 CONTACTS_COLUMN = Column(label=_("Contacts"), value=_contacts_summary)
 
 
-class StudentListView(StudentSection, ArchivableListView):
+class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
+    export_url_name = "students:student_export"
     select_related = ("family",)
     prefetch_related = ("contacts",)
     filters = (
@@ -113,6 +115,7 @@ class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
     """
 
     show_record_presence = True
+    audit_views = True  # ASSUMPTION(Q-24)
 
     template_name = "students/student_detail.html"
     comment_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)

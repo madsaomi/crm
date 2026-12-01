@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{{ page_title|capfirst }}{% endblock %}
 {% block section_content %}
-{% include "components/page_header.html" with title=page_title|capfirst add_url=create_url add_label=create_label %}
+{% include "components/page_header.html" with title=page_title|capfirst actions="ui/list_header_actions.html" %}
 {% include "components/messages.html" %}
 
 {% if searchable or filters or archive_toggle %}

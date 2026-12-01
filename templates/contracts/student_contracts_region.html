@@ -34,7 +34,7 @@
             {% with contract=row.contract %}
             <tr class="{% if contract.is_archived %}text-muted{% endif %}">
               <td class="whitespace-nowrap tabular-nums">
-                {{ contract.number }}
+                <a class="link" href="{{ contract.get_absolute_url }}">{{ contract.number }}</a>
                 {% if contract.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}
               </td>
               <td>

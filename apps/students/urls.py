@@ -1,6 +1,8 @@
 """Student screens, mounted at the site root under the ``students`` namespace
 (``/students/``, ``/students/<pk>/``, ``/students/add/``, ...)."""
 
+from django.urls import path
+
 from apps.comments.urls import comment_urls
 from apps.ui.urls import archivable_urls
 
@@ -10,6 +12,9 @@ from .forms import StudentForm
 app_name = "students"
 
 urlpatterns = [
+    path(
+        "students/export/", views.StudentListView.as_view(export_xlsx=True), name="student_export"
+    ),
     *archivable_urls(
         "students",
         list_view=views.StudentListView,

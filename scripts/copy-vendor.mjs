@@ -34,6 +34,7 @@ const icons = [
   "rotate-clockwise", // catch-ups (retakes)
   "school", // product mark
   "stairs", // levels
+  "trash", // archived records
   "users", // students
   "users-group", // groups
 ];

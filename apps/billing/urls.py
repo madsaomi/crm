@@ -9,6 +9,11 @@ app_name = "billing"
 
 urlpatterns = [
     path(DEBTORS_PATH, views.DebtorListView.as_view(), name="debtor_list"),
+    path("debtors/export/", views.DebtorListView.as_view(export_xlsx=True), name="debtor_export"),
+    path("payments/", views.PaymentListView.as_view(), name="payment_list"),
+    path(
+        "payments/export/", views.PaymentListView.as_view(export_xlsx=True), name="payment_export"
+    ),
     path("groups/<int:pk>/charges/", views.GroupChargesView.as_view(), name="group_charges"),
     path(
         "groups/<int:pk>/charges/create/",

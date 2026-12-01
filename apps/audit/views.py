@@ -6,7 +6,6 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.utils.formats import date_format
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -29,10 +28,6 @@ from .journal import JournalFilters, journal_page
 from .models import AuditEvent, EventKind, LoginGuard
 from .sources import DateRange, archive_models, record_url
 from .trash import restore_archived, trash_page
-
-
-def _local(at):
-    return date_format(timezone.localtime(at), "d.m.Y H:i:s")
 
 
 def _journal_actions(rows):
@@ -132,7 +127,7 @@ class JournalView(AuditPage):
     form_class = JournalFiltersForm
     empty_text = _("There are no entries for these dates.")
     columns = (
-        Column(label=_("When"), value=lambda row: _local(row.at)),
+        Column(label=_("When"), value="at", template_name="audit/time_cell.html"),
         Column(label=_("Staff member"), value=lambda row: row.actor or _("System")),
         Column(label=_("Action"), value="action"),
         Column(label=_("Section"), value="section"),
@@ -161,7 +156,7 @@ class TrashView(AuditPage):
     form_class = TrashFiltersForm
     empty_text = _("The trash is empty.")
     columns = (
-        Column(label=_("Archived at"), value=lambda row: _local(row.archived_at)),
+        Column(label=_("Archived at"), value="archived_at", template_name="audit/time_cell.html"),
         Column(label=_("Archived by"), value=lambda row: row.archived_by or _("System")),
         Column(label=_("Section"), value=lambda row: capfirst(row._meta.verbose_name)),
         Column(label=_("Record"), value=str, link=record_url),

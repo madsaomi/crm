@@ -3315,3 +3315,23 @@ msgstr "Дата оплаты"
 #: apps/billing/views.py
 msgid "Amount"
 msgstr "Сумма"
+
+#: apps/audit/forms.py apps/audit/models.py apps/audit/views.py
+msgid "Staff member"
+msgstr "Сотрудник"
+
+#: apps/audit/views.py
+msgid "Archived at"
+msgstr "В архиве с"
+
+#: apps/audit/views.py
+msgid "Archived by"
+msgstr "Кто отправил в архив"
+
+#: templates/contracts/detail.html
+msgid "Terminated on"
+msgstr "Дата расторжения"
+
+#: templates/contracts/detail.html
+msgid "Reason for cancelling"
+msgstr "Причина отмены"
