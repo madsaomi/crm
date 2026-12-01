@@ -581,3 +581,9 @@
 **Тронутые файлы:** `apps/attendance/models.py`, `apps/dashboard/{my_groups,views}.py`, `templates/dashboard/_my_groups.html`, `tests/test_dashboard_home.py`, `locale/ru/LC_MESSAGES/django.po`, `plans/{STATUS,HANDOFF}.md`.
 
 **Проверки:** ruff ✓ · format ✓ · makemigrations ✓ · compilemessages ✓ · pytest 822 passed (27 в `test_dashboard_home.py`).
+
+### 2026-12-01 · Claude Opus 5.5 (ревьюер, дирижёр) · задача 07b · ветка step-7b-dashboard
+**Статус:** принята.
+**Как делали:** исполнитель — Claude Sonnet (opencode/DeepSeek не запустился: нужен перезапуск приложения после настройки моста), ревью — один ревьюер на Sonnet (вместо трёх), 1 круг правок.
+**Проверки:** ruff ✓ · format ✓ · makemigrations ✓ · pytest 822 passed. В браузере (админ): «Все группы», бейдж «Не открыт» у группы без открытого декабря.
+**Следующий шаг:** с согласия пользователя — влить в `main`. Дальше задача 08 (договоры) — заполнит столбец «Договоры без подписи».
