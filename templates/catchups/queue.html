@@ -2,7 +2,12 @@
 {% load i18n %}
 {% block title %}{% translate "Catch-ups" %}{% endblock %}
 {% block section_content %}
-{% include "components/page_header.html" with title=page_title %}
+{% if can_change %}
+  {% translate "Catch-up without an absence" as behind_label %}
+  {% include "components/page_header.html" with title=page_title add_url=behind_url add_label=behind_label %}
+{% else %}
+  {% include "components/page_header.html" with title=page_title %}
+{% endif %}
 {% include "components/messages.html" %}
 
 <form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">

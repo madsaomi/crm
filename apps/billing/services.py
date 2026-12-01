@@ -59,9 +59,9 @@ from django.utils.translation import gettext as _
 
 from apps.attendance.billing import (
     billable_lessons,
-    first_billing_month_for,
-    first_billing_months,
     has_lessons,
+    start_billing_for,
+    start_billings,
 )
 from apps.attendance.models import Lesson
 from apps.core.months import LAST_MONTH
@@ -114,7 +114,7 @@ def charge_month(group: Group, *, billing_month: datetime.date, by: Actor) -> Ch
         locked_group = _lock_group(group.pk, require_open=True)
         lessons = _month_lessons(locked_group, billing_month)
         charged = [e for e in enrollments if studies_in(e, lessons)]
-        starts = first_billing_months(
+        starts = start_billings(
             locked_group.pk, {e.start_date for e in charged}, up_to=billing_month
         )
         discounts = _lock_discounts(charged)
@@ -185,7 +185,7 @@ def charge_enrollment(enrollment: Enrollment, *, billing_month: datetime.date, b
             group=group,
             lessons=lessons,
             discount=discount,
-            start=first_billing_month_for(group.pk, locked.start_date, up_to=billing_month),
+            start=start_billing_for(group.pk, locked.start_date, up_to=billing_month),
         )
         charge.full_clean()
         charge.save_as(by)
@@ -242,7 +242,7 @@ def archive_charge(
     recalculation with a reason, not a cancellation: the history keeps why.
     The cancelled charge leaves the balance and frees its trial lesson, if
     it had one; the result names the month that should take it now (the
-    first billing month by ``first_billing_month_for``). An administrator can
+    first billing month by ``start_billing_for``). An administrator can
     restore the charge. Locks: enrollment, student, group, the charge.
     """
     reason = _required_archive_reason(reason)
@@ -257,9 +257,7 @@ def archive_charge(
         _charge_changed(enrollment, by=by)
         if not locked.trial:
             return ArchivedCharge(locked)
-        start = first_billing_month_for(
-            enrollment.group_id, enrollment.start_date, up_to=LAST_MONTH
-        )
+        start = start_billing_for(enrollment.group_id, enrollment.start_date, up_to=LAST_MONTH)
         month = start.billing_month
         charged = (
             month is not None
@@ -514,7 +512,7 @@ def _recalculate_by_rule(
         group=group,
         lessons=_month_lessons(group, charge.billing_month),
         discount=discount,
-        start=first_billing_month_for(group.pk, enrollment.start_date, up_to=charge.billing_month),
+        start=start_billing_for(group.pk, enrollment.start_date, up_to=charge.billing_month),
     )
 
 

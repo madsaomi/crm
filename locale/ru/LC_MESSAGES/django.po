@@ -3355,3 +3355,6 @@ msgstr "Отработка: %(student)s"
 
 msgid "Menu"
 msgstr "Меню"
+
+msgid "Catch-up without an absence"
+msgstr "Отработка без пропуска"

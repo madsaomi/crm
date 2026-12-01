@@ -1543,13 +1543,13 @@ def test_a_cancelled_trial_charge_frees_the_trial(world):
     assert again.trial is True
 
 
-def test_first_billing_months_look_up_to_the_month_asked_S7_OOD_11(world):
-    from apps.attendance.billing import first_billing_month_for
+def test_start_billings_look_up_to_the_month_asked_S7_OOD_11(world):
+    from apps.attendance.billing import start_billing_for
 
     group = world["group"]
     attendance.open_month(group, year=2026, month=10, by=world["manager"])
-    upto_september = first_billing_month_for(group.pk, EXTRA_LESSON, up_to=SEPTEMBER)
-    upto_october = first_billing_month_for(group.pk, EXTRA_LESSON, up_to=OCTOBER)
+    upto_september = start_billing_for(group.pk, EXTRA_LESSON, up_to=SEPTEMBER)
+    upto_october = start_billing_for(group.pk, EXTRA_LESSON, up_to=OCTOBER)
     assert upto_september.billing_month is None
     assert upto_october.billing_month == OCTOBER
     # ASSUMPTION(Q-15): the first lesson (30.09) is the unbilled «extra» one.

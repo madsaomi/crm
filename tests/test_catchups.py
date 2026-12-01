@@ -1150,3 +1150,15 @@ def test_cancelling_done_publishes_the_sheet_change(world, monkeypatch):
     )
     catchup_services.cancel_catchup(catchup, reason="отменили", by=world["supporter"])
     assert calls == [world["group"].pk]
+
+
+def test_queue_offers_a_catchup_without_absence_to_writers_only(world, client):
+    """S10-12: a student falling behind has no absence to tick; the queue links
+    to the empty form, for those who may assign catch-ups."""
+    form_url = reverse("catchups:catchup_create")
+    client.force_login(world["supporter"])
+    page = client.get(url("queue"), HTTP_ACCEPT_LANGUAGE="ru").content.decode()
+    assert "Отработка без пропуска" in page
+    assert f'href="{form_url}?next=' in page
+    client.force_login(world["manager"])
+    assert "Отработка без пропуска" not in client.get(url("queue")).content.decode()

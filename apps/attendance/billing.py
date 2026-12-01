@@ -117,7 +117,7 @@ class StartBilling:
     first_lesson_billable: bool
 
 
-def first_billing_months(
+def start_billings(
     group_id: int, start_dates: Iterable[datetime.date], *, up_to: datetime.date
 ) -> dict[datetime.date, StartBilling]:
     """``StartBilling`` for each of ``start_dates`` in the group, in one query,
@@ -126,6 +126,13 @@ def first_billing_months(
     A billing month is ranked by its lessons' flags (``assign_billability``),
     so a lesson moved into the next month still counts in its own month
     (Q-05).
+
+    Limitation (S7-CA-17): the first lesson is looked for only among billing
+    months not later than ``up_to``. While a later month is the first one (its
+    lessons are not opened yet, or every earlier lesson was cancelled), the
+    result says «no first lesson yet» for ``up_to`` rather than naming that
+    later month; ``first_lesson_billable`` is then ``False``. Charging that
+    later month asks again with its own ``up_to`` and gets it right.
     """
     starts = set(start_dates)
     if not starts:
@@ -150,8 +157,8 @@ def first_billing_months(
     return result
 
 
-def first_billing_month_for(
+def start_billing_for(
     group_id: int, start_date: datetime.date, *, up_to: datetime.date
 ) -> StartBilling:
-    """``first_billing_months`` for one start date."""
-    return first_billing_months(group_id, [start_date], up_to=up_to)[start_date]
+    """``start_billings`` for one start date."""
+    return start_billings(group_id, [start_date], up_to=up_to)[start_date]

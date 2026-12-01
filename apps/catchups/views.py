@@ -128,6 +128,9 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
             rows=rows,
             can_change=self.can_write(user),
             assign_url=links.assign_url(),
+            # A student falling behind has no absence row to tick (S10-12):
+            # the form opens empty, with no absences, and asks for the reason.
+            behind_url=links.create_url(next_url=links.queue_url()),
             reset_url=links.queue_url(),
             branch_options=branches,
             group_options=groups,
