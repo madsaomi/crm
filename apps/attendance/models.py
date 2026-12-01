@@ -39,33 +39,41 @@ LESSON_TRANSITIONS: dict[str, frozenset[str]] = {
 }
 
 
+def effective_date_expr(prefix: str = "") -> Case:
+    """SQL expression for the day a lesson takes place (a rescheduled lesson:
+    the day it moved to). ``prefix`` reaches the lesson from another model
+    (``"lesson__"`` from an attendance mark)."""
+    return Case(
+        When(
+            Q(**{prefix + "status": LessonStatus.RESCHEDULED})
+            & Q(**{prefix + "rescheduled_to_date__isnull": False}),
+            then=F(prefix + "rescheduled_to_date"),
+        ),
+        default=F(prefix + "date"),
+    )
+
+
+def effective_time_expr(prefix: str = "") -> Case:
+    """SQL expression for the time a lesson takes place; ``prefix`` as in the date one."""
+    return Case(
+        When(
+            Q(**{prefix + "status": LessonStatus.RESCHEDULED})
+            & Q(**{prefix + "rescheduled_to_time__isnull": False}),
+            then=F(prefix + "rescheduled_to_time"),
+        ),
+        default=F(prefix + "start_time"),
+    )
+
+
 class LessonQuerySet(ArchivableQuerySet):
     def with_effective_date(self) -> LessonQuerySet:
         """Annotate ``effective_on``: the day the lesson takes place (a
         rescheduled lesson: the day it moved to)."""
-        return self.annotate(
-            effective_on=Case(
-                When(
-                    status=LessonStatus.RESCHEDULED,
-                    rescheduled_to_date__isnull=False,
-                    then=F("rescheduled_to_date"),
-                ),
-                default=F("date"),
-            )
-        )
+        return self.annotate(effective_on=effective_date_expr())
 
     def with_effective_time(self) -> LessonQuerySet:
         """Annotate ``effective_at``: the time the lesson takes place."""
-        return self.annotate(
-            effective_at=Case(
-                When(
-                    status=LessonStatus.RESCHEDULED,
-                    rescheduled_to_time__isnull=False,
-                    then=F("rescheduled_to_time"),
-                ),
-                default=F("start_time"),
-            )
-        )
+        return self.annotate(effective_at=effective_time_expr())
 
     def for_month(self, year: int, month: int) -> LessonQuerySet:
         """Lessons that take place in ``(year, month)``, by their actual date,

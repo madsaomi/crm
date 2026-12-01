@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block content %}
-{% blocktranslate asvar welcome %}Welcome, {{ user }}{% endblocktranslate %}
-{% include "components/page_header.html" with title=welcome %}
-<p class="text-muted">{% translate "Groups, students and payments will appear here." %}</p>
+{% if my_groups %}
+  {% include "components/page_header.html" with title=title actions="dashboard/_my_groups_toggle.html" %}
+  {% include "dashboard/_my_groups.html" %}
+{% else %}
+  {% blocktranslate asvar welcome %}Welcome, {{ user }}{% endblocktranslate %}
+  {% include "components/page_header.html" with title=welcome %}
+  <p class="text-muted">{% translate "Groups, students and payments will appear here." %}</p>
+{% endif %}
 {% endblock %}

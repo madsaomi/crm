@@ -1,0 +1,41 @@
+{% load i18n %}
+{# Params: rows — apps.dashboard.my_groups.GroupRow list; built only for managers and administrators, who handle money, so the debtors column is always shown. #}
+{% if rows %}
+<div class="card sheet-frame">
+  <table class="sheet">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Group" %}</th>
+        <th scope="col">{% translate "Students / seats" %}</th>
+        <th scope="col" class="sheet-num">{% translate "Debtors" %}</th>
+        <th scope="col" class="sheet-num">{% translate "Absences in a row" %}</th>
+        <th scope="col">{% translate "Month not opened" %}</th>
+        <th scope="col" class="sheet-num">{% translate "Contracts without a signature" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a href="{{ row.group.get_absolute_url }}" class="link">{{ row.group.name }}</a></td>
+          <td>{{ row.seats }}{% if row.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</td>
+          <td class="sheet-num">{% if row.debtors %}<span class="badge badge-alert">{{ row.debtors }}</span>{% else %}—{% endif %}</td>
+          <td class="sheet-num">{% if row.absences_in_a_row_count %}<span class="badge badge-alert">{{ row.absences_in_a_row_count }}</span>{% else %}—{% endif %}</td>
+          <td>{% if row.month_unopened %}<span class="badge badge-alert">{% translate "Not opened" %}</span>{% else %}—{% endif %}</td>
+          {# Task 08 (contracts) fills row.unsigned_contracts; until then it is None, and «—» must not read as «none». #}
+          <td class="sheet-num">
+            {% if row.unsigned_contracts is None %}<span class="text-muted" title="{% translate 'Will appear with contracts' %}">—<span class="sr-only"> {% translate "Will appear with contracts" %}</span></span>
+            {% elif row.unsigned_contracts %}<span class="badge badge-alert">{{ row.unsigned_contracts }}</span>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif everyone %}
+  {% translate "No groups are running." as empty %}
+  {% include "components/empty_state.html" with text=empty %}
+{% else %}
+  {% translate "You are not responsible for any running group." as empty %}
+  {% include "components/empty_state.html" with text=empty %}
+{% endif %}

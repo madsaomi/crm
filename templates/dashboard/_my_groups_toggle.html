@@ -1,0 +1,6 @@
+{% load i18n %}
+{# The manager's switch between «My groups» and every group; administrators have no switch (they always see all). #}
+{% if can_toggle %}
+  {% if everyone %}<a href="{% url 'dashboard:home' %}" class="btn">{% translate "My groups" %}</a>
+  {% else %}<a href="{% url 'dashboard:home' %}?all=1" class="btn">{% translate "All groups" %}</a>{% endif %}
+{% endif %}
