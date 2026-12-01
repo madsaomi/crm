@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 04:06+0500\n"
+"POT-Creation-Date: 2026-12-01 13:56+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -302,6 +302,7 @@ msgid "Money"
 msgstr "Деньги"
 
 #: apps/billing/apps.py:24 apps/billing/views.py:685
+#: templates/dashboard/_my_groups.html:10
 msgid "Debtors"
 msgstr "Должники"
 
@@ -781,6 +782,7 @@ msgstr "Филиал"
 #: templates/attendance/student_attendance_region.html:23
 #: templates/billing/student_billing_region.html:27
 #: templates/billing/student_billing_region.html:61
+#: templates/dashboard/_my_groups.html:8
 msgid "Group"
 msgstr "Группа"
 
@@ -1048,6 +1050,15 @@ msgstr "Выберите дату с %(first)s по %(last)s год."
 #: apps/dashboard/apps.py:7
 msgid "Dashboard"
 msgstr "Главная"
+
+#: apps/dashboard/views.py:34 templates/dashboard/_my_groups_toggle.html:5
+msgid "All groups"
+msgstr "Все группы"
+
+#: apps/dashboard/views.py:34 apps/groups/views.py:136
+#: templates/dashboard/_my_groups_toggle.html:4
+msgid "My groups"
+msgstr "Мои группы"
 
 #: apps/groups/enrollment_table.py:43
 msgid "Transfer"
@@ -1393,10 +1404,6 @@ msgstr "Только мои"
 msgid "Status"
 msgstr "Статус"
 
-#: apps/groups/views.py:136
-msgid "My groups"
-msgstr "Мои группы"
-
 #: apps/groups/views.py:143 apps/schedule/views.py:182
 #: templates/groups/group_detail.html:11
 #: templates/schedule/booking_detail.html:7
@@ -1407,12 +1414,13 @@ msgstr "Филиал · кабинет"
 msgid "Days and time"
 msgstr "Дни и время"
 
-#: apps/groups/views.py:147 templates/groups/group_detail.html:21
+#: apps/groups/views.py:147 templates/dashboard/_my_groups.html:9
+#: templates/groups/group_detail.html:21
 msgid "Students / seats"
 msgstr "Ученики / места"
 
 #: apps/groups/views.py:149 templates/components/seat_bar.html:5
-#: templates/schedule/block.html:18
+#: templates/dashboard/_my_groups.html:20 templates/schedule/block.html:18
 msgid "No seats"
 msgstr "Мест нет"
 
@@ -2244,12 +2252,36 @@ msgstr "Учебники"
 msgid "%(count)s of %(capacity)s"
 msgstr "%(count)s из %(capacity)s"
 
-#: templates/dashboard/home.html:4
+#: templates/dashboard/_my_groups.html:11
+msgid "Absences in a row"
+msgstr "Пропуски подряд"
+
+#: templates/dashboard/_my_groups.html:12
+msgid "Month not opened"
+msgstr "Месяц не открыт"
+
+#: templates/dashboard/_my_groups.html:13
+msgid "Contracts without a signature"
+msgstr "Договоры без подписи"
+
+#: templates/dashboard/_my_groups.html:25
+msgid "Not opened"
+msgstr "Не открыт"
+
+#: templates/dashboard/_my_groups.html:34
+msgid "No groups are running."
+msgstr "Нет групп в работе."
+
+#: templates/dashboard/_my_groups.html:37
+msgid "You are not responsible for any running group."
+msgstr "Вы не ведёте ни одной группы в работе."
+
+#: templates/dashboard/home.html:8
 #, python-format
 msgid "Welcome, %(user)s"
 msgstr "Добро пожаловать, %(user)s"
 
-#: templates/dashboard/home.html:6
+#: templates/dashboard/home.html:10
 msgid "Groups, students and payments will appear here."
 msgstr "Здесь появятся группы, ученики и оплаты."
 
