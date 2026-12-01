@@ -29,9 +29,10 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 
 ## Сервисы и блокировки
 - Изменения, затрагивающие несколько записей или общие ресурсы, идут через `apps/<app>/services.py`: всё в `transaction.atomic`, нужные строки берутся `select_for_update()` **в одном порядке**:
-  `enrollment → student → contract → group → lesson → attendance → discount → charge → payment → booking → room → teacher`
+  `enrollment → student → contract → group → lesson → attendance → catchup → discount → charge → payment → booking → room → teacher`
   (занятия и отметки — шаг 6, `apps/attendance/services.py`; скидки, начисления и оплаты — шаг 7,
-  `apps/billing/services.py`; договоры — шаг 8, `apps/contracts/services.py`: ученик, затем договор).
+  `apps/billing/services.py`; договоры — шаг 8, `apps/contracts/services.py`: ученик, затем договор;
+  отработки — шаг 10, `apps/catchups/services.py`: ученик, затем пропущенные отметки, затем отработка, кабинет и саппорт).
   Набор строк одного типа — по `pk`, весь набор до следующего типа.
   Флаги оплачиваемых занятий (`is_billable`) читаются после блокировки группы: их меняют только под ней.
   Новые сущности встраивать в этот порядок и описывать в docstring сервиса.

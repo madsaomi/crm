@@ -30,6 +30,7 @@ const icons = [
   "id-badge-2", // staff
   "layout-grid", // schedule grid
   "logout",
+  "rotate-clockwise", // catch-ups (retakes)
   "school", // product mark
   "stairs", // levels
   "users", // students

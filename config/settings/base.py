@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "apps.contracts",
     "apps.schedule",
     "apps.dashboard",
+    "apps.catchups",
 ]
 
 MIDDLEWARE = [
