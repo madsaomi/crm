@@ -3352,3 +3352,6 @@ msgstr "Занято"
 #, python-format
 msgid "Catch-up: %(student)s"
 msgstr "Отработка: %(student)s"
+
+msgid "Menu"
+msgstr "Меню"

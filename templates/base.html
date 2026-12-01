@@ -5,21 +5,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=6">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <header class="border-b border-line bg-surface">
+  <header class="border-b border-line bg-surface" x-data="{ menuOpen: false }">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5">
       <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 rounded-lg font-semibold">
         <span class="logo-mark">{% icon "school" "size-5" %}</span>
         <span>{% translate "Learning Center CRM" %}</span>
       </a>
       {% if header_links %}
-        <nav aria-label="{% translate 'Sections' %}">
+        {# On a phone the sections fold behind one button, so the page starts on the first screen. #}
+        <button type="button" class="btn btn-sm ml-auto md:hidden" @click="menuOpen = !menuOpen"
+                :aria-expanded="menuOpen.toString()" aria-expanded="false" aria-controls="header-sections">
+          <span x-show="!menuOpen">{% icon "menu-2" %}</span><span x-show="menuOpen" x-cloak>{% icon "x" %}</span>{% translate "Menu" %}
+        </button>
+        <nav id="header-sections" aria-label="{% translate 'Sections' %}" class="max-md:hidden max-md:w-full"
+             :class="{ 'max-md:hidden': !menuOpen }">
           <ul class="flex flex-wrap items-center gap-1">
             {% for link in header_links %}
               <li>

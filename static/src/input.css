@@ -197,8 +197,11 @@
   /* --- sheets: lists, the enrollments table, the schedule grid ------------ */
   /* The scrolling frame of a sheet: header row (and, with .sheet-sticky-col,
      the first column) stay in view while it scrolls. */
+  /* relative: the scroll box is the containing block of the visually hidden
+     (sr-only, absolute) labels inside, so they scroll with the table instead
+     of widening the page on a phone. */
   .sheet-frame {
-    @apply max-h-[calc(100dvh-12rem)] overflow-auto;
+    @apply relative max-h-[calc(100dvh-12rem)] overflow-auto;
   }
   .sheet {
     @apply w-full border-separate border-spacing-0 text-left text-sm;
@@ -233,7 +236,7 @@
   /* A short sheet inside a padded card (the enrollments table): a border and
      sideways scroll only; it has no height of its own, so nothing sticks. */
   .sheet-boxed {
-    @apply overflow-x-auto rounded-lg border border-line;
+    @apply relative overflow-x-auto rounded-lg border border-line;
   }
   /* The 1px shadow keeps the column's divider while the sheet scrolls sideways. */
   .sheet-sticky-col tbody th:first-child,
