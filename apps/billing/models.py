@@ -191,6 +191,24 @@ class Charge(ArchivedWithReason):
     def __str__(self) -> str:
         return f"{self.billing_month:%m.%Y} · {format_sum(self.amount)}"
 
+    def _archive_update_fields(self) -> list[str]:
+        fields = super()._archive_update_fields()
+        if not self.is_archived:
+            # Restoration can correct an invalid trial in the same history row.
+            fields.extend(
+                (
+                    "base_price",
+                    "lessons",
+                    "trial",
+                    "discount_kind",
+                    "discount_percent",
+                    "discount_fixed_price",
+                    "calculated_amount",
+                    "amount",
+                )
+            )
+        return fields
+
     @property
     def is_recalculated(self) -> bool:
         return self.amount != self.calculated_amount or bool(self.reason)
