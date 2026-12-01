@@ -1,7 +1,7 @@
 {% extends "ui/detail.html" %}
 {% load i18n %}
 {% block card_main %}
-<section class="card p-6" aria-labelledby="details-title">
+<section class="card card-padded" aria-labelledby="details-title">
   <h2 id="details-title" class="text-lg font-semibold">{% translate "Details" %}</h2>
   <dl class="mt-4 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
     <dt class="text-muted">{% translate "Occupation" %}</dt>
@@ -37,7 +37,7 @@
 </section>
 
 {% if show_contacts %}
-<section class="card p-6" aria-labelledby="contacts-title">
+<section class="card card-padded" aria-labelledby="contacts-title">
   <h2 id="contacts-title" class="text-lg font-semibold">{% translate "Contacts" %}</h2>
   {% if contacts %}
     <ul class="mt-4 space-y-2 text-sm">

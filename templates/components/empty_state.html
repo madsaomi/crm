@@ -1,6 +1,6 @@
 {% load i18n %}
 {# Params: text, add_url (optional), add_label (optional, default «Add») #}
-<div class="card p-6">
+<div class="card card-padded">
   <p class="text-muted">{{ text }}</p>
   {% if add_url %}<a href="{{ add_url }}" class="btn btn-primary mt-4">{% if add_label %}{{ add_label }}{% else %}{% translate "Add" %}{% endif %}</a>{% endif %}
 </div>

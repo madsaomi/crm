@@ -1,0 +1,9 @@
+{% load i18n %}
+{# Seats taken as «8 из 12» with a thin bar; red when full. Params: count, capacity, is_full. The text carries the value; the bar is decoration. #}
+<div>
+  <span class="tabular-nums">{% blocktranslate %}{{ count }} of {{ capacity }}{% endblocktranslate %}</span>
+  {% if is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}
+  <div class="seat-bar {% if is_full %}seat-bar-full{% endif %}" aria-hidden="true">
+    <div class="seat-bar-fill" style="width: {% if is_full %}100{% else %}{% widthratio count capacity 100 %}{% endif %}%"></div>
+  </div>
+</div>

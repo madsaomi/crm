@@ -3,58 +3,302 @@
 @source "../../templates";
 @source "../../apps";
 
-/* Semantic colour tokens. Templates use these names (bg-ink, text-muted, ...)
-   rather than raw palette colours, so the look can change in one place. */
+/* Semantic colour tokens. Templates use these names (bg-accent, text-muted, ...)
+   rather than raw palette colours, so the look can change in one place.
+   Every text/background pair below meets WCAG AA (4.5:1). */
 @theme {
-  --color-ink: var(--color-slate-900);
-  --color-ink-hover: var(--color-slate-700);
-  --color-muted: var(--color-slate-600);
-  --color-canvas: var(--color-slate-50);
-  --color-surface: var(--color-white);
-  --color-hover: var(--color-slate-100);
-  --color-line: var(--color-slate-200);
-  --color-line-strong: var(--color-slate-300);
-  --color-danger: var(--color-red-700);
-  --color-danger-soft: var(--color-red-50);
-  --color-success: var(--color-emerald-700);
-  --color-success-soft: var(--color-emerald-50);
+  --color-ink: #0f172a;
+  --color-ink-hover: #334155;
+  --color-ink-soft: #334155; /* header-row text, neutral pill text */
+  --color-muted: #475569;
+  --color-canvas: #f5f7fa; /* page background */
+  --color-surface: #ffffff; /* cards, header, inputs */
+  --color-hover: #f1f5f9; /* hover on white surfaces */
+  --color-canvas-hover: #e7ecf2; /* hover on the canvas (sidebar, tabs) */
+  --color-line: #e2e8f0; /* hairlines, card borders, sheet gridlines */
+  --color-line-strong: #cbd5e1; /* control borders */
+
+  /* Accent: primary buttons, links, the current nav item, focus. */
+  --color-accent: #185fa5;
+  --color-accent-hover: #134d87;
+  --color-accent-soft: #e6f0fa;
+
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-pill: #fee2e2;
+  --color-danger-ink: #991b1b;
+  --color-success: #047857;
+  --color-success-soft: #ecfdf5;
+  /* Something to act on (a message asking for an action): amber, 7:1 on its soft. */
+  --color-warning: #92400e;
+  --color-warning-soft: #fffbeb;
+
+  /* Data sheets (lists, the enrollments table, the schedule grid). */
+  --color-sheet-head: #f1f5f9;
+  --color-sheet-hover: #eef3f9;
+
+  /* Eight tints for schedule blocks (by direction) and avatars (by name):
+     pale fill, dark text of the same hue, mid-tone edge. */
+  --color-tint-0: #e0f2fe;
+  --color-tint-0-ink: #075985;
+  --color-tint-0-edge: #38bdf8;
+  --color-tint-1: #d1fae5;
+  --color-tint-1-ink: #065f46;
+  --color-tint-1-edge: #34d399;
+  --color-tint-2: #ede9fe;
+  --color-tint-2-ink: #5b21b6;
+  --color-tint-2-edge: #a78bfa;
+  --color-tint-3: #ffe4e6;
+  --color-tint-3-ink: #9f1239;
+  --color-tint-3-edge: #fb7185;
+  --color-tint-4: #ccfbf1;
+  --color-tint-4-ink: #115e59;
+  --color-tint-4-edge: #2dd4bf;
+  --color-tint-5: #e0e7ff;
+  --color-tint-5-ink: #3730a3;
+  --color-tint-5-edge: #818cf8;
+  --color-tint-6: #ecfccb;
+  --color-tint-6-ink: #3f6212;
+  --color-tint-6-edge: #a3e635;
+  --color-tint-7: #fae8ff;
+  --color-tint-7-ink: #86198f;
+  --color-tint-7-edge: #e879f9;
+  /* Room bookings in the grid. */
+  --color-booking: #fef3c7;
+  --color-booking-ink: #78350f;
+  --color-booking-edge: #fbbf24;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04);
+}
+
+@layer base {
+  /* One visible focus ring for every interactive element (links, buttons,
+     nav links, tabs); inputs draw their own below. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  /* Alpine shows these once it has started (popup menus stay hidden until then). */
+  [x-cloak] {
+    display: none !important;
+  }
 }
 
 @layer components {
+  /* --- buttons ------------------------------------------------------------ */
   .btn {
-    @apply inline-flex items-center justify-center rounded border border-line-strong bg-surface px-3 py-2 font-medium hover:bg-hover;
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-ink shadow-xs hover:bg-hover;
   }
   .btn-primary {
-    @apply border-ink bg-ink text-white hover:border-ink-hover hover:bg-ink-hover;
+    @apply border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover;
   }
   .btn-danger {
-    @apply text-danger;
+    @apply text-danger hover:bg-danger-soft;
   }
   .btn-sm {
-    @apply px-2 py-1 text-sm;
+    @apply h-7 gap-1.5 rounded-md px-2.5 text-xs;
   }
+  /* A quiet button inside a sheet's header (a column's «⋯» menu): no border
+     or fill until hovered. */
+  .btn-ghost {
+    @apply border-transparent bg-transparent shadow-none hover:bg-hover;
+  }
+  /* A button with only an icon; give it an aria-label. */
+  .btn-icon {
+    @apply px-0 aspect-square;
+  }
+
+  /* --- forms -------------------------------------------------------------- */
   .input {
-    @apply w-full rounded border border-line-strong bg-surface px-3 py-2;
+    @apply h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink shadow-xs;
+  }
+  textarea.input {
+    @apply h-auto min-h-24 py-2;
+  }
+  select[multiple].input {
+    @apply h-auto py-2;
+  }
+  .input:focus {
+    @apply border-accent ring-3 ring-accent/30 outline-none;
+  }
+  .input-sm {
+    @apply w-auto px-2.5;
   }
   .field-label {
-    @apply mb-1 block text-sm font-medium;
+    @apply mb-1.5 block text-sm font-medium text-ink;
   }
   .field-error {
     @apply mt-1 text-sm text-danger;
   }
+
+  /* --- surfaces ----------------------------------------------------------- */
   .card {
-    @apply rounded-lg border border-line bg-surface;
+    @apply rounded-xl border border-line bg-surface shadow-card;
   }
+  /* The inner padding of a card that holds content (not a sheet). */
+  .card-padded {
+    @apply p-6 sm:p-7;
+  }
+
+  /* --- badges, avatars, seats -------------------------------------------- */
   /* Pill marking a record that is out of use (archived, deactivated). */
   .badge {
-    @apply rounded bg-hover px-2 py-1 text-xs text-muted;
+    @apply inline-flex items-center rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-soft;
   }
-  /* A pill that asks for attention without muting the row (a full group). */
+  /* A pill that asks for attention without muting the row (a full group, an overlap). */
   .badge-alert {
-    @apply bg-danger-soft text-danger;
+    @apply border-danger-pill bg-danger-pill text-danger-ink;
   }
+  /* Initials in a coloured circle; colour from .tint-N. */
+  .avatar {
+    @apply inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold select-none;
+  }
+  .avatar-sm {
+    @apply size-6 text-xs;
+  }
+  /* «8 из 12» with a thin bar under it; red when full. */
+  .seat-bar {
+    @apply mt-1 h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-line;
+  }
+  .seat-bar-fill {
+    @apply h-full rounded-full bg-accent;
+  }
+  .seat-bar-full .seat-bar-fill {
+    @apply bg-danger;
+  }
+
+  /* --- navigation --------------------------------------------------------- */
+  .logo-mark {
+    @apply inline-flex size-8 items-center justify-center rounded-lg bg-accent text-white;
+  }
+  /* Header section links and sidebar items. */
+  .nav-link {
+    @apply flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-canvas-hover hover:text-ink;
+  }
+  .nav-link-current {
+    @apply bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent;
+  }
+  /* A row of tabs (schedule days, layouts). */
+  .tab {
+    @apply inline-flex h-7 items-center rounded-md px-2.5 text-sm text-muted hover:bg-canvas-hover hover:text-ink;
+  }
+  .tab-current {
+    @apply bg-accent-soft font-medium text-accent hover:bg-accent-soft hover:text-accent;
+  }
+
   /* Text link to a record or a phone number. */
   .link {
-    @apply font-medium underline-offset-2 hover:underline;
+    @apply font-medium text-accent underline-offset-2 hover:underline;
   }
+
+  /* --- sheets: lists, the enrollments table, the schedule grid ------------ */
+  /* The scrolling frame of a sheet: header row (and, with .sheet-sticky-col,
+     the first column) stay in view while it scrolls. */
+  .sheet-frame {
+    @apply max-h-[calc(100dvh-12rem)] overflow-auto;
+  }
+  .sheet {
+    @apply w-full border-separate border-spacing-0 text-left text-sm;
+  }
+  /* Gridlines are drawn on each cell's top and left edges: a rowspan (the
+     schedule grid) never covers a row's first cell or the first body row, so
+     the lines stay whole where :last-child would shift. */
+  .sheet th,
+  .sheet td {
+    @apply border-t border-l border-line px-3 py-1.5;
+  }
+  .sheet tr > :first-child {
+    @apply border-l-0;
+  }
+  .sheet thead th {
+    @apply border-t-0 border-b bg-sheet-head font-medium whitespace-nowrap text-ink-soft;
+  }
+  /* Only a framed sheet scrolls on its own, so only there the header row sticks. */
+  .sheet-frame .sheet thead th {
+    @apply sticky top-0 z-10;
+  }
+  /* An open column menu must paint above neighboring sticky headers. */
+  .sheet-frame .sheet thead th:has([aria-haspopup="menu"][aria-expanded="true"]) {
+    @apply z-30;
+  }
+  .sheet tbody tr:first-child > * {
+    @apply border-t-0;
+  }
+  .sheet tbody tr:hover > * {
+    @apply bg-sheet-hover;
+  }
+  /* A short sheet inside a padded card (the enrollments table): a border and
+     sideways scroll only; it has no height of its own, so nothing sticks. */
+  .sheet-boxed {
+    @apply overflow-x-auto rounded-lg border border-line;
+  }
+  /* The 1px shadow keeps the column's divider while the sheet scrolls sideways. */
+  .sheet-sticky-col tbody th:first-child,
+  .sheet-sticky-col thead th:first-child {
+    @apply sticky left-0 bg-sheet-head shadow-[1px_0_0_var(--color-line)];
+  }
+  .sheet-sticky-col thead th:first-child {
+    @apply z-20;
+  }
+  .sheet-sticky-col tbody th:first-child {
+    @apply z-[5];
+  }
+  .sheet-num {
+    @apply text-right tabular-nums;
+  }
+
+  /* --- popup menus (the attendance cell and column menus) ----------------- */
+  /* Placed `fixed` from its trigger's rect, so a scrolling sheet and its
+     sticky header and column never clip or cover it. */
+  .menu {
+    @apply fixed z-50 min-w-44 rounded-lg border border-line bg-surface py-1 text-sm shadow-lg;
+  }
+  .menu-item {
+    @apply flex w-full items-center gap-2 px-3 py-1.5 text-left text-ink hover:bg-hover focus-visible:bg-accent-soft focus-visible:outline-none;
+  }
+  .menu-item-danger {
+    @apply text-danger;
+  }
+  .menu-sep {
+    @apply my-1 border-t border-line;
+  }
+
+  /* --- attendance marks: one letter in a sheet cell ----------------------- */
+  /* The cell's trigger: the whole cell is the button. */
+  .mark-trigger {
+    @apply inline-flex h-7 w-full min-w-9 items-center justify-center rounded hover:bg-hover;
+  }
+  .mark {
+    @apply inline-flex size-6 items-center justify-center rounded text-xs font-semibold;
+  }
+  .mark-present {
+    @apply bg-success-soft text-success;
+  }
+  .mark-absent {
+    @apply bg-danger-pill text-danger-ink;
+  }
+  .mark-excused {
+    @apply bg-accent-soft text-accent;
+  }
+  /* A cell outside the student's dates or of a cancelled lesson. */
+  .cell-off {
+    @apply bg-hover;
+  }
+
+  /* --- schedule blocks ---------------------------------------------------- */
+  .grid-block {
+    @apply rounded-md border-l-3 px-2 py-1 text-xs leading-snug;
+  }
+  .grid-block .link {
+    @apply text-inherit;
+  }
+  .tint-0 { @apply border-tint-0-edge bg-tint-0 text-tint-0-ink; }
+  .tint-1 { @apply border-tint-1-edge bg-tint-1 text-tint-1-ink; }
+  .tint-2 { @apply border-tint-2-edge bg-tint-2 text-tint-2-ink; }
+  .tint-3 { @apply border-tint-3-edge bg-tint-3 text-tint-3-ink; }
+  .tint-4 { @apply border-tint-4-edge bg-tint-4 text-tint-4-ink; }
+  .tint-5 { @apply border-tint-5-edge bg-tint-5 text-tint-5-ink; }
+  .tint-6 { @apply border-tint-6-edge bg-tint-6 text-tint-6-ink; }
+  .tint-7 { @apply border-tint-7-edge bg-tint-7 text-tint-7-ink; }
+  .tint-booking { @apply border-booking-edge bg-booking text-booking-ink; }
 }

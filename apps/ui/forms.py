@@ -8,6 +8,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Model, QuerySet
 
 from apps.core.money import parse_sum
+from apps.core.months import validate_supported
 
 _CHECKABLE = (forms.CheckboxInput, forms.CheckboxSelectMultiple, forms.RadioSelect)
 
@@ -90,3 +91,17 @@ class SumField(forms.IntegerField):
         if isinstance(value, int):
             return f"{value:,}".replace(",", " ")
         return value
+
+
+MONTH_FORMAT = "%Y-%m"
+
+
+class MonthField(forms.DateField):
+    """A month as ``YYYY-MM``; cleans to the first day of that month, within
+    the CRM's years (``apps.core.months``)."""
+
+    default_validators = [validate_supported]
+
+    def __init__(self, **kwargs) -> None:
+        kwargs.setdefault("input_formats", [MONTH_FORMAT])
+        super().__init__(**kwargs)

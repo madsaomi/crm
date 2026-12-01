@@ -125,3 +125,19 @@ class AuditedModelAdmin(SimpleHistoryAdmin):
             ngettext("%d row restored.", "%d rows restored.", changed) % changed,
             messages.SUCCESS,
         )
+
+
+class ReadOnlyAuditedAdmin(AuditedModelAdmin):
+    """Records that change only through services (enrollments, lessons,
+    attendance): the admin shows them and their history, nothing more."""
+
+    actions = ()
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False

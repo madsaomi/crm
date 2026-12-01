@@ -1,0 +1,3 @@
+{% load ui %}
+{# Initials in a coloured circle. Params: person (anything whose str() is a name); size (optional: "sm"). Decorative: the name is always written beside it. #}
+<span class="avatar {% if size == 'sm' %}avatar-sm{% endif %} tint-{{ person|tint }}" aria-hidden="true">{{ person|initials }}</span>

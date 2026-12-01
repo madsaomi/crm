@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Model, QuerySet
 
-from apps.accounts.roles import Role, can_act_as, user_role
+from apps.accounts.roles import Role, can_act_as, can_handle_money, user_role
 from apps.students.models import Student
 
 from .models import Enrollment, Group
@@ -70,7 +70,7 @@ CONTRACT_FIELDS = frozenset({"contract_number"})
 
 def can_see_price(user: AbstractBaseUser) -> bool:
     """Money is for managers and administrators; teachers see no prices (SPEC §4)."""
-    return can_act_as(user, Role.MANAGER)
+    return can_handle_money(user)
 
 
 def can_see_contracts(user: AbstractBaseUser) -> bool:

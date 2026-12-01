@@ -3,6 +3,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-01 04:06+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -10,1083 +12,2443 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-msgid "Russian"
-msgstr "Русский"
+#: apps/accounts/admin.py:17 apps/accounts/admin.py:21
+msgid "CRM"
+msgstr "CRM"
 
-msgid "English"
-msgstr "English"
-
-msgid "Core"
-msgstr "Основное"
-
+#: apps/accounts/apps.py:7
 msgid "Accounts"
 msgstr "Сотрудники"
 
-msgid "Dashboard"
-msgstr "Главная"
+#: apps/accounts/models.py:24
+msgid "role"
+msgstr "роль"
 
+#: apps/accounts/models.py:25 apps/students/models.py:165
+msgid "phone"
+msgstr "телефон"
+
+#: apps/accounts/models.py:35
+msgid "staff member"
+msgstr "сотрудник"
+
+#: apps/accounts/models.py:36 apps/catalog/models.py:16
+msgid "staff"
+msgstr "сотрудники"
+
+#: apps/accounts/roles.py:36
+msgid "Administrator"
+msgstr "Администратор"
+
+#: apps/accounts/roles.py:37
+msgid "Manager"
+msgstr "Менеджер"
+
+#: apps/accounts/roles.py:38 apps/groups/views.py:121 apps/groups/views.py:145
+#: templates/groups/group_detail.html:7
+msgid "Teacher"
+msgstr "Преподаватель"
+
+#: apps/accounts/roles.py:39
+msgid "Supporter"
+msgstr "Саппорт"
+
+#: apps/attendance/apps.py:8 apps/attendance/views.py:232
+#: templates/attendance/group_attendance.html:3
+#: templates/attendance/group_attendance_region.html:5
+#: templates/attendance/student_attendance_region.html:5
+msgid "Attendance"
+msgstr "Посещаемость"
+
+#: apps/attendance/forms.py:22 apps/attendance/forms.py:28
+#: apps/billing/forms.py:18 apps/billing/forms.py:24
+#: templates/billing/student_billing_region.html:60
+msgid "Month"
+msgstr "Месяц"
+
+#: apps/attendance/forms.py:37 templates/attendance/_cell.html:23
+msgid "Clear"
+msgstr "Снять"
+
+#: apps/attendance/forms.py:46
+msgid "New date"
+msgstr "Новая дата"
+
+#: apps/attendance/forms.py:51
+msgid "New time"
+msgstr "Новое время"
+
+#: apps/attendance/forms.py:54
+msgid "Leave empty to keep the group's regular time."
+msgstr "Оставьте пустым, чтобы сохранить обычное время группы."
+
+#: apps/attendance/models.py:26
+msgctxt "lesson status"
+msgid "Planned"
+msgstr "По плану"
+
+#: apps/attendance/models.py:27
+msgctxt "lesson status"
+msgid "Cancelled"
+msgstr "Отменено"
+
+#: apps/attendance/models.py:28
+msgctxt "lesson status"
+msgid "Rescheduled"
+msgstr "Перенесено"
+
+#: apps/attendance/models.py:94 apps/groups/models.py:133
+#: apps/groups/models.py:443
+msgid "group"
+msgstr "группа"
+
+#: apps/attendance/models.py:96 apps/billing/models.py:245
+#: apps/groups/models.py:308
+msgid "date"
+msgstr "дата"
+
+#: apps/attendance/models.py:97 apps/groups/models.py:97
+#: apps/groups/models.py:309
+msgid "start time"
+msgstr "время начала"
+
+#: apps/attendance/models.py:99 apps/groups/models.py:99
+msgid "duration, minutes"
+msgstr "длительность, минут"
+
+#: apps/attendance/models.py:104 apps/attendance/models.py:218
+#: apps/groups/models.py:115 apps/groups/models.py:453
+msgid "status"
+msgstr "статус"
+
+#: apps/attendance/models.py:106
+msgid "rescheduled to date"
+msgstr "перенесено на дату"
+
+#: apps/attendance/models.py:107
+msgid "rescheduled to time"
+msgstr "перенесено на время"
+
+#: apps/attendance/models.py:110 apps/billing/models.py:164
+msgid "billing month"
+msgstr "расчётный месяц"
+
+#: apps/attendance/models.py:112
+msgid "billable"
+msgstr "оплачиваемое"
+
+#: apps/attendance/models.py:118 apps/attendance/models.py:210
+msgid "lesson"
+msgstr "занятие"
+
+#: apps/attendance/models.py:119
+msgid "lessons"
+msgstr "занятия"
+
+#: apps/attendance/models.py:126
+msgid "A lesson for this group on this date already exists."
+msgstr "Занятие для этой группы на эту дату уже существует."
+
+#: apps/attendance/models.py:158
+msgid "Specify the new date for the lesson."
+msgstr "Укажите новую дату занятия."
+
+#: apps/attendance/models.py:166
+msgid "Choose a new date or time for the lesson."
+msgstr "Выберите новую дату или время для занятия."
+
+#: apps/attendance/models.py:182
+#, python-format
+msgid "The course runs %(start)s – %(end)s."
+msgstr "Курс идёт %(start)s – %(end)s."
+
+#: apps/attendance/models.py:201
+msgctxt "attendance status"
+msgid "Present"
+msgstr "Был"
+
+#: apps/attendance/models.py:202
+msgctxt "attendance status"
+msgid "Absent"
+msgstr "Не был"
+
+#: apps/attendance/models.py:203
+msgctxt "attendance status"
+msgid "Excused"
+msgstr "Отпросился"
+
+#: apps/attendance/models.py:214 apps/billing/models.py:63
+#: apps/billing/models.py:162 apps/groups/models.py:475
+msgid "enrollment"
+msgstr "зачисление"
+
+#: apps/attendance/models.py:219 apps/groups/models.py:125
+#: apps/students/models.py:51 apps/students/models.py:102
+msgid "note"
+msgstr "заметка"
+
+#: apps/attendance/models.py:222
+msgid "attendance"
+msgstr "посещаемость"
+
+#: apps/attendance/models.py:223
+msgid "attendances"
+msgstr "посещаемость"
+
+#: apps/attendance/models.py:230
+msgid "Attendance for this student at this lesson is already marked."
+msgstr "Посещаемость для этого ученика на этом занятии уже отмечена."
+
+#: apps/attendance/models.py:245 apps/attendance/services.py:240
+msgid "The enrollment belongs to another group."
+msgstr "Зачисление относится к другой группе."
+
+#: apps/attendance/services.py:102
+msgid "There are no scheduled lessons for this group in this month."
+msgstr "В этом месяце нет занятий по расписанию группы."
+
+#: apps/attendance/services.py:242
+msgid "Cannot mark attendance for a cancelled lesson."
+msgstr "Нельзя отметить посещаемость на отменённом занятии."
+
+#: apps/attendance/services.py:254
+msgid "The student did not study in the group on this day."
+msgstr "В этот день ученик не учился в группе."
+
+#: apps/attendance/services.py:273
+msgid "The group is in the archive: its lessons are closed."
+msgstr "Группа в архиве: её занятия закрыты."
+
+#: apps/attendance/services.py:290
+msgid "The lesson is in the archive."
+msgstr "Занятие в архиве."
+
+#: apps/attendance/services.py:295
+msgid "The lesson changed meanwhile: try again."
+msgstr "Занятие тем временем изменили: попробуйте ещё раз."
+
+#: apps/attendance/services.py:304
+#, python-format
+msgid "A lesson that is “%(current)s” cannot become “%(new)s”."
+msgstr "Занятие «%(current)s» нельзя перевести в «%(new)s»."
+
+#: apps/attendance/services.py:330
+#, python-format
+msgid "The group already has a lesson on %(date)s."
+msgstr "У группы уже есть занятие %(date)s."
+
+#: apps/attendance/views.py:58
+#, python-format
+msgid "Marks removed: %(count)s."
+msgstr "Снято отметок: %(count)s."
+
+#: apps/attendance/views.py:100
+msgid "Move"
+msgstr "Перенести"
+
+#: apps/attendance/views.py:108
+msgid "Back to plan"
+msgstr "Вернуть в план"
+
+#: apps/attendance/views.py:116
+msgid "Cancel lesson"
+msgstr "Отменить занятие"
+
+#: apps/attendance/views.py:286
+#, python-format
+msgid "Opened %(month)s: created %(count)s lesson(s)."
+msgstr "Месяц %(month)s открыт: создано занятий — %(count)s."
+
+#: apps/attendance/views.py:292
+#, python-format
+msgid "All scheduled lessons for %(month)s are already open."
+msgstr "Все занятия за %(month)s уже открыты."
+
+#: apps/attendance/views.py:315
+msgid "Choose a lesson and a student of this group."
+msgstr "Выберите занятие и ученика этой группы."
+
+#: apps/attendance/views.py:328
+msgid "Choose a valid attendance mark."
+msgstr "Выберите допустимую отметку."
+
+#: apps/attendance/views.py:410
+#, python-format
+msgid "Lesson %(date)s cancelled."
+msgstr "Занятие %(date)s отменено."
+
+#: apps/attendance/views.py:418
+#, python-format
+msgid "Lesson %(date)s is back to plan."
+msgstr "Занятие %(date)s возвращено в план."
+
+#: apps/attendance/views.py:457
+#, python-format
+msgid "Lesson %(date)s moved to %(new)s."
+msgstr "Занятие %(date)s перенесено на %(new)s."
+
+#: apps/attendance/views.py:466
+#, python-format
+msgid "The room is taken at the new time: %(who)s."
+msgstr "Кабинет в новое время занят: %(who)s."
+
+#: apps/attendance/views.py:473
+#, python-format
+msgid "Reschedule lesson %(date)s"
+msgstr "Перенести занятие %(date)s"
+
+#: apps/billing/apps.py:8 templates/billing/student_billing_region.html:6
+msgid "Money"
+msgstr "Деньги"
+
+#: apps/billing/apps.py:24 apps/billing/views.py:685
+msgid "Debtors"
+msgstr "Должники"
+
+#: apps/billing/forms.py:30 apps/billing/forms.py:48 apps/billing/forms.py:71
+#: apps/schedule/views.py:183 templates/schedule/booking_detail.html:13
+msgid "Reason"
+msgstr "Причина"
+
+#: apps/billing/forms.py:34 templates/billing/_charges_table.html:17
+#: templates/billing/student_billing_region.html:28
+msgid "Discount"
+msgstr "Скидка"
+
+#: apps/billing/forms.py:36
+msgid "Percent"
+msgstr "Процент"
+
+#: apps/billing/forms.py:40
+msgid "For «Other: percent»."
+msgstr "Для «Другая: процент»."
+
+#: apps/billing/forms.py:43 apps/groups/forms.py:43
+msgid "Price per month, UZS"
+msgstr "Цена за месяц, сум"
+
+#: apps/billing/forms.py:45
+msgid "For «Other: fixed price»: what the month costs with the discount."
+msgstr "Для «Другая: фиксированная цена»: сколько стоит месяц со скидкой."
+
+#: apps/billing/forms.py:51
+msgid "Required for other discounts."
+msgstr "Обязательна для других скидок."
+
+#: apps/billing/forms.py:62
+msgid "How"
+msgstr "Как"
+
+#: apps/billing/forms.py:64
+msgid "By the rule: current price, lessons and discount"
+msgstr "По правилу: текущая цена, занятия и скидка"
+
+#: apps/billing/forms.py:65
+msgid "Set the sum by hand"
+msgstr "Указать сумму вручную"
+
+#: apps/billing/forms.py:70 apps/billing/forms.py:94
+msgid "Sum, UZS"
+msgstr "Сумма, сум"
+
+#: apps/billing/forms.py:84
+msgid "Enter the new sum."
+msgstr "Укажите новую сумму."
+
+#: apps/billing/forms.py:96 apps/schedule/views.py:172
+#: apps/schedule/views.py:177
+#: templates/attendance/student_attendance_region.html:22
+#: templates/billing/student_billing_region.html:96
+#: templates/schedule/booking_detail.html:9 templates/schedule/grid.html:24
+msgid "Date"
+msgstr "Дата"
+
+#: apps/billing/forms.py:100 templates/billing/student_billing_region.html:97
+msgid "Payment method"
+msgstr "Способ оплаты"
+
+#: apps/billing/forms.py:101
+msgid "Comment"
+msgstr "Комментарий"
+
+#: apps/billing/models.py:41
+#, no-python-format
+msgid "15% family / second course"
+msgstr "15% семейная / второй курс"
+
+#: apps/billing/models.py:43
+#, no-python-format
+msgid "20% staff relative"
+msgstr "20% родственникам сотрудников"
+
+#: apps/billing/models.py:44
+msgid "Other: percent"
+msgstr "Другая: процент"
+
+#: apps/billing/models.py:45
+msgid "Other: fixed price"
+msgstr "Другая: фиксированная цена"
+
+#: apps/billing/models.py:65 apps/billing/models.py:80
+#: apps/billing/models.py:171
+msgid "discount"
+msgstr "скидка"
+
+#: apps/billing/models.py:67
+msgid "percent"
+msgstr "процент"
+
+#: apps/billing/models.py:73 apps/billing/models.py:165
+#: apps/groups/models.py:112
+msgid "price per month, UZS"
+msgstr "цена за месяц, сум"
+
+#: apps/billing/models.py:75 apps/groups/models.py:312
+msgid "reason"
+msgstr "причина"
+
+#: apps/billing/models.py:81
+msgid "discounts"
+msgstr "скидки"
+
+#: apps/billing/models.py:87
+msgid "The enrollment already has a discount."
+msgstr "У зачисления уже есть скидка."
+
+#: apps/billing/models.py:115
+msgid "A price is only for «Other: fixed price»."
+msgstr "Цена указывается только для «Другая: фиксированная цена»."
+
+#: apps/billing/models.py:119
+#, python-format
+msgid "This discount is always %(percent)s%%."
+msgstr "У этой скидки всегда %(percent)s%%."
+
+#: apps/billing/models.py:125
+msgid "Enter the percent of the discount."
+msgstr "Укажите процент скидки."
+
+#: apps/billing/models.py:128
+msgid "A percent is not for «Other: fixed price»."
+msgstr "Для «Другая: фиксированная цена» процент не указывается."
+
+#: apps/billing/models.py:130
+msgid "Enter the price per month with the discount."
+msgstr "Укажите цену месяца со скидкой."
+
+#: apps/billing/models.py:132
+msgid "Say why the discount is given."
+msgstr "Укажите причину скидки."
+
+#: apps/billing/models.py:142
+msgid "reason for cancelling"
+msgstr "причина отмены"
+
+#: apps/billing/models.py:167
+msgid "lessons paid"
+msgstr "оплачиваемых занятий"
+
+#: apps/billing/models.py:169
+msgid "trial lesson"
+msgstr "пробное занятие"
+
+#: apps/billing/models.py:173
+msgid "discount, %"
+msgstr "скидка, %"
+
+#: apps/billing/models.py:175
+msgid "discount price, UZS"
+msgstr "цена со скидкой, сум"
+
+#: apps/billing/models.py:177
+msgid "calculated sum, UZS"
+msgstr "расчётная сумма, сум"
+
+#: apps/billing/models.py:178 apps/billing/models.py:244
+msgid "sum, UZS"
+msgstr "сумма, сум"
+
+#: apps/billing/models.py:179
+msgid "reason for recalculation"
+msgstr "причина перерасчёта"
+
+#: apps/billing/models.py:190
+msgid "charge"
+msgstr "начисление"
+
+#: apps/billing/models.py:191
+msgid "charges"
+msgstr "начисления"
+
+#: apps/billing/models.py:198 apps/billing/services.py:170
+msgid "This month is already charged for the enrollment."
+msgstr "За этот месяц по зачислению уже есть начисление."
+
+#: apps/billing/models.py:230
+msgctxt "payment method"
+msgid "Cash"
+msgstr "Наличные"
+
+#: apps/billing/models.py:231
+msgctxt "payment method"
+msgid "Card"
+msgstr "Карта"
+
+#: apps/billing/models.py:232
+msgctxt "payment method"
+msgid "Bank transfer"
+msgstr "Перечисление"
+
+#: apps/billing/models.py:233
+msgctxt "payment method"
+msgid "QR"
+msgstr "QR"
+
+#: apps/billing/models.py:242 apps/groups/models.py:440
+#: apps/students/models.py:105 apps/students/models.py:153
+msgid "student"
+msgstr "ученик"
+
+#: apps/billing/models.py:246
+msgid "payment method"
+msgstr "способ оплаты"
+
+#: apps/billing/models.py:249
+msgid "received by"
+msgstr "принял"
+
+#: apps/billing/models.py:253 apps/comments/models.py:41
+#: apps/comments/models.py:44
+msgid "comment"
+msgstr "комментарий"
+
+#: apps/billing/models.py:259
+msgid "payment"
+msgstr "оплата"
+
+#: apps/billing/models.py:260
+msgid "payments"
+msgstr "оплаты"
+
+#: apps/billing/services.py:165
+msgid "The student does not study in the group this month."
+msgstr "В этом месяце ученик не занимается в группе."
+
+#: apps/billing/services.py:197
+msgid "Say why the charge is recalculated."
+msgstr "Укажите причину перерасчёта."
+
+#: apps/billing/services.py:199
+msgid "The sum cannot be negative."
+msgstr "Сумма не может быть отрицательной."
+
+#: apps/billing/services.py:266
+msgid "The charge no longer exists."
+msgstr "Такого начисления больше нет."
+
+#: apps/billing/services.py:269
+msgid "The enrollment is in the archive: restore it first."
+msgstr "Зачисление в архиве: сначала восстановите его."
+
+#: apps/billing/services.py:277
+#, python-format
+msgid ""
+"The trial lesson is already in the charge for %(month)s. Charge %(this)s "
+"again instead of restoring."
+msgstr ""
+"Пробное уже учтено в начислении за %(month)s. Вместо восстановления "
+"начислите %(this)s заново."
+
+#: apps/billing/services.py:370 apps/billing/services.py:374
+msgid "The payment is already cancelled."
+msgstr "Оплата уже отменена."
+
+#: apps/billing/services.py:415 templates/billing/_charges_table.html:5
+#, python-format
+msgid "All lessons of %(month)s are cancelled: there is nothing to charge."
+msgstr "Все занятия %(month)s отменены: начислять нечего."
+
+#: apps/billing/services.py:418
+#, python-format
+msgid ""
+"Open %(month)s in the attendance sheet first: the charge is made from the "
+"month's lessons."
+msgstr ""
+"Сначала откройте %(month)s в посещаемости: начисление считается по занятиям "
+"месяца."
+
+#: apps/billing/services.py:427
+msgid "Say why it is cancelled."
+msgstr "Укажите причину отмены."
+
+#: apps/billing/services.py:434
+msgid "The enrollment is in the archive."
+msgstr "Зачисление в архиве."
+
+#: apps/billing/services.py:446 apps/groups/models.py:198
+msgid "The group is in the archive."
+msgstr "Группа в архиве."
+
+#: apps/billing/services.py:465 apps/billing/services.py:483
+msgid "The charge is in the archive."
+msgstr "Начисление в архиве."
+
+#: apps/billing/tables.py:34
+msgid "Recalculate"
+msgstr "Перерасчёт"
+
+#: apps/billing/tables.py:50
+msgid "Change discount"
+msgstr "Изменить скидку"
+
+#: apps/billing/tables.py:50
+msgid "Give discount"
+msgstr "Дать скидку"
+
+#: apps/billing/tables.py:56
+msgid "Remove"
+msgstr "Снять"
+
+#: apps/billing/tables.py:60
+msgid "Remove the discount?"
+msgstr "Снять скидку?"
+
+#: apps/billing/tables.py:67
+msgctxt "money row action"
+msgid "Cancel"
+msgstr "Отменить"
+
+#: apps/billing/tables.py:73 apps/ui/views.py:368
+#: templates/ui/detail_actions.html:19
+msgid "Restore"
+msgstr "Восстановить"
+
+#: apps/billing/tables.py:76
+msgid "Restore this record? It counts in the balance again."
+msgstr "Восстановить запись? Она снова войдёт в баланс."
+
+#: apps/billing/views.py:146
+#, python-format
+msgid "Charges: %(group)s"
+msgstr "Начисления: %(group)s"
+
+#: apps/billing/views.py:191
+#, python-format
+msgid "Charged for %(month)s: %(count)s student(s)."
+msgstr "Начислено за %(month)s: учеников — %(count)s."
+
+#: apps/billing/views.py:198
+#, python-format
+msgid "Everyone is already charged for %(month)s."
+msgstr "За %(month)s уже начислено всем."
+
+#: apps/billing/views.py:203
+#, python-format
+msgid "Nobody studies in the group in %(month)s: there is nobody to charge."
+msgstr "В %(month)s в группе никто не учится: начислять некому."
+
+#: apps/billing/views.py:211
+#, python-format
+msgid ""
+"Transferred this month, not charged automatically: %(names)s. Check their "
+"charges."
+msgstr ""
+"Переведены в этом месяце, автоматически не начислено: %(names)s. Проверьте "
+"их начисления."
+
+#: apps/billing/views.py:249
+#, python-format
+msgid "%(student)s charged for %(month)s: %(sum)s."
+msgstr "%(student)s: начислено за %(month)s — %(sum)s."
+
+#: apps/billing/views.py:314
+#, python-format
+msgid "%(student)s · %(group)s"
+msgstr "%(student)s · %(group)s"
+
+#: apps/billing/views.py:316
+#, python-format
+msgid "Month %(month)s: %(lessons)s lesson(s), now %(sum)s."
+msgstr "Месяц %(month)s: занятий — %(lessons)s, сейчас %(sum)s."
+
+#: apps/billing/views.py:351
+#, python-format
+msgid "Charge recalculated: %(old)s → %(new)s."
+msgstr "Перерасчёт сделан: %(old)s → %(new)s."
+
+#: apps/billing/views.py:357
+msgid ""
+"The charge no longer has the trial lesson: the student may not have one."
+msgstr "В начислении больше нет пробного: ученику оно не положено."
+
+#: apps/billing/views.py:364
+#, python-format
+msgid "Recalculate charge %(month)s"
+msgstr "Перерасчёт начисления за %(month)s"
+
+#: apps/billing/views.py:384
+msgid "Charge cancelled."
+msgstr "Начисление отменено."
+
+#: apps/billing/views.py:394
+msgid "The trial lesson is freed: the next charge of the student will take it."
+msgstr "Пробное освобождено: его учтёт следующее начисление ученика."
+
+#: apps/billing/views.py:396
+#, python-format
+msgid "The trial lesson is freed: recalculate %(month)s."
+msgstr "Пробное освобождено — пересчитайте %(month)s."
+
+#: apps/billing/views.py:400
+#, python-format
+msgid "The trial lesson is freed: charge %(month)s."
+msgstr "Пробное освобождено — начислите %(month)s."
+
+#: apps/billing/views.py:408
+#, python-format
+msgid "Cancel charge %(month)s"
+msgstr "Отмена начисления за %(month)s"
+
+#: apps/billing/views.py:414
+msgid ""
+"Cancel if the charge is a mistake. If the month took place but you forgive "
+"or write it off, recalculate it with a reason instead."
+msgstr ""
+"Отменить — если начисление ошибочное. Если месяц был, но вы прощаете или "
+"списываете — сделайте перерасчёт с причиной."
+
+#: apps/billing/views.py:418
+msgid "Cancel the charge"
+msgstr "Отменить начисление"
+
+#: apps/billing/views.py:420 apps/billing/views.py:570
+msgid "Back"
+msgstr "Назад"
+
+#: apps/billing/views.py:467
+msgid ""
+"Discount saved. Charges already made keep their sums: recalculate them if "
+"needed."
+msgstr ""
+"Скидка сохранена. Уже сделанные начисления не меняются: при необходимости "
+"сделайте перерасчёт."
+
+#: apps/billing/views.py:475
+#, python-format
+msgid "Discount: %(student)s"
+msgstr "Скидка: %(student)s"
+
+#: apps/billing/views.py:493
+msgid "Discount removed."
+msgstr "Скидка снята."
+
+#: apps/billing/views.py:526
+#, python-format
+msgid "Payment received: %(sum)s."
+msgstr "Оплата принята: %(sum)s."
+
+#: apps/billing/views.py:532
+#, python-format
+msgid "Receive payment: %(student)s"
+msgstr "Приём оплаты: %(student)s"
+
+#: apps/billing/views.py:559
+msgid "Payment cancelled."
+msgstr "Оплата отменена."
+
+#: apps/billing/views.py:566
+#, python-format
+msgid "Cancel payment: %(payment)s"
+msgstr "Отмена оплаты: %(payment)s"
+
+#: apps/billing/views.py:568
+msgid "Cancel the payment"
+msgstr "Отменить оплату"
+
+#: apps/billing/views.py:610
+#, python-format
+msgid "from %(sum)s"
+msgstr "от %(sum)s"
+
+#: apps/billing/views.py:647 apps/catalog/views.py:43 apps/catalog/views.py:47
+#: apps/groups/views.py:116 apps/schedule/views.py:169 apps/staff/views.py:78
+#: templates/schedule/grid.html:15
+msgid "Branch"
+msgstr "Филиал"
+
+#: apps/billing/views.py:653 apps/groups/enrollment_table.py:126
+#: apps/groups/views.py:142
+#: templates/attendance/student_attendance_region.html:23
+#: templates/billing/student_billing_region.html:27
+#: templates/billing/student_billing_region.html:61
+msgid "Group"
+msgstr "Группа"
+
+#: apps/billing/views.py:659 apps/billing/views.py:667
+msgid "Debt"
+msgstr "Долг"
+
+#: apps/billing/views.py:665 apps/groups/enrollment_table.py:99
+#: apps/groups/forms.py:167 templates/attendance/group_attendance.html:34
+#: templates/billing/_charges_table.html:15
+msgid "Student"
+msgstr "Ученик"
+
+# --- groups (step 4) ---
+#: apps/billing/views.py:666 apps/groups/apps.py:7 apps/groups/apps.py:24
+#: templates/groups/student_groups_region.html:4
+msgid "Groups"
+msgstr "Группы"
+
+#: apps/billing/views.py:670
+msgid "Nobody owes money."
+msgstr "Должников нет."
+
+# --- Step 2: reference data, staff, shared UI ---
+#: apps/catalog/apps.py:7 apps/catalog/apps.py:18
+#: templates/components/references_nav.html:3
+msgid "Reference data"
+msgstr "Справочники"
+
+#: apps/catalog/models.py:12 apps/catalog/models.py:46
+#: apps/catalog/models.py:74 apps/catalog/models.py:96
+#: apps/catalog/models.py:119 apps/students/models.py:49
+msgid "name"
+msgstr "название"
+
+#: apps/catalog/models.py:13
+msgid "address"
+msgstr "адрес"
+
+#: apps/catalog/models.py:19
+msgid "Staff who work at this branch."
+msgstr "Сотрудники, которые работают в этом филиале."
+
+#: apps/catalog/models.py:27 apps/catalog/models.py:44
+msgid "branch"
+msgstr "филиал"
+
+#: apps/catalog/models.py:28
+msgid "branches"
+msgstr "филиалы"
+
+#: apps/catalog/models.py:34
+msgid "A branch with this name already exists."
+msgstr "Филиал с таким названием уже есть."
+
+#: apps/catalog/models.py:48
+msgid "capacity"
+msgstr "вместимость"
+
+#: apps/catalog/models.py:48
+msgid "Number of seats."
+msgstr "Количество мест."
+
+#: apps/catalog/models.py:52 apps/groups/models.py:92 apps/groups/models.py:306
+msgid "room"
+msgstr "кабинет"
+
+#: apps/catalog/models.py:53
+msgid "rooms"
+msgstr "кабинеты"
+
+#: apps/catalog/models.py:60
+msgid "This branch already has a room with this name."
+msgstr "В этом филиале уже есть кабинет с таким названием."
+
+#: apps/catalog/models.py:77 apps/catalog/models.py:94
+#: apps/catalog/models.py:122 apps/groups/models.py:72
+msgid "direction"
+msgstr "направление"
+
+#: apps/catalog/models.py:78
+msgid "directions"
+msgstr "направления"
+
+#: apps/catalog/models.py:84
+msgid "A direction with this name already exists."
+msgstr "Направление с таким названием уже есть."
+
+#: apps/catalog/models.py:98
+msgid "order"
+msgstr "порядок"
+
+#: apps/catalog/models.py:98
+msgid "Lower numbers come first."
+msgstr "Меньшие числа идут первыми."
+
+#: apps/catalog/models.py:102 apps/groups/models.py:75
+msgid "level"
+msgstr "уровень"
+
+#: apps/catalog/models.py:103
+msgid "levels"
+msgstr "уровни"
+
+#: apps/catalog/models.py:110
+msgid "This direction already has a level with this name."
+msgstr "В этом направлении уже есть уровень с таким названием."
+
+#: apps/catalog/models.py:130 apps/groups/models.py:79
+msgid "textbook"
+msgstr "учебник"
+
+#: apps/catalog/models.py:131
+msgid "textbooks"
+msgstr "учебники"
+
+#: apps/catalog/models.py:137
+msgid "A textbook with this name already exists."
+msgstr "Учебник с таким названием уже есть."
+
+#: apps/catalog/views.py:30 apps/catalog/views.py:46 apps/catalog/views.py:58
+#: apps/catalog/views.py:75 apps/catalog/views.py:90 apps/staff/views.py:88
+msgid "Name"
+msgstr "Название"
+
+#: apps/catalog/views.py:31
+msgid "Address"
+msgstr "Адрес"
+
+#: apps/catalog/views.py:33
+msgid "No branches yet."
+msgstr "Пока нет филиалов."
+
+#: apps/catalog/views.py:48
+msgid "Capacity"
+msgstr "Мест"
+
+#: apps/catalog/views.py:50
+msgid "No rooms yet."
+msgstr "Пока нет кабинетов."
+
+#: apps/catalog/views.py:59
+msgid "No directions yet."
+msgstr "Пока нет направлений."
+
+#: apps/catalog/views.py:63 apps/catalog/views.py:76 apps/catalog/views.py:91
+#: apps/groups/views.py:119
+msgid "Direction"
+msgstr "Направление"
+
+#: apps/catalog/views.py:77
+msgid "Order"
+msgstr "Порядок"
+
+#: apps/catalog/views.py:79
+msgid "No levels yet."
+msgstr "Пока нет уровней."
+
+#: apps/catalog/views.py:93
+msgid "No textbooks yet."
+msgstr "Пока нет учебников."
+
+#: apps/comments/apps.py:7 templates/components/comments.html:4
+msgid "Comments"
+msgstr "Комментарии"
+
+#: apps/comments/models.py:36
+msgid "author"
+msgstr "автор"
+
+#: apps/comments/models.py:45
+msgid "comments"
+msgstr "комментарии"
+
+#: apps/comments/views.py:90
+msgid "Comment added."
+msgstr "Комментарий добавлен."
+
+#: apps/comments/views.py:101
+msgid "Comment moved to the archive."
+msgstr "Комментарий перенесён в архив."
+
+#: apps/core/admin.py:15
 msgid "archived"
 msgstr "в архиве"
 
+#: apps/core/admin.py:19 apps/students/views.py:63 apps/ui/history.py:287
+#: templates/students/student_detail.html:16
+msgid "No"
+msgstr "Нет"
+
+#: apps/core/admin.py:19 apps/students/views.py:63 apps/ui/history.py:287
+#: templates/students/student_detail.html:16
+msgid "Yes"
+msgstr "Да"
+
+#: apps/core/admin.py:93 apps/ui/views.py:602
+#, python-format
+msgid "“%(obj)s” cannot be archived: %(reason)s"
+msgstr "«%(obj)s» нельзя отправить в архив: %(reason)s"
+
+#: apps/core/admin.py:99
 msgid "Archive selected"
 msgstr "Перенести в архив"
 
-msgid "Restore selected"
-msgstr "Восстановить из архива"
-
+#: apps/core/admin.py:104
+#, python-format
 msgid "%d row archived."
 msgid_plural "%d rows archived."
 msgstr[0] "%d запись перенесена в архив."
 msgstr[1] "%d записи перенесены в архив."
 msgstr[2] "%d записей перенесено в архив."
 
+#: apps/core/admin.py:108
+msgid "Restore selected"
+msgstr "Восстановить из архива"
+
+#: apps/core/admin.py:119 apps/ui/views.py:627
+#, python-format
+msgid "“%(obj)s” cannot be restored: %(reason)s"
+msgstr "«%(obj)s» нельзя восстановить: %(reason)s"
+
+#: apps/core/admin.py:125
+#, python-format
 msgid "%d row restored."
 msgid_plural "%d rows restored."
 msgstr[0] "%d запись восстановлена."
 msgstr[1] "%d записи восстановлены."
 msgstr[2] "%d записей восстановлено."
 
+#: apps/core/apps.py:9
+msgid "Core"
+msgstr "Основное"
+
+#: apps/core/models.py:53
 msgid "created at"
 msgstr "создано"
 
+#: apps/core/models.py:54
 msgid "updated at"
 msgstr "изменено"
 
+#: apps/core/models.py:105
 msgid "archived at"
 msgstr "в архиве с"
 
+#: apps/core/models.py:108
 msgid "archived by"
 msgstr "перенёс в архив"
 
-msgid "Administrator"
-msgstr "Администратор"
-
-msgid "Manager"
-msgstr "Менеджер"
-
-msgid "Teacher"
-msgstr "Преподаватель"
-
-msgid "Supporter"
-msgstr "Саппорт"
-
-msgid "role"
-msgstr "роль"
-
-msgid "phone"
-msgstr "телефон"
-
-msgid "staff member"
-msgstr "сотрудник"
-
-msgid "staff"
-msgstr "сотрудники"
-
-msgid "CRM"
-msgstr "CRM"
-
-msgid "Learning Center CRM"
-msgstr "CRM учебного центра"
-
-msgid "Language"
-msgstr "Язык"
-
-msgid "Sign out"
-msgstr "Выйти"
-
-msgid "Sign in"
-msgstr "Вход"
-
-msgid "Wrong username or password."
-msgstr "Неверный логин или пароль."
-
-msgid "Username"
-msgstr "Логин"
-
-msgid "Password"
-msgstr "Пароль"
-
-msgid "Welcome"
-msgstr "Добро пожаловать"
-
-msgid "Groups, students and payments will appear here."
-msgstr "Здесь появятся группы, ученики и оплаты."
-
-# --- Step 2: reference data, staff, shared UI ---
-
-msgid "Reference data"
-msgstr "Справочники"
-
-msgid "Interface"
-msgstr "Интерфейс"
-
-msgid "Staff"
-msgstr "Сотрудники"
-
-msgid "name"
-msgstr "название"
-
-msgid "address"
-msgstr "адрес"
-
-msgid "branch"
-msgstr "филиал"
-
-msgid "branches"
-msgstr "филиалы"
-
-msgid "room"
-msgstr "кабинет"
-
-msgid "rooms"
-msgstr "кабинеты"
-
-msgid "capacity"
-msgstr "вместимость"
-
-msgid "Number of seats."
-msgstr "Количество мест."
-
-msgid "direction"
-msgstr "направление"
-
-msgid "directions"
-msgstr "направления"
-
-msgid "level"
-msgstr "уровень"
-
-msgid "levels"
-msgstr "уровни"
-
-msgid "order"
-msgstr "порядок"
-
-msgid "Lower numbers come first."
-msgstr "Меньшие числа идут первыми."
-
-msgid "textbook"
-msgstr "учебник"
-
-msgid "textbooks"
-msgstr "учебники"
-
-msgid "A branch with this name already exists."
-msgstr "Филиал с таким названием уже есть."
-
-msgid "This branch already has a room with this name."
-msgstr "В этом филиале уже есть кабинет с таким названием."
-
-msgid "A direction with this name already exists."
-msgstr "Направление с таким названием уже есть."
-
-msgid "This direction already has a level with this name."
-msgstr "В этом направлении уже есть уровень с таким названием."
-
-msgid "A textbook with this name already exists."
-msgstr "Учебник с таким названием уже есть."
-
-msgid "Branches this person works at."
-msgstr "Филиалы, в которых работает сотрудник."
-
-msgid "Name"
-msgstr "Название"
-
-msgid "Address"
-msgstr "Адрес"
-
-msgid "Branch"
-msgstr "Филиал"
-
-msgid "Branches"
-msgstr "Филиалы"
-
-msgid "Rooms"
-msgstr "Кабинеты"
-
-msgid "Capacity"
-msgstr "Мест"
-
-msgid "Direction"
-msgstr "Направление"
-
-msgid "Directions"
-msgstr "Направления"
-
-msgid "Levels"
-msgstr "Уровни"
-
-msgid "Textbooks"
-msgstr "Учебники"
-
-msgid "Order"
-msgstr "Порядок"
-
-msgid "No branches yet."
-msgstr "Пока нет филиалов."
-
-msgid "No rooms yet."
-msgstr "Пока нет кабинетов."
-
-msgid "No directions yet."
-msgstr "Пока нет направлений."
-
-msgid "No levels yet."
-msgstr "Пока нет уровней."
-
-msgid "No textbooks yet."
-msgstr "Пока нет учебников."
-
-msgid "No staff yet."
-msgstr "Пока нет сотрудников."
-
-msgid "Nothing here yet."
-msgstr "Пока ничего нет."
-
-msgid "Nothing matches these filters."
-msgstr "По этим фильтрам ничего не найдено."
-
-msgid "Add"
-msgstr "Добавить"
-
-msgid "Edit"
-msgstr "Изменить"
-
-msgid "Archive"
-msgstr "В архив"
-
-msgid "Restore"
-msgstr "Восстановить"
-
-msgid "Archived"
-msgstr "В архиве"
-
-msgid "Move this record to the archive?"
-msgstr "Перенести запись в архив?"
-
-msgid "Saved."
-msgstr "Сохранено."
-
-msgid "Save"
-msgstr "Сохранить"
-
-msgid "Cancel"
-msgstr "Отмена"
-
-#, python-format
-msgid "Add: %(what)s"
-msgstr "Добавить: %(what)s"
-
-#, python-format
-msgid "Edit: %(what)s"
-msgstr "Изменить: %(what)s"
-
-#, python-format
-msgid "“%(obj)s” moved to the archive."
-msgstr "«%(obj)s» перенесено в архив."
-
-#, python-format
-msgid "“%(obj)s” restored."
-msgstr "«%(obj)s» восстановлено."
-
-msgid "Search"
-msgstr "Поиск"
-
-msgid "All"
-msgstr "Все"
-
-msgid "Show archive"
-msgstr "Показать архив"
-
-msgid "Apply"
-msgstr "Применить"
-
-msgid "Reset"
-msgstr "Сбросить"
-
-msgid "Actions"
-msgstr "Действия"
-
-msgid "Pages"
-msgstr "Страницы"
-
-#, python-format
-msgid "Page %(number)s of %(total)s"
-msgstr "Страница %(number)s из %(total)s"
-
-msgid "Previous"
-msgstr "Назад"
-
-msgid "Next"
-msgstr "Далее"
-
-msgid "Role"
-msgstr "Роль"
-
-msgid "Status"
-msgstr "Статус"
-
-msgid "Phone"
-msgstr "Телефон"
-
-msgid "Active"
-msgstr "Работает"
-
-msgid "Deactivated"
-msgstr "Отключён"
-
-msgid "Set password"
-msgstr "Сменить пароль"
-
-msgid "Deactivate"
-msgstr "Отключить"
-
-msgid "Activate"
-msgstr "Включить"
-
-msgid "Deactivate this account? The person will not be able to sign in."
-msgstr "Отключить учётную запись? Сотрудник не сможет войти."
-
-#, python-format
-msgid "Set password: %(who)s"
-msgstr "Сменить пароль: %(who)s"
-
-#, python-format
-msgid "Password changed for %(who)s."
-msgstr "Пароль для %(who)s изменён."
-
-msgid "You cannot deactivate your own account."
-msgstr "Нельзя отключить свою учётную запись."
-
-#, python-format
-msgid "%(who)s activated."
-msgstr "%(who)s: учётная запись включена."
-
-#, python-format
-msgid "%(who)s deactivated."
-msgstr "%(who)s: учётная запись отключена."
-msgid "Staff who work at this branch."
-msgstr "Сотрудники, которые работают в этом филиале."
-
+#: apps/core/models.py:190
 msgid "This record clashes with an existing one."
 msgstr "Запись конфликтует с уже существующей."
 
+#: apps/core/money.py:11
 #, python-format
-msgid "“%(obj)s” cannot be restored: %(reason)s"
-msgstr "«%(obj)s» нельзя восстановить: %(reason)s"
-
-msgid "You cannot change your own role."
-msgstr "Нельзя изменить свою собственную роль."
-
-# --- Students, contacts, families, comments, history (step 3) ---
-
-msgid "Students"
-msgstr "Ученики"
-
-msgid "Comments"
-msgstr "Комментарии"
-
-msgid "student"
-msgstr "ученик"
-
-msgid "students"
-msgstr "ученики"
-
-msgid "family"
-msgstr "семья"
-
-msgid "families"
-msgstr "семьи"
-
-msgid "contact"
-msgstr "контакт"
-
-msgid "contacts"
-msgstr "контакты"
-
-msgid "comment"
-msgstr "комментарий"
-
-msgid "comments"
-msgstr "комментарии"
-
-msgid "author"
-msgstr "автор"
-
-msgid "last name"
-msgstr "фамилия"
-
-msgid "first name"
-msgstr "имя"
-
-msgid "middle name"
-msgstr "отчество"
-
-msgid "date of birth"
-msgstr "дата рождения"
-
-msgid "occupation"
-msgstr "занятость"
-
-msgid "school or university"
-msgstr "школа или вуз"
-
-msgid "As people say it, e.g. “37 school”, “KSU”."
-msgstr "Как говорят, например «37 шк», «КГУ»."
-
-msgid "grade / year"
-msgstr "класс / курс"
-
-msgid "School grade or university year."
-msgstr "Класс в школе или курс в вузе."
-
-msgid "Studied at the centre before"
-msgstr "Раньше занимался в центре"
-
-msgid "A returning student does not need a trial lesson."
-msgstr "Вернувшемуся ученику пробное занятие не нужно."
-
-msgid "how they found us"
-msgstr "откуда узнал"
-
-msgid "note"
-msgstr "заметка"
-
-msgid "E.g. the parents' surname."
-msgstr "Например, фамилия родителей."
-
-msgid "Family #%(pk)s"
-msgstr "Семья №%(pk)s"
-
-msgid "grade %(grade)s"
-msgstr "%(grade)s класс"
-
-msgid "year %(grade)s"
-msgstr "%(grade)s курс"
-
-msgid "whose"
-msgstr "чей номер"
-
-msgid "who exactly"
-msgstr "кто именно"
-
-msgid "For “other”: grandmother, aunt, wife…"
-msgstr "Для «другое»: бабушка, тётя, жена…"
-
-msgid "Say whose number this is."
-msgstr "Укажите, чей это номер."
-
-msgid "Enter a phone number, e.g. 93 485 60 80 or +998 93 485 60 80."
-msgstr "Введите номер телефона, например 93 485 60 80 или +998 93 485 60 80."
-
-msgid "School pupil"
-msgstr "Школьник"
-
-msgid "University student"
-msgstr "Студент"
-
-msgid "Works"
-msgstr "Работает"
-
-msgid "Other"
-msgstr "Другое"
-
-msgid "Friends or relatives"
-msgstr "Друзья или родственники"
-
-msgid "Walked in"
-msgstr "Пришёл сам"
-
-msgid "Own"
-msgstr "Свой"
-
-msgid "Mother"
-msgstr "Мама"
-
-msgid "Father"
-msgstr "Папа"
-
-msgid "Brother"
-msgstr "Брат"
-
-msgid "Sister"
-msgstr "Сестра"
-
-msgid "Or start a new family"
-msgstr "Или создать новую семью"
-
-msgid "Type a name, e.g. the parents' surname, to create a family with this student. Add brothers and sisters to it from their own forms."
-msgstr "Введите название, например фамилию родителей, чтобы создать семью с этим учеником. Братьев и сестёр добавьте в неё из их карточек."
-
-msgid "Choose an existing family or start a new one, not both."
-msgstr "Выберите существующую семью или создайте новую, но не то и другое сразу."
-
-msgid "Yes"
-msgstr "Да"
-
-msgid "No"
-msgstr "Нет"
-
-msgid "Occupation"
-msgstr "Занятость"
-
-msgid "Grade / year"
-msgstr "Класс / курс"
-
-msgid "Full name"
-msgstr "ФИО"
-
-msgid "School or university, grade / year"
-msgstr "Школа или вуз, класс / курс"
-
-msgid "Contacts"
-msgstr "Контакты"
-
-msgid "Family"
-msgstr "Семья"
-
-msgid "No students yet."
-msgstr "Учеников пока нет."
-
-msgid "Details"
-msgstr "Сведения"
-
-msgid "School or university"
-msgstr "Школа или вуз"
-
-msgid "Date of birth"
-msgstr "Дата рождения"
-
-msgid "How they found us"
-msgstr "Откуда узнал"
-
-msgid "No brothers or sisters yet."
-msgstr "Братьев и сестёр пока нет."
-
-msgid "Note"
-msgstr "Заметка"
-
-msgid "No phone numbers yet."
-msgstr "Телефонов пока нет."
-
-msgid "Add a phone"
-msgstr "Добавить телефон"
-
-msgid "Change history"
-msgstr "История изменений"
-
-msgid "System"
-msgstr "Система"
-
-msgid "No changes recorded yet."
-msgstr "Изменений пока нет."
-
-msgctxt "history action"
-msgid "Archived"
-msgstr "Перенесено в архив"
-
-msgctxt "history action"
-msgid "Created"
-msgstr "Создано"
-
-msgctxt "history action"
-msgid "Changed"
-msgstr "Изменено"
-
-msgctxt "history action"
-msgid "Restored"
-msgstr "Восстановлено"
-
-msgctxt "history action"
-msgid "Deleted"
-msgstr "Удалено"
-
-msgid "Add comment"
-msgstr "Добавить комментарий"
-
-msgid "No comments yet."
-msgstr "Комментариев пока нет."
-
-msgid "Move this comment to the archive?"
-msgstr "Перенести комментарий в архив?"
-
-msgid "Comment added."
-msgstr "Комментарий добавлен."
-
-msgid "Comment moved to the archive."
-msgstr "Комментарий перенесён в архив."
-
-# --- groups (step 4) ---
-
-msgid "Groups"
-msgstr "Группы"
-
-msgid "group"
-msgstr "группа"
-
-msgid "groups"
-msgstr "группы"
-
-msgid "Group"
-msgstr "Группа"
-
-msgid "Recruiting"
-msgstr "Набор"
-
-msgid "In progress"
-msgstr "Идёт"
-
-msgid "Finished"
-msgstr "Завершена"
-
-msgid "teacher"
-msgstr "преподаватель"
-
-msgid "days"
-msgstr "дни"
-
-msgid "Days of the week (a bit per day, Monday first)."
-msgstr "Дни недели (по биту на день, с понедельника)."
-
-msgid "start time"
-msgstr "время начала"
-
-msgid "duration, minutes"
-msgstr "длительность, минут"
-
-msgid "course start"
-msgstr "начало курса"
-
-msgid "course end"
-msgstr "окончание курса"
-
-msgid "seats"
-msgstr "мест"
-
-msgid "Leave empty to use the room's capacity. 1 for an individual lesson."
-msgstr "Пусто — по вместимости кабинета. 1 — индивидуальные занятия."
-
-msgid "price per month, UZS"
-msgstr "цена за месяц, сум"
-
-msgid "Whole sums, e.g. 690 000."
-msgstr "Целыми сумами, например 690 000."
-
-msgid "status"
-msgstr "статус"
-
-msgid "responsible manager"
-msgstr "ответственный менеджер"
-
-msgid "The room is taken at this time by group “%(group)s”."
-msgstr "Кабинет в это время занят группой «%(group)s»."
-
-msgid "The teacher has group “%(group)s” at this time."
-msgstr "У преподавателя в это время группа «%(group)s»."
-
-msgid "This level belongs to another direction."
-msgstr "Этот уровень относится к другому направлению."
-
-msgid "The room has only %(capacity)s seats."
-msgstr "В кабинете всего %(capacity)s мест."
-
-msgid "Choose a staff member with the teacher role."
-msgstr "Выберите сотрудника с ролью «Преподаватель»."
-
-msgid "Choose a staff member with the manager role."
-msgstr "Выберите сотрудника с ролью «Менеджер»."
-
-msgid "The course cannot end before it starts."
-msgstr "Курс не может закончиться раньше, чем начался."
-
-msgid "A lesson must end on the same day."
-msgstr "Занятие должно закончиться в тот же день."
-
-msgctxt "weekday"
-msgid "Mon"
-msgstr "Пн"
-
-msgctxt "weekday"
-msgid "Tue"
-msgstr "Вт"
-
-msgctxt "weekday"
-msgid "Wed"
-msgstr "Ср"
-
-msgctxt "weekday"
-msgid "Thu"
-msgstr "Чт"
-
-msgctxt "weekday"
-msgid "Fri"
-msgstr "Пт"
-
-msgctxt "weekday"
-msgid "Sat"
-msgstr "Сб"
-
-msgctxt "weekday"
-msgid "Sun"
-msgstr "Вс"
-
-msgid "Other days"
-msgstr "Другие дни"
-
 msgid "%(amount)s UZS"
 msgstr "%(amount)s сум"
 
-msgid "Days"
-msgstr "Дни"
+#: apps/core/months.py:26
+#, python-format
+msgid "Choose a date between %(first)s and %(last)s."
+msgstr "Выберите дату с %(first)s по %(last)s год."
 
-msgid "Only for “Other days”: tick each day of the week, Sunday included."
-msgstr "Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
+#: apps/dashboard/apps.py:7
+msgid "Dashboard"
+msgstr "Главная"
 
-msgid "Price per month, UZS"
-msgstr "Цена за месяц, сум"
-
-msgid "E.g. 690 000."
-msgstr "Например, 690 000."
-
-msgid "Tick at least one day."
-msgstr "Отметьте хотя бы один день."
-
-msgid "To pick days yourself, choose “Other days”."
-msgstr "Чтобы выбрать дни вручную, выберите «Другие дни»."
-
-msgid "My groups"
-msgstr "Мои группы"
-
-msgid "Only mine"
-msgstr "Только мои"
-
-msgid "Branch · room"
-msgstr "Филиал · кабинет"
-
-msgid "Days and time"
-msgstr "Дни и время"
-
-msgid "Students / seats"
-msgstr "Ученики / места"
-
-msgid "No groups yet."
-msgstr "Групп пока нет."
-
-msgid "Direction and level"
-msgstr "Направление и уровень"
-
-msgid "Course dates"
-msgstr "Даты курса"
-
-msgid "Price per month"
-msgstr "Цена за месяц"
-
-msgid "Responsible manager"
-msgstr "Ответственный менеджер"
-
-msgid "Textbook"
-msgstr "Учебник"
-
-msgid "Students of the group"
-msgstr "Ученики группы"
-
-msgid "No students in this group yet."
-msgstr "В группе пока нет учеников."
-
-msgctxt "enrollment status"
-msgid "Active"
-msgstr "Учится"
-
-msgctxt "enrollment status"
-msgid "Transferred"
-msgstr "Переведён"
-
-msgctxt "enrollment status"
-msgid "Left"
-msgstr "Ушёл"
-
-msgid "contract number"
-msgstr "номер договора"
-
-msgid "E.g. LS5-598."
-msgstr "Например, LS5-598."
-
-msgid "first lesson"
-msgstr "первое занятие"
-
-msgid "The date of the student's first lesson in the group."
-msgstr "Дата первого занятия ученика в группе."
-
-msgid "last day"
-msgstr "последний день"
-
-msgid "reason for leaving"
-msgstr "причина ухода"
-
-msgid "transferred from"
-msgstr "переведён из"
-
-msgid "textbook given"
-msgstr "учебник выдан"
-
-msgid "enrollment"
-msgstr "зачисление"
-
-msgid "enrollments"
-msgstr "зачисления"
-
-msgid "The student already studies in this group."
-msgstr "Ученик уже учится в этой группе."
-
-msgid "The last day cannot be before the first lesson."
-msgstr "Последний день не может быть раньше первого занятия."
-
-msgid "Say why the student left."
-msgstr "Укажите, почему ученик ушёл."
-
-msgid "Contract %(number)s belongs to another student: %(student)s."
-msgstr "Договор %(number)s принадлежит другому ученику: %(student)s."
-
-msgid "The course starts on %(date)s."
-msgstr "Курс начинается %(date)s."
-
-msgid "The course ends on %(date)s."
-msgstr "Курс заканчивается %(date)s."
-
-msgid "The group is in the archive."
-msgstr "Группа в архиве."
-
-msgid "The group has finished."
-msgstr "Группа завершена."
-
-msgid "The group is full: no free seats."
-msgstr "Группа заполнена: свободных мест нет."
-
-msgid ""
-"The first lesson in the new group must be after %(date)s, the first lesson "
-"in the current one."
-msgstr ""
-"Первое занятие в новой группе должно быть позже %(date)s — первого занятия "
-"в текущей."
-
-msgid "The student no longer studies in this group."
-msgstr "Ученик больше не учится в этой группе."
-
+#: apps/groups/enrollment_table.py:43
 msgid "Transfer"
 msgstr "Перевести"
 
+#: apps/groups/enrollment_table.py:45
 msgid "Mark as left"
 msgstr "Отчислить"
 
-msgid "Student"
-msgstr "Ученик"
+#: apps/groups/enrollment_table.py:102
+msgid "No students in this group yet."
+msgstr "В группе пока нет учеников."
 
+#: apps/groups/enrollment_table.py:129
 msgid "Not enrolled in any group yet."
 msgstr "Пока не зачислен ни в одну группу."
 
+#: apps/groups/forms.py:33 apps/groups/views.py:130
+#: templates/schedule/grid.html:44
+msgid "Days"
+msgstr "Дни"
+
+#: apps/groups/forms.py:36 apps/groups/weekdays.py:72
+msgid "Other days"
+msgstr "Другие дни"
+
+#: apps/groups/forms.py:41
+msgid "Only for “Other days”: tick each day of the week, Sunday included."
+msgstr ""
+"Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
+
+#: apps/groups/forms.py:43
+msgid "E.g. 690 000."
+msgstr "Например, 690 000."
+
+#: apps/groups/forms.py:126
+msgid "Tick at least one day."
+msgstr "Отметьте хотя бы один день."
+
+#: apps/groups/forms.py:130
+msgid "To pick days yourself, choose “Other days”."
+msgstr "Чтобы выбрать дни вручную, выберите «Другие дни»."
+
+#: apps/groups/forms.py:161
 msgid "Contract number"
 msgstr "Номер договора"
 
+#: apps/groups/forms.py:161 apps/groups/models.py:446
+msgid "E.g. LS5-598."
+msgstr "Например, LS5-598."
+
+#: apps/groups/forms.py:170
 msgid "First lesson"
 msgstr "Первое занятие"
 
+#: apps/groups/forms.py:170 apps/groups/models.py:449
+msgid "The date of the student's first lesson in the group."
+msgstr "Дата первого занятия ученика в группе."
+
+#: apps/groups/forms.py:172
 msgid "Textbook given"
 msgstr "Учебник выдан"
 
+#: apps/groups/forms.py:183
 msgid "New group"
 msgstr "Новая группа"
 
+#: apps/groups/forms.py:185
 msgid "Only groups with free seats that have not finished."
 msgstr "Только незавершённые группы со свободными местами."
 
+#: apps/groups/forms.py:188
 msgid "First lesson in the new group"
 msgstr "Первое занятие в новой группе"
 
+#: apps/groups/forms.py:189
 msgid "The current enrollment ends the day before."
 msgstr "Текущее зачисление закончится накануне."
 
+#: apps/groups/forms.py:197
 msgid "Stays the same on a transfer; change it only if the contract changes."
 msgstr "При переводе остаётся прежним; меняйте, только если меняется договор."
 
+#: apps/groups/forms.py:202
 msgid "Last day"
 msgstr "Последний день"
 
+#: apps/groups/forms.py:204
 msgid "Reason for leaving"
 msgstr "Причина ухода"
 
-msgid "No seats"
-msgstr "Мест нет"
+#: apps/groups/models.py:41
+msgid "Recruiting"
+msgstr "Набор"
 
-msgid "The student is enrolled."
-msgstr "Ученик зачислен."
+#: apps/groups/models.py:42
+msgid "In progress"
+msgstr "Идёт"
 
-msgid "Enrollment: %(group)s"
-msgstr "Зачисление: %(group)s"
+#: apps/groups/models.py:43
+msgid "Finished"
+msgstr "Завершена"
 
-msgid "No students match this search."
-msgstr "По этому запросу ученики не найдены."
+#: apps/groups/models.py:87
+msgid "teacher"
+msgstr "преподаватель"
 
-msgid "The student is transferred."
-msgstr "Ученик переведён."
+#: apps/groups/models.py:95
+msgid "days"
+msgstr "дни"
 
-msgid "Transfer: %(student)s"
-msgstr "Перевод: %(student)s"
+#: apps/groups/models.py:95
+msgid "Days of the week (a bit per day, Monday first)."
+msgstr "Дни недели (по биту на день, с понедельника)."
 
-msgid "The student is marked as left."
-msgstr "Ученик отчислен."
+#: apps/groups/models.py:103
+msgid "course start"
+msgstr "начало курса"
 
-msgid "Mark as left: %(student)s"
-msgstr "Отчисление: %(student)s"
+#: apps/groups/models.py:104
+msgid "course end"
+msgstr "окончание курса"
 
-msgid "Contract"
-msgstr "Договор"
+#: apps/groups/models.py:106
+msgid "seats"
+msgstr "мест"
 
-msgid "Dates"
-msgstr "Даты"
+#: apps/groups/models.py:109
+msgid "Leave empty to use the room's capacity. 1 for an individual lesson."
+msgstr "Пусто — по вместимости кабинета. 1 — индивидуальные занятия."
 
-msgid "Enroll"
-msgstr "Зачислить"
+#: apps/groups/models.py:112
+msgid "Whole sums, e.g. 690 000."
+msgstr "Целыми сумами, например 690 000."
 
-msgid "Find a student"
-msgstr "Найти ученика"
+#: apps/groups/models.py:119
+msgid "responsible manager"
+msgstr "ответственный менеджер"
 
-msgid "Find"
-msgstr "Найти"
+#: apps/groups/models.py:134
+msgid "groups"
+msgstr "группы"
 
-msgid "“%(obj)s” cannot be archived: %(reason)s"
-msgstr "«%(obj)s» нельзя отправить в архив: %(reason)s"
+#: apps/groups/models.py:200
+msgid "The group has finished."
+msgstr "Группа завершена."
 
-msgid "The group has %(count)s students: seats cannot be fewer."
-msgstr "В группе %(count)s учеников: мест не может быть меньше."
-
-msgid ""
-"Students still study in this group: transfer them or mark them as left "
-"first."
-msgstr ""
-"В группе ещё учатся ученики: сначала переведите или отчислите их."
-
-msgid "The student is in the archive: restore them first."
-msgstr "Ученик в архиве: сначала восстановите его."
-
-msgid "The group is in the archive: restore it first."
-msgstr "Группа в архиве: сначала восстановите её."
+#: apps/groups/models.py:202
+msgid "The group is full: no free seats."
+msgstr "Группа заполнена: свободных мест нет."
 
 # --- step 5: schedule grid and room bookings ---
-
+#: apps/groups/models.py:241
 #, python-format
 msgid "The room is booked on %(booking)s."
 msgstr "Кабинет забронирован: %(booking)s."
 
-msgid "date"
-msgstr "дата"
+#: apps/groups/models.py:248
+#, python-format
+msgid "The teacher has group “%(group)s” at this time."
+msgstr "У преподавателя в это время группа «%(group)s»."
 
+#: apps/groups/models.py:270
+msgid "This level belongs to another direction."
+msgstr "Этот уровень относится к другому направлению."
+
+#: apps/groups/models.py:272
+#, python-format
+msgid "The room has only %(capacity)s seats."
+msgstr "В кабинете всего %(capacity)s мест."
+
+#: apps/groups/models.py:276
+msgid "Choose a staff member with the teacher role."
+msgstr "Выберите сотрудника с ролью «Преподаватель»."
+
+#: apps/groups/models.py:278
+msgid "Choose a staff member with the manager role."
+msgstr "Выберите сотрудника с ролью «Менеджер»."
+
+#: apps/groups/models.py:280
+msgid "The course cannot end before it starts."
+msgstr "Курс не может закончиться раньше, чем начался."
+
+#: apps/groups/models.py:286
+msgid "A lesson must end on the same day."
+msgstr "Занятие должно закончиться в тот же день."
+
+#: apps/groups/models.py:310
 msgid "end time"
 msgstr "время окончания"
 
-msgid "reason"
-msgstr "причина"
-
+#: apps/groups/models.py:312
 msgid "E.g. a parents' meeting or a training."
 msgstr "Например, родительское собрание или тренинг."
 
+#: apps/groups/models.py:316
 msgid "booked by"
 msgstr "кто забронировал"
 
+#: apps/groups/models.py:325
 msgid "room booking"
 msgstr "бронь кабинета"
 
+#: apps/groups/models.py:326
 msgid "room bookings"
 msgstr "брони кабинетов"
 
+#: apps/groups/models.py:359
 msgid "Say what the room is booked for."
 msgstr "Укажите, для чего бронируется кабинет."
 
+#: apps/groups/models.py:361
 msgid "The booking must end after it starts."
 msgstr "Бронь должна заканчиваться позже, чем начинается."
 
+#: apps/groups/models.py:380
 #, python-format
 msgid "The room is already booked at this time: %(booking)s."
 msgstr "Кабинет уже забронирован на это время: %(booking)s."
 
+#: apps/groups/models.py:407
+msgctxt "enrollment status"
+msgid "Active"
+msgstr "Учится"
+
+#: apps/groups/models.py:408
+msgctxt "enrollment status"
+msgid "Transferred"
+msgstr "Переведён"
+
+#: apps/groups/models.py:409
+msgctxt "enrollment status"
+msgid "Left"
+msgstr "Ушёл"
+
+#: apps/groups/models.py:446
+msgid "contract number"
+msgstr "номер договора"
+
+#: apps/groups/models.py:449
+msgid "first lesson"
+msgstr "первое занятие"
+
+#: apps/groups/models.py:451
+msgid "last day"
+msgstr "последний день"
+
+#: apps/groups/models.py:458
+msgid "reason for leaving"
+msgstr "причина ухода"
+
+#: apps/groups/models.py:461
+msgid "transferred from"
+msgstr "переведён из"
+
+#: apps/groups/models.py:467
+msgid "textbook given"
+msgstr "учебник выдан"
+
+#: apps/groups/models.py:476
+msgid "enrollments"
+msgstr "зачисления"
+
+#: apps/groups/models.py:483 apps/groups/services.py:111
+#: apps/groups/services.py:354
+msgid "The student already studies in this group."
+msgstr "Ученик уже учится в этой группе."
+
+#: apps/groups/models.py:511
+msgid "The last day cannot be before the first lesson."
+msgstr "Последний день не может быть раньше первого занятия."
+
+#: apps/groups/models.py:513
+msgid "Say why the student left."
+msgstr "Укажите, почему ученик ушёл."
+
+#: apps/groups/models.py:517
+#, python-format
+msgid "Contract %(number)s belongs to another student: %(student)s."
+msgstr "Договор %(number)s принадлежит другому ученику: %(student)s."
+
+#: apps/groups/models.py:545
+#, python-format
+msgid "The course starts on %(date)s."
+msgstr "Курс начинается %(date)s."
+
+#: apps/groups/models.py:550
+#, python-format
+msgid "The course ends on %(date)s."
+msgstr "Курс заканчивается %(date)s."
+
+#: apps/groups/occupancy.py:58
+#, python-format
+msgid "The room is taken at this time by group “%(group)s”."
+msgstr "Кабинет в это время занят группой «%(group)s»."
+
+#: apps/groups/services.py:118
+#, python-format
+msgid ""
+"The first lesson in the new group must be after %(date)s, the first lesson "
+"in the current one."
+msgstr ""
+"Первое занятие в новой группе должно быть позже %(date)s — первого занятия в "
+"текущей."
+
+#: apps/groups/services.py:171
+msgid "The group is in the archive: restore it first."
+msgstr "Группа в архиве: сначала восстановите её."
+
+#: apps/groups/services.py:178
+#, python-format
+msgid "The group has %(count)s students: seats cannot be fewer."
+msgstr "В группе %(count)s учеников: мест не может быть меньше."
+
+#: apps/groups/services.py:194
+msgid ""
+"Students still study in this group: transfer them or mark them as left first."
+msgstr "В группе ещё учатся ученики: сначала переведите или отчислите их."
+
+#: apps/groups/services.py:226
 msgid "The booking is in the archive: restore it first."
 msgstr "Бронь в архиве: сначала восстановите её."
 
+#: apps/groups/services.py:233
+msgid "A room cannot be booked for a past date."
+msgstr "Нельзя забронировать кабинет на прошедшую дату."
+
+#: apps/groups/services.py:322
+msgid "The student is in the archive: restore them first."
+msgstr "Ученик в архиве: сначала восстановите его."
+
+#: apps/groups/services.py:334
+msgid "The student no longer studies in this group."
+msgstr "Ученик больше не учится в этой группе."
+
+#: apps/groups/views.py:97
+msgid "Only mine"
+msgstr "Только мои"
+
+#: apps/groups/views.py:124 apps/groups/views.py:151 apps/staff/views.py:82
+#: templates/groups/enrollments_table.html:11
+#: templates/groups/group_detail.html:27
+msgid "Status"
+msgstr "Статус"
+
+#: apps/groups/views.py:136
+msgid "My groups"
+msgstr "Мои группы"
+
+#: apps/groups/views.py:143 apps/schedule/views.py:182
+#: templates/groups/group_detail.html:11
+#: templates/schedule/booking_detail.html:7
+msgid "Branch · room"
+msgstr "Филиал · кабинет"
+
+#: apps/groups/views.py:144 templates/groups/group_detail.html:13
+msgid "Days and time"
+msgstr "Дни и время"
+
+#: apps/groups/views.py:147 templates/groups/group_detail.html:21
+msgid "Students / seats"
+msgstr "Ученики / места"
+
+#: apps/groups/views.py:149 templates/components/seat_bar.html:5
+#: templates/schedule/block.html:18
+msgid "No seats"
+msgstr "Мест нет"
+
+#: apps/groups/views.py:153
+msgid "No groups yet."
+msgstr "Групп пока нет."
+
+#: apps/groups/views.py:303
+msgid "The student is enrolled."
+msgstr "Ученик зачислен."
+
+#: apps/groups/views.py:306
+#, python-format
+msgid "Enrollment: %(group)s"
+msgstr "Зачисление: %(group)s"
+
+#: apps/groups/views.py:361
+msgid "The student is transferred."
+msgstr "Ученик переведён."
+
+#: apps/groups/views.py:364
+#, python-format
+msgid "Transfer: %(student)s"
+msgstr "Перевод: %(student)s"
+
+#: apps/groups/views.py:400
+msgid "The student is marked as left."
+msgstr "Ученик отчислен."
+
+#: apps/groups/views.py:403
+#, python-format
+msgid "Mark as left: %(student)s"
+msgstr "Отчисление: %(student)s"
+
+#: apps/groups/weekdays.py:39
+msgctxt "weekday"
+msgid "Mon"
+msgstr "Пн"
+
+#: apps/groups/weekdays.py:40
+msgctxt "weekday"
+msgid "Tue"
+msgstr "Вт"
+
+#: apps/groups/weekdays.py:41
+msgctxt "weekday"
+msgid "Wed"
+msgstr "Ср"
+
+#: apps/groups/weekdays.py:42
+msgctxt "weekday"
+msgid "Thu"
+msgstr "Чт"
+
+#: apps/groups/weekdays.py:43
+msgctxt "weekday"
+msgid "Fri"
+msgstr "Пт"
+
+#: apps/groups/weekdays.py:44
+msgctxt "weekday"
+msgid "Sat"
+msgstr "Сб"
+
+#: apps/groups/weekdays.py:45
+msgctxt "weekday"
+msgid "Sun"
+msgstr "Вс"
+
+#: apps/schedule/apps.py:10 apps/schedule/apps.py:20 apps/schedule/views.py:125
+#: templates/schedule/nav.html:3
 msgid "Schedule"
 msgstr "Расписание"
 
+#: apps/schedule/views.py:48
 msgid "Rooms across"
 msgstr "Кабинеты по горизонтали"
 
+#: apps/schedule/views.py:49
 msgid "Time across"
 msgstr "Время по горизонтали"
 
+#: apps/schedule/views.py:75
+msgid "Book a room"
+msgstr "Забронировать кабинет"
+
+#: apps/schedule/views.py:162
 msgid "From today on"
 msgstr "С сегодняшнего дня"
 
+#: apps/schedule/views.py:162 templates/schedule/grid.html:40
 msgid "Today"
 msgstr "Сегодня"
 
+#: apps/schedule/views.py:162
 msgid "Past"
 msgstr "Прошедшие"
 
-msgid "Date"
-msgstr "Дата"
-
+#: apps/schedule/views.py:181 templates/schedule/booking_detail.html:11
+#: templates/schedule/grid.html:65
 msgid "Time"
 msgstr "Время"
 
-msgid "Reason"
-msgstr "Причина"
-
+#: apps/schedule/views.py:184 templates/schedule/booking_detail.html:15
 msgid "Booked by"
 msgstr "Кто забронировал"
 
+#: apps/schedule/views.py:186
 msgid "No room bookings yet."
 msgstr "Броней кабинетов пока нет."
 
+#: apps/staff/apps.py:7 templates/components/references_nav.html:15
+msgid "Staff"
+msgstr "Сотрудники"
+
+#: apps/staff/forms.py:27 apps/staff/views.py:92
+#: templates/components/references_nav.html:5
+msgid "Branches"
+msgstr "Филиалы"
+
+#: apps/staff/forms.py:31
+msgid "Branches this person works at."
+msgstr "Филиалы, в которых работает сотрудник."
+
+#: apps/staff/forms.py:72
+msgid "You cannot change your own role."
+msgstr "Нельзя изменить свою собственную роль."
+
+#: apps/staff/views.py:50
+msgid "Active"
+msgstr "Работает"
+
+#: apps/staff/views.py:50 apps/staff/views.py:66
+msgid "Deactivated"
+msgstr "Отключён"
+
+#: apps/staff/views.py:73 apps/staff/views.py:90
+msgid "Role"
+msgstr "Роль"
+
+#: apps/staff/views.py:89 templates/registration/login.html:15
+msgid "Username"
+msgstr "Логин"
+
+#: apps/staff/views.py:97
+msgid "Phone"
+msgstr "Телефон"
+
+#: apps/staff/views.py:99
+msgid "No staff yet."
+msgstr "Пока нет сотрудников."
+
+#: apps/staff/views.py:106 apps/ui/views.py:357
+#: templates/ui/detail_actions.html:6
+msgid "Edit"
+msgstr "Изменить"
+
+#: apps/staff/views.py:107
+msgid "Set password"
+msgstr "Сменить пароль"
+
+#: apps/staff/views.py:109
+msgid "Deactivate"
+msgstr "Отключить"
+
+#: apps/staff/views.py:114
+msgid "Deactivate this account? The person will not be able to sign in."
+msgstr "Отключить учётную запись? Сотрудник не сможет войти."
+
+#: apps/staff/views.py:119
+msgid "Activate"
+msgstr "Включить"
+
+#: apps/staff/views.py:156
+#, python-format
+msgid "Set password: %(who)s"
+msgstr "Сменить пароль: %(who)s"
+
+#: apps/staff/views.py:162
+#, python-format
+msgid "Password changed for %(who)s."
+msgstr "Пароль для %(who)s изменён."
+
+#: apps/staff/views.py:172
+msgid "You cannot deactivate your own account."
+msgstr "Нельзя отключить свою учётную запись."
+
+#: apps/staff/views.py:178
+#, python-format
+msgid "%(who)s activated."
+msgstr "%(who)s: учётная запись включена."
+
+#: apps/staff/views.py:178
+#, python-format
+msgid "%(who)s deactivated."
+msgstr "%(who)s: учётная запись отключена."
+
+# --- Students, contacts, families, comments, history (step 3) ---
+#: apps/students/apps.py:7 apps/students/apps.py:17
+msgid "Students"
+msgstr "Ученики"
+
+#: apps/students/forms.py:26
+msgid "Or start a new family"
+msgstr "Или создать новую семью"
+
+#: apps/students/forms.py:30
+msgid ""
+"Type a name, e.g. the parents' surname, to create a family with this "
+"student. Add brothers and sisters to it from their own forms."
+msgstr ""
+"Введите название, например фамилию родителей, чтобы создать семью с этим "
+"учеником. Братьев и сестёр добавьте в неё из их карточек."
+
+#: apps/students/forms.py:83
+msgid "Choose an existing family or start a new one, not both."
+msgstr ""
+"Выберите существующую семью или создайте новую, но не то и другое сразу."
+
+#: apps/students/models.py:20
+msgid "School pupil"
+msgstr "Школьник"
+
+#: apps/students/models.py:21
+msgid "University student"
+msgstr "Студент"
+
+#: apps/students/models.py:22
+msgid "Works"
+msgstr "Работает"
+
+#: apps/students/models.py:23 apps/students/models.py:33
+#: apps/students/models.py:42
+msgid "Other"
+msgstr "Другое"
+
+#: apps/students/models.py:31
+msgid "Friends or relatives"
+msgstr "Друзья или родственники"
+
+#: apps/students/models.py:32
+msgid "Walked in"
+msgstr "Пришёл сам"
+
+#: apps/students/models.py:37
+msgid "Own"
+msgstr "Свой"
+
+#: apps/students/models.py:38
+msgid "Mother"
+msgstr "Мама"
+
+#: apps/students/models.py:39
+msgid "Father"
+msgstr "Папа"
+
+#: apps/students/models.py:40
+msgid "Brother"
+msgstr "Брат"
+
+#: apps/students/models.py:41
+msgid "Sister"
+msgstr "Сестра"
+
+#: apps/students/models.py:49
+msgid "E.g. the parents' surname."
+msgstr "Например, фамилия родителей."
+
+#: apps/students/models.py:54 apps/students/models.py:96
+msgid "family"
+msgstr "семья"
+
+#: apps/students/models.py:55
+msgid "families"
+msgstr "семьи"
+
+#: apps/students/models.py:59
+#, python-format
+msgid "Family #%(pk)s"
+msgstr "Семья №%(pk)s"
+
+#: apps/students/models.py:63
+msgid "last name"
+msgstr "фамилия"
+
+#: apps/students/models.py:64
+msgid "first name"
+msgstr "имя"
+
+#: apps/students/models.py:65
+msgid "middle name"
+msgstr "отчество"
+
+#: apps/students/models.py:66
+msgid "date of birth"
+msgstr "дата рождения"
+
+#: apps/students/models.py:68
+msgid "occupation"
+msgstr "занятость"
+
+#: apps/students/models.py:74
+msgid "school or university"
+msgstr "школа или вуз"
+
+#: apps/students/models.py:77
+msgid "As people say it, e.g. “37 school”, “KSU”."
+msgstr "Как говорят, например «37 шк», «КГУ»."
+
+#: apps/students/models.py:80
+msgid "grade / year"
+msgstr "класс / курс"
+
+#: apps/students/models.py:84
+msgid "School grade or university year."
+msgstr "Класс в школе или курс в вузе."
+
+#: apps/students/models.py:87 apps/students/views.py:82
+#: templates/students/student_detail.html:15
+msgid "Studied at the centre before"
+msgstr "Раньше занимался в центре"
+
+#: apps/students/models.py:89
+msgid "A returning student does not need a trial lesson."
+msgstr "Вернувшемуся ученику пробное занятие не нужно."
+
+#: apps/students/models.py:92
+msgid "how they found us"
+msgstr "откуда узнал"
+
+#: apps/students/models.py:106
+msgid "students"
+msgstr "ученики"
+
+#: apps/students/models.py:127
+#, python-format
+msgid "year %(grade)s"
+msgstr "%(grade)s курс"
+
+#: apps/students/models.py:128
+#, python-format
+msgid "grade %(grade)s"
+msgstr "%(grade)s класс"
+
+#: apps/students/models.py:156
+msgid "whose"
+msgstr "чей номер"
+
+#: apps/students/models.py:159
+msgid "who exactly"
+msgstr "кто именно"
+
+#: apps/students/models.py:162
+msgid "For “other”: grandmother, aunt, wife…"
+msgstr "Для «другое»: бабушка, тётя, жена…"
+
+#: apps/students/models.py:173
+msgid "contact"
+msgstr "контакт"
+
+#: apps/students/models.py:174
+msgid "contacts"
+msgstr "контакты"
+
+#: apps/students/models.py:189
+msgid "Say whose number this is."
+msgstr "Укажите, чей это номер."
+
+#: apps/students/phones.py:83
+msgid "Enter a phone number, e.g. 93 485 60 80 or +998 93 485 60 80."
+msgstr "Введите номер телефона, например 93 485 60 80 или +998 93 485 60 80."
+
+#: apps/students/views.py:66 templates/students/student_detail.html:41
+#: templates/students/student_form.html:5
+msgid "Contacts"
+msgstr "Контакты"
+
+#: apps/students/views.py:75 templates/students/student_detail.html:7
+msgid "Occupation"
+msgstr "Занятость"
+
+#: apps/students/views.py:79 templates/students/student_detail.html:11
+msgid "Grade / year"
+msgstr "Класс / курс"
+
+#: apps/students/views.py:88
+msgid "Full name"
+msgstr "ФИО"
+
+#: apps/students/views.py:90
+msgid "School or university, grade / year"
+msgstr "Школа или вуз, класс / курс"
+
+#: apps/students/views.py:94 templates/students/student_detail.html:19
+msgid "Family"
+msgstr "Семья"
+
+#: apps/students/views.py:96
+msgid "No students yet."
+msgstr "Учеников пока нет."
+
+#: apps/ui/apps.py:7
+msgid "Interface"
+msgstr "Интерфейс"
+
+#: apps/ui/history.py:65
+msgctxt "history action"
+msgid "Created"
+msgstr "Создано"
+
+#: apps/ui/history.py:66
+msgctxt "history action"
+msgid "Changed"
+msgstr "Изменено"
+
+#: apps/ui/history.py:67
+msgctxt "history action"
+msgid "Archived"
+msgstr "Перенесено в архив"
+
+#: apps/ui/history.py:68
+msgctxt "history action"
+msgid "Restored"
+msgstr "Восстановлено"
+
+#: apps/ui/history.py:69
+msgctxt "history action"
+msgid "Deleted"
+msgstr "Удалено"
+
+#: apps/ui/views.py:199
+msgid "Nothing here yet."
+msgstr "Пока ничего нет."
+
+#: apps/ui/views.py:308 templates/attendance/group_attendance.html:9
+#: templates/billing/group_charges.html:9
+#: templates/schedule/room_heading.html:3 templates/ui/detail_actions.html:5
+msgid "Archived"
+msgstr "В архиве"
+
+#: apps/ui/views.py:360 templates/components/comments.html:31
+#: templates/components/formset_row.html:16 templates/ui/detail_actions.html:12
+msgid "Archive"
+msgstr "В архив"
+
+#: apps/ui/views.py:364 templates/ui/detail_actions.html:9
+msgid "Move this record to the archive?"
+msgstr "Перенести запись в архив?"
+
+#: apps/ui/views.py:456
+msgid "Saved."
+msgstr "Сохранено."
+
+#: apps/ui/views.py:541
+#, python-format
+msgid "Add: %(what)s"
+msgstr "Добавить: %(what)s"
+
+#: apps/ui/views.py:552
+#, python-format
+msgid "Edit: %(what)s"
+msgstr "Изменить: %(what)s"
+
+#: apps/ui/views.py:607
+#, python-format
+msgid "“%(obj)s” moved to the archive."
+msgstr "«%(obj)s» перенесено в архив."
+
+#: apps/ui/views.py:632
+#, python-format
+msgid "“%(obj)s” restored."
+msgstr "«%(obj)s» восстановлено."
+
+#: config/settings/base.py:96
+msgid "Russian"
+msgstr "Русский"
+
+#: config/settings/base.py:97
+msgid "English"
+msgstr "English"
+
+#: templates/attendance/_cell.html:3 templates/attendance/_cell.html:14
+#: templates/attendance/student_attendance_region.html:9
+msgid "Present"
+msgstr "Был"
+
+#: templates/attendance/_cell.html:3 templates/attendance/_cell.html:14
+#: templates/attendance/student_attendance_region.html:11
+msgid "Absent"
+msgstr "Не был"
+
+#: templates/attendance/_cell.html:3 templates/attendance/_cell.html:14
+#: templates/attendance/student_attendance_region.html:13
+msgid "Excused"
+msgstr "Отпросился"
+
+#: templates/attendance/_cell.html:3
+msgid "not marked"
+msgstr "без отметки"
+
+#: templates/attendance/_cell.html:9
+#, python-format
+msgid "%(student)s, %(date)s: %(status_label)s"
+msgstr "%(student)s, %(date)s: %(status_label)s"
+
+#: templates/attendance/_mark.html:2
+msgctxt "attendance mark letter"
+msgid "P"
+msgstr "Б"
+
+#: templates/attendance/_mark.html:2
+msgctxt "attendance mark letter"
+msgid "A"
+msgstr "Н"
+
+#: templates/attendance/_mark.html:2
+msgctxt "attendance mark letter"
+msgid "E"
+msgstr "О"
+
+#: templates/attendance/group_attendance.html:14
+#: templates/billing/group_charges.html:14
+msgid "Months"
+msgstr "Месяцы"
+
+#: templates/attendance/group_attendance.html:15
+#: templates/billing/group_charges.html:15
+msgid "Previous month"
+msgstr "Предыдущий месяц"
+
+#: templates/attendance/group_attendance.html:17
+#: templates/billing/group_charges.html:17
+msgid "Next month"
+msgstr "Следующий месяц"
+
+#: templates/attendance/group_attendance.html:23
+#: templates/attendance/group_attendance.html:108
+#: templates/attendance/group_attendance_region.html:11
+msgid "Open month"
+msgstr "Открыть месяц"
+
+#: templates/attendance/group_attendance.html:46
+#, python-format
+msgid "Actions for lesson %(date)s"
+msgstr "Действия с занятием %(date)s"
+
+#: templates/attendance/group_attendance.html:64
+#: templates/billing/student_billing_region.html:70
+#: templates/billing/student_billing_region.html:107
+msgid "Cancelled"
+msgstr "Отменено"
+
+#: templates/attendance/group_attendance.html:67
+msgid "Rescheduled"
+msgstr "Перенесено"
+
+#: templates/attendance/group_attendance.html:68
+#, python-format
+msgid "from %(date)s"
+msgstr "с %(date)s"
+
+#: templates/attendance/group_attendance.html:73
+msgid "Extra"
+msgstr "Доп."
+
+#: templates/attendance/group_attendance.html:103
+msgid "No lessons have been opened for this month yet."
+msgstr "Занятия на этот месяц ещё не открыты."
+
+#: templates/attendance/group_attendance.html:114
+msgid "There are no enrolled students in this group yet."
+msgstr "В этой группе пока нет зачисленных учеников."
+
+#: templates/attendance/group_attendance_region.html:14
+msgid "Open sheet"
+msgstr "Открыть ведомость"
+
+#: templates/attendance/group_attendance_region.html:19
+#, python-format
+msgid ""
+"%(month)s: %(planned)s planned, %(rescheduled)s rescheduled, %(cancelled)s "
+"cancelled."
+msgstr ""
+"%(month)s: по плану %(planned)s, перенесено %(rescheduled)s, отменено "
+"%(cancelled)s."
+
+#: templates/attendance/group_attendance_region.html:21
+#, python-format
+msgid "No lessons opened for %(month)s yet."
+msgstr "Занятия на %(month)s ещё не открыты."
+
+#: templates/attendance/student_attendance_region.html:8
+#, python-format
+msgid "Last %(count)s marks"
+msgstr "Последние %(count)s отметок"
+
+#: templates/attendance/student_attendance_region.html:24
+msgid "Mark"
+msgstr "Отметка"
+
+#: templates/attendance/student_attendance_region.html:43
+msgid "No attendance marks yet."
+msgstr "Отметок посещаемости пока нет."
+
+#: templates/base.html:7 templates/base.html:18
+msgid "Learning Center CRM"
+msgstr "CRM учебного центра"
+
+#: templates/base.html:21
+msgid "Sections"
+msgstr "Разделы"
+
+#: templates/base.html:37
+msgid "Language"
+msgstr "Язык"
+
+#: templates/base.html:55
+msgid "Sign out"
+msgstr "Выйти"
+
+#: templates/billing/_charges_table.html:7
+#, python-format
+msgid ""
+"%(month)s is not open in the attendance sheet yet: charges are made from the "
+"month's lessons."
+msgstr ""
+"%(month)s ещё не открыт в посещаемости: начисления считаются по занятиям "
+"месяца."
+
+#: templates/billing/_charges_table.html:16
+msgid "Lessons"
+msgstr "Занятий"
+
+#: templates/billing/_charges_table.html:18
+#: templates/billing/student_billing_region.html:62
+#: templates/billing/student_billing_region.html:98
+msgid "Sum"
+msgstr "Сумма"
+
+#: templates/billing/_charges_table.html:19
+#: templates/billing/student_billing_region.html:29
+#: templates/billing/student_billing_region.html:63
+#: templates/billing/student_billing_region.html:100
+#: templates/groups/enrollments_table.html:12 templates/ui/list.html:44
+msgid "Actions"
+msgstr "Действия"
+
+#: templates/billing/_charges_table.html:27
+msgid "Transferred this month: check the charge"
+msgstr "Переведён в этом месяце: проверьте начисление"
+
+#: templates/billing/_charges_table.html:30
+#: templates/billing/student_billing_region.html:70
+msgid "trial"
+msgstr "пробное"
+
+#: templates/billing/_charges_table.html:34
+#: templates/billing/student_billing_region.html:75
+msgid "recalculated"
+msgstr "перерасчёт"
+
+#: templates/billing/_charges_table.html:39
+msgid "Not charged"
+msgstr "Не начислено"
+
+#: templates/billing/_charges_table.html:49
+msgid "Charge"
+msgstr "Начислить"
+
+#: templates/billing/_charges_table.html:60
+msgid "Total charged"
+msgstr "Всего начислено"
+
+#: templates/billing/_charges_table.html:68
+msgid "No students study in the group this month."
+msgstr "В этом месяце в группе нет учеников."
+
+#: templates/billing/form.html:9
+msgid "Hint"
+msgstr "Подсказка"
+
+#: templates/billing/form.html:9
+#, python-format
+msgid ""
+"This is a second enrollment of the student or the family: it qualifies for "
+"the 15%% discount."
+msgstr "Это второе зачисление ученика или семьи: положена скидка 15%%."
+
+#: templates/billing/form.html:11
+msgid "Check"
+msgstr "Проверьте"
+
+#: templates/billing/form.html:11
+#, python-format
+msgid ""
+"The 15%% discount no longer applies: the student or the family has no other "
+"active enrollment before this one."
+msgstr ""
+"Скидка 15%% больше не положена: у ученика или семьи нет другого действующего "
+"зачисления раньше этого."
+
+#: templates/billing/group_billing_region.html:5
+#: templates/billing/group_charges.html:3
+#: templates/billing/group_charges.html:11
+#: templates/billing/student_billing_region.html:54
+msgid "Charges"
+msgstr "Начисления"
+
+#: templates/billing/group_billing_region.html:12
+#: templates/billing/group_charges.html:25
+msgid "Charge the month"
+msgstr "Начислить за месяц"
+
+#: templates/billing/group_billing_region.html:15
+#: templates/billing/group_charges.html:19
+#, python-format
+msgid "%(count)s transfer waits: charge it in its row"
+msgid_plural "%(count)s transfers wait: charge them in their rows"
+msgstr[0] "%(count)s перевод ждёт: начислите в его строке"
+msgstr[1] "%(count)s перевода ждут: начислите в их строках"
+msgstr[2] "%(count)s переводов ждут: начислите в их строках"
+
+#: templates/billing/group_billing_region.html:16
+msgid "Charges by month"
+msgstr "Начисления по месяцам"
+
+#: templates/billing/student_billing_region.html:8
+msgid "Receive payment"
+msgstr "Принять оплату"
+
+#: templates/billing/student_billing_region.html:12
+msgid "Balance"
+msgstr "Баланс"
+
+#: templates/billing/student_billing_region.html:14
+#, python-format
+msgid "Debt %(sum)s"
+msgstr "Долг %(sum)s"
+
+#: templates/billing/student_billing_region.html:18
+msgid "paid"
+msgstr "оплачено"
+
+#: templates/billing/student_billing_region.html:18
+msgid "charged"
+msgstr "начислено"
+
+#: templates/billing/student_billing_region.html:21
+msgid "Discounts"
+msgstr "Скидки"
+
+#: templates/billing/student_billing_region.html:39
+#, python-format
+msgid "Qualifies for 15%%"
+msgstr "Положена скидка 15%%"
+
+#: templates/billing/student_billing_region.html:40
+#, python-format
+msgid "15%% no longer applies"
+msgstr "15%% больше не положена"
+
+#: templates/billing/student_billing_region.html:51
+msgid "No active enrollments: no discounts."
+msgstr "Нет действующих зачислений — скидок нет."
+
+#: templates/billing/student_billing_region.html:87
+msgid "No charges yet."
+msgstr "Начислений пока нет."
+
+#: templates/billing/student_billing_region.html:90
+msgid "Payments"
+msgstr "Оплаты"
+
+#: templates/billing/student_billing_region.html:99
+msgid "Received by"
+msgstr "Принял"
+
+#: templates/billing/student_billing_region.html:125
+msgid "No payments yet."
+msgstr "Оплат пока нет."
+
+#: templates/components/comments.html:11
+msgid "Add comment"
+msgstr "Добавить комментарий"
+
+#: templates/components/comments.html:29
+msgid "Move this comment to the archive?"
+msgstr "Перенести комментарий в архив?"
+
+#: templates/components/comments.html:41
+msgid "No comments yet."
+msgstr "Комментариев пока нет."
+
+#: templates/components/empty_state.html:5
+#: templates/components/page_header.html:6
+msgid "Add"
+msgstr "Добавить"
+
+#: templates/components/history.html:4
+msgid "Change history"
+msgstr "История изменений"
+
+#: templates/components/history.html:11
+msgid "System"
+msgstr "Система"
+
+#: templates/components/history.html:28
+msgid "No changes recorded yet."
+msgstr "Изменений пока нет."
+
+#: templates/components/references_nav.html:7
+msgid "Rooms"
+msgstr "Кабинеты"
+
+#: templates/components/references_nav.html:9
+msgid "Directions"
+msgstr "Направления"
+
+#: templates/components/references_nav.html:11
+msgid "Levels"
+msgstr "Уровни"
+
+#: templates/components/references_nav.html:13
+msgid "Textbooks"
+msgstr "Учебники"
+
+#: templates/components/seat_bar.html:4
+#, python-format
+msgid "%(count)s of %(capacity)s"
+msgstr "%(count)s из %(capacity)s"
+
+#: templates/dashboard/home.html:4
+#, python-format
+msgid "Welcome, %(user)s"
+msgstr "Добро пожаловать, %(user)s"
+
+#: templates/dashboard/home.html:6
+msgid "Groups, students and payments will appear here."
+msgstr "Здесь появятся группы, ученики и оплаты."
+
+#: templates/groups/enroll_form.html:8
+msgid "Find a student"
+msgstr "Найти ученика"
+
+#: templates/groups/enroll_form.html:11
+msgid "Find"
+msgstr "Найти"
+
+#: templates/groups/enroll_form.html:12 templates/schedule/grid.html:34
+#: templates/ui/list.html:34
+msgid "Reset"
+msgstr "Сбросить"
+
+#: templates/groups/enroll_form.html:15
+msgid "No students match this search."
+msgstr "По этому запросу ученики не найдены."
+
+#: templates/groups/enrollments_table.html:9
+msgid "Contract"
+msgstr "Договор"
+
+#: templates/groups/enrollments_table.html:10 templates/schedule/grid.html:38
+msgid "Dates"
+msgstr "Даты"
+
+#: templates/groups/group_detail.html:5
+#: templates/schedule/booking_detail.html:5
+#: templates/students/student_detail.html:5
+msgid "Details"
+msgstr "Сведения"
+
+#: templates/groups/group_detail.html:9
+msgid "Direction and level"
+msgstr "Направление и уровень"
+
+#: templates/groups/group_detail.html:15
+msgid "Course dates"
+msgstr "Даты курса"
+
+#: templates/groups/group_detail.html:18
+msgid "Price per month"
+msgstr "Цена за месяц"
+
+#: templates/groups/group_detail.html:23
+msgid "Responsible manager"
+msgstr "Ответственный менеджер"
+
+#: templates/groups/group_detail.html:25
+msgid "Textbook"
+msgstr "Учебник"
+
+#: templates/groups/group_detail.html:29
+#: templates/students/student_detail.html:34
+msgid "Note"
+msgstr "Заметка"
+
+#: templates/groups/group_detail.html:37
+msgid "Students of the group"
+msgstr "Ученики группы"
+
+#: templates/groups/group_detail.html:38
+msgid "Enroll"
+msgstr "Зачислить"
+
+#: templates/registration/login.html:3 templates/registration/login.html:6
+#: templates/registration/login.html:23
+msgid "Sign in"
+msgstr "Вход"
+
+#: templates/registration/login.html:9
+msgid "Wrong username or password."
+msgstr "Неверный логин или пароль."
+
+#: templates/registration/login.html:19
+msgid "Password"
+msgstr "Пароль"
+
+#: templates/schedule/block.html:6
 #, python-format
 msgid "Booking: %(reason)s"
 msgstr "Бронь: %(reason)s"
 
+#: templates/schedule/grid.html:30
 msgid "Only my groups"
 msgstr "Только мои группы"
 
+#: templates/schedule/grid.html:33 templates/ui/list.html:33
+msgid "Apply"
+msgstr "Применить"
+
+#: templates/schedule/grid.html:39
 msgid "Earlier"
 msgstr "Раньше"
 
+#: templates/schedule/grid.html:41
 msgid "Later"
 msgstr "Позже"
 
+#: templates/schedule/grid.html:53
 msgid "Layout"
 msgstr "Вид"
 
+#: templates/schedule/grid.html:65
 msgid "Room"
 msgstr "Кабинет"
 
+#: templates/schedule/grid.html:82
+msgid "Overlap"
+msgstr "Накладка"
+
+#: templates/schedule/grid.html:95
+msgid "No lessons or bookings on this day."
+msgstr "В этот день занятий и броней нет."
+
+#: templates/schedule/grid.html:98
+msgid "No branches yet: add a branch and its rooms in the reference data."
+msgstr "Филиалов пока нет: добавьте филиал и его кабинеты в справочниках."
+
+#: templates/schedule/grid.html:101
+msgid "This branch has no rooms yet."
+msgstr "В этом филиале пока нет кабинетов."
+
+#: templates/schedule/nav.html:5
+msgid "Grid"
+msgstr "Сетка"
+
+#: templates/schedule/nav.html:7
+msgid "Room bookings"
+msgstr "Брони кабинетов"
+
+#: templates/schedule/room_heading.html:3
 #, python-format
 msgid "seats: %(capacity)s"
 msgstr "мест: %(capacity)s"
 
-msgid "Overlap"
-msgstr "Накладка"
+#: templates/students/student_detail.html:9
+msgid "School or university"
+msgstr "Школа или вуз"
 
-msgid "This branch has no rooms yet."
-msgstr "В этом филиале пока нет кабинетов."
+#: templates/students/student_detail.html:13
+msgid "Date of birth"
+msgstr "Дата рождения"
 
-msgid "Grid"
-msgstr "Сетка"
+#: templates/students/student_detail.html:17
+msgid "How they found us"
+msgstr "Откуда узнал"
 
-msgid "Room bookings"
-msgstr "Брони кабинетов"
+#: templates/students/student_detail.html:30
+msgid "No brothers or sisters yet."
+msgstr "Братьев и сестёр пока нет."
 
-msgid "Book a room"
-msgstr "Забронировать кабинет"
+#: templates/students/student_detail.html:52
+msgid "No phone numbers yet."
+msgstr "Телефонов пока нет."
 
-msgid "A room cannot be booked for a past date."
-msgstr "Нельзя забронировать кабинет на прошедшую дату."
+#: templates/students/student_form.html:5
+msgid "Add a phone"
+msgstr "Добавить телефон"
 
-msgid "No lessons or bookings on this day."
-msgstr "В этот день занятий и броней нет."
+#: templates/ui/form.html:20
+msgid "Save"
+msgstr "Сохранить"
 
-msgid "No branches yet: add a branch and its rooms in the reference data."
-msgstr "Филиалов пока нет: добавьте филиал и его кабинеты в справочниках."
+#: templates/ui/form.html:21
+msgid "Cancel"
+msgstr "Отмена"
+
+#: templates/ui/list.html:12
+msgid "Search"
+msgstr "Поиск"
+
+#: templates/ui/list.html:20
+msgid "All"
+msgstr "Все"
+
+#: templates/ui/list.html:30
+msgid "Show archive"
+msgstr "Показать архив"
+
+#: templates/ui/list.html:65
+msgid "Pages"
+msgstr "Страницы"
+
+#: templates/ui/list.html:66
+#, python-format
+msgid "Page %(number)s of %(total)s"
+msgstr "Страница %(number)s из %(total)s"
+
+#: templates/ui/list.html:68
+msgid "Previous"
+msgstr "Назад"
+
+#: templates/ui/list.html:69
+msgid "Next"
+msgstr "Далее"
+
+#: templates/ui/list.html:75
+msgid "Nothing matches these filters."
+msgstr "По этим фильтрам ничего не найдено."

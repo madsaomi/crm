@@ -17,13 +17,15 @@ from apps.accounts.roles import Role, can_act_as
 
 @dataclass(frozen=True, kw_only=True)
 class HeaderLink:
-    """``key`` matches the ``section_key`` of the section's screens (marks it current)."""
+    """``key`` matches the ``section_key`` of the section's screens (marks it current);
+    ``icon`` names a Tabler icon from ``static/icons/`` (``{% icon %}``), shown before the label."""
 
     key: str
     label: str | Promise
     url_name: str
     roles: tuple[Role, ...]
     order: int = 100
+    icon: str = ""
 
 
 _registry: dict[str, HeaderLink] = {}

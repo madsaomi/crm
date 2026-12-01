@@ -1,0 +1,20 @@
+{% load i18n %}
+{# The «Charges» region of the group card, registered by apps.billing (administrators and managers only). #}
+<section id="group-billing" class="card card-padded" aria-labelledby="group-billing-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="group-billing-title" class="text-lg font-semibold">{% translate "Charges" %} · {{ region.table.month|date:"m.Y" }}</h2>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if region.can_charge and region.table.missing %}
+        <form method="post" action="{{ region.charge_month_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="billing_month" value="{{ region.table.month|date:'Y-m' }}">
+          <input type="hidden" name="next" value="{{ region.next }}">
+          <button type="submit" class="btn btn-sm">{% translate "Charge the month" %}</button>
+        </form>
+      {% endif %}
+      {% if region.table.transfers_missing %}<span class="badge badge-alert">{% blocktranslate count count=region.table.transfers_missing %}{{ count }} transfer waits: charge it in its row{% plural %}{{ count }} transfers wait: charge them in their rows{% endblocktranslate %}</span>{% endif %}
+      <a href="{{ region.charges_url }}" class="btn btn-primary btn-sm">{% translate "Charges by month" %}</a>
+    </div>
+  </div>
+  {% include "billing/_charges_table.html" with table=region.table has_actions=region.has_actions next=region.next %}
+</section>

@@ -21,5 +21,6 @@ class ScheduleConfig(AppConfig):
                 url_name="schedule:grid",
                 roles=GridSection.read_roles,
                 order=30,
+                icon="calendar-week",
             )
         )

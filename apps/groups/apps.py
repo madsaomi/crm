@@ -25,6 +25,7 @@ class GroupsConfig(AppConfig):
                 url_name="groups:group_list",
                 roles=GroupSection.read_roles,
                 order=20,
+                icon="users-group",
             )
         )
         register_teacher_student_scope(teacher_students)

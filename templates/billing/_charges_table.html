@@ -1,0 +1,70 @@
+{% load i18n %}
+{# Params: table — apps.billing.tables.GroupChargesTable; has_actions; next (page the actions come back to); framed — on its own page: the sheet in «card sheet-frame» and empty states as cards, like the attendance sheet; in a card region: a boxed sheet and plain lines. #}
+{% if not table.is_open %}
+  {% if table.all_cancelled %}
+    {% blocktranslate with month=table.month|date:"m.Y" asvar empty %}All lessons of {{ month }} are cancelled: there is nothing to charge.{% endblocktranslate %}
+  {% else %}
+    {% blocktranslate with month=table.month|date:"m.Y" asvar empty %}{{ month }} is not open in the attendance sheet yet: charges are made from the month's lessons.{% endblocktranslate %}
+  {% endif %}
+  {% if framed %}{% include "components/empty_state.html" with text=empty %}{% else %}<p class="mt-3 text-sm text-muted">{{ empty }}</p>{% endif %}
+{% elif table.rows %}
+  <div class="{% if framed %}card sheet-frame{% else %}sheet-boxed mt-3{% endif %}">
+    <table class="sheet">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Student" %}</th>
+          <th scope="col" class="sheet-num">{% translate "Lessons" %}</th>
+          <th scope="col">{% translate "Discount" %}</th>
+          <th scope="col" class="sheet-num">{% translate "Sum" %}</th>
+          {% if has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table.rows %}
+          <tr>
+            <td>
+              <a href="{{ row.student.get_absolute_url }}" class="link">{{ row.student }}</a>
+              {% if row.is_transfer %} <span class="badge badge-alert ml-1">{% translate "Transferred this month: check the charge" %}</span>{% endif %}
+            </td>
+            {% if row.charge %}
+              <td class="sheet-num">{{ row.charge.lessons }}{% if row.charge.trial %} <span class="badge ml-1">{% translate "trial" %}</span>{% endif %}</td>
+              <td>{{ row.charge.discount_label|default:"—" }}</td>
+              <td class="sheet-num">
+                {{ row.charge.amount_display }}
+                {% if row.charge.is_recalculated %}<div class="text-xs text-muted">{% translate "recalculated" %}{% if row.charge.reason %}: {{ row.charge.reason }}{% endif %}</div>{% endif %}
+              </td>
+            {% else %}
+              <td class="sheet-num">—</td>
+              <td>—</td>
+              <td class="sheet-num text-muted">{% translate "Not charged" %}</td>
+            {% endif %}
+            {% if has_actions %}
+              <td class="w-px whitespace-nowrap">
+                {% if row.charge_url %}
+                  {# The month goes in the body, as for «Charge the month» (one form, BillingMonthForm). #}
+                  <form method="post" action="{{ row.charge_url }}" class="flex justify-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="billing_month" value="{{ table.month|date:'Y-m' }}">
+                    <input type="hidden" name="next" value="{{ next }}">
+                    <button type="submit" class="btn btn-sm">{% translate "Charge" %}</button>
+                  </form>
+                {% endif %}
+                {% include "components/row_actions.html" with actions=row.actions next=next %}
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="3" class="text-left">{% translate "Total charged" %}</th>
+          <td class="sheet-num font-medium">{{ table.total_display }}</td>
+          {% if has_actions %}<td></td>{% endif %}
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+{% else %}
+  {% translate "No students study in the group this month." as empty %}
+  {% if framed %}{% include "components/empty_state.html" with text=empty %}{% else %}<p class="mt-3 text-sm text-muted">{{ empty }}</p>{% endif %}
+{% endif %}

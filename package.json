@@ -9,6 +9,7 @@
     "build": "npm run vendor && npm run build:css"
   },
   "devDependencies": {
+    "@tabler/icons": "3.52.0",
     "@tailwindcss/cli": "4.3.5",
     "alpinejs": "3.17.5",
     "htmx.org": "2.0.11",

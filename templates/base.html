@@ -1,30 +1,41 @@
-{% load static i18n %}<!doctype html>
+{% load static i18n ui %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=4">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
-<body class="min-h-screen bg-canvas text-ink" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <header class="border-b border-line bg-surface">
-    <nav class="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
-      <a href="{% url 'dashboard:home' %}" class="font-semibold">{% translate "Learning Center CRM" %}</a>
-      {% for link in header_links %}
-        <a href="{% url link.url_name %}"
-           class="rounded px-2 py-1 text-sm {% if link.key == section_key %}bg-hover font-medium{% else %}hover:bg-hover{% endif %}"
-           {% if link.key == section_key %}aria-current="page"{% endif %}>{{ link.label }}</a>
-      {% endfor %}
-      <div class="ml-auto flex items-center gap-4 text-sm">
-        <form action="{% url 'set_language' %}" method="post" class="flex items-center gap-2">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5">
+      <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 rounded-lg font-semibold">
+        <span class="logo-mark">{% icon "school" "size-5" %}</span>
+        <span>{% translate "Learning Center CRM" %}</span>
+      </a>
+      {% if header_links %}
+        <nav aria-label="{% translate 'Sections' %}">
+          <ul class="flex flex-wrap items-center gap-1">
+            {% for link in header_links %}
+              <li>
+                <a href="{% url link.url_name %}"
+                   class="nav-link {% if link.key == section_key %}nav-link-current{% endif %}"
+                   {% if link.key == section_key %}aria-current="page"{% endif %}>{% icon link.icon %}{{ link.label }}</a>
+              </li>
+            {% endfor %}
+          </ul>
+        </nav>
+      {% endif %}
+      <div class="ml-auto flex items-center gap-3 text-sm">
+        <form action="{% url 'set_language' %}" method="post">
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <label for="language-select" class="sr-only">{% translate "Language" %}</label>
-          <select id="language-select" name="language" onchange="this.form.submit()"
-                  class="rounded border border-line-strong bg-surface px-2 py-1">
+          <select id="language-select" name="language" onchange="this.form.submit()" class="input input-sm">
             {% get_available_languages as LANGUAGES %}
             {% for code, name in LANGUAGES %}
               <option value="{{ code }}" {% if code == LANGUAGE_CODE %}selected{% endif %}>{{ name }}</option>
@@ -32,14 +43,20 @@
           </select>
         </form>
         {% if user.is_authenticated %}
-          <span class="text-muted">{{ user }} · {{ user.get_role_display }}</span>
+          <div class="flex items-center gap-2">
+            {% include "components/avatar.html" with person=user %}
+            <span class="block leading-tight max-sm:sr-only">
+              <span class="block font-medium">{{ user }}</span>
+              <span class="block text-xs text-muted">{{ user.get_role_display }}</span>
+            </span>
+          </div>
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}
-            <button type="submit" class="rounded px-2 py-1 hover:bg-hover">{% translate "Sign out" %}</button>
+            <button type="submit" class="btn btn-sm">{% icon "logout" %}{% translate "Sign out" %}</button>
           </form>
         {% endif %}
       </div>
-    </nav>
+    </div>
   </header>
   <main class="mx-auto max-w-7xl px-4 py-6">
     {% block content %}{% endblock %}

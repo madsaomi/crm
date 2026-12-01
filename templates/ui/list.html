@@ -36,22 +36,22 @@
 {% endif %}
 
 {% if rows %}
-<div class="card overflow-x-auto">
-  <table class="w-full text-left text-sm">
-    <thead class="border-b border-line text-muted">
+<div class="card sheet-frame">
+  <table class="sheet">
+    <thead>
       <tr>
-        {% for column in columns %}<th scope="col" class="px-4 py-2 font-medium">{{ column.label }}</th>{% endfor %}
-        {% if has_actions %}<th scope="col" class="px-4 py-2 font-medium"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+        {% if has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
       </tr>
     </thead>
-    <tbody class="divide-y divide-line">
+    <tbody>
       {% for row in rows %}
         <tr class="{% if row.muted %}text-muted{% endif %}">
           {% for cell in row.cells %}
-            <td class="px-4 py-2">{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge badge-alert ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
+            <td>{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge badge-alert ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
-            <td class="px-4 py-2">
+            <td class="w-px whitespace-nowrap">
               {% include "components/row_actions.html" with actions=row.actions %}
             </td>
           {% endif %}

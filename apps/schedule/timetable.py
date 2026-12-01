@@ -36,6 +36,8 @@ from .grid import Placement
 from .links import booking_url
 from .selection import DayMode, ScheduleSelection
 
+BLOCK_TINTS = 8  # .tint-0 … .tint-7 in static/src/input.css
+
 
 @dataclass(frozen=True, kw_only=True)
 class Block:
@@ -56,6 +58,8 @@ class GroupBlock(Block):
     """A group's lesson; ``url`` is ``None`` when the reader may not open the group.
 
     ``days_note`` (``Mon, Wed``) is set when the group skips some shown day.
+    ``tint`` (0–7) picks the block's colour by direction, so one direction
+    reads as one colour across the grid (``.tint-*`` in input.css).
     """
 
     kind: ClassVar[str] = "group"
@@ -65,6 +69,7 @@ class GroupBlock(Block):
     is_full: bool
     days_note: str | None
     url: str | None
+    tint: int
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -143,6 +148,7 @@ def _group_block(group: Group, selection: ScheduleSelection, *, openable: bool) 
         is_full=is_full(group),
         days_note=_days_note(group.weekdays, selection),
         url=group.get_absolute_url() if openable else None,
+        tint=group.level.direction_id % BLOCK_TINTS,
     )
 
 
