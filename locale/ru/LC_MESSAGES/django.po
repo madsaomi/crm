@@ -3194,3 +3194,43 @@ msgstr "Неизвестный пользователь"
 #: apps/core/versions.py
 msgid "This record no longer exists."
 msgstr "Эта запись больше не существует."
+
+#: apps/audit/apps.py templates/audit/nav.html
+msgid "Audit log"
+msgstr "Журнал"
+
+#: apps/audit/models.py
+msgid "Audit event"
+msgstr "Событие журнала"
+
+#: apps/audit/models.py
+msgid "Audit events"
+msgstr "События журнала"
+
+#: apps/audit/models.py
+msgid "Signed in"
+msgstr "Вход"
+
+#: apps/audit/models.py
+msgid "Signed out"
+msgstr "Выход"
+
+#: apps/audit/models.py
+msgid "Failed sign-in"
+msgstr "Неудачный вход"
+
+#: apps/audit/models.py
+msgid "Sign-in locked"
+msgstr "Вход заблокирован"
+
+#: apps/audit/models.py
+msgid "Exported"
+msgstr "Экспорт"
+
+#: apps/audit/models.py
+msgid "Viewed"
+msgstr "Просмотр"
+
+#: apps/accounts/forms.py templates/registration/login.html
+msgid "Wrong username or password, or sign-in is temporarily locked."
+msgstr "Неверный логин или пароль, либо вход временно заблокирован."
