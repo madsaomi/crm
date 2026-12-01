@@ -1,0 +1,10 @@
+{% load i18n %}
+{# Sidebar of the "Catch-ups" section. Param: nav_key — the current item. #}
+<nav aria-label="{% translate 'Catch-ups' %}">
+  <ul class="space-y-0.5">
+    {% url 'catchups:queue' as url %}{% translate "Absence queue" as label %}
+    {% include "components/nav_item.html" with key="queue" icon="rotate-clockwise" %}
+    {% url 'catchups:catchup_list' as url %}{% translate "Catch-ups" as label %}
+    {% include "components/nav_item.html" with key="list" icon="calendar-event" %}
+  </ul>
+</nav>

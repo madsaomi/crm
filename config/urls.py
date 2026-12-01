@@ -15,4 +15,5 @@ urlpatterns = [
     path("", include("apps.contracts.urls")),
     path("", include("apps.waitlist.urls")),
     path("", include("apps.dashboard.urls")),
+    path("catchups/", include("apps.catchups.urls")),
 ]

@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.waitlist",
     "apps.schedule",
     "apps.dashboard",
+    "apps.catchups",
 ]
 
 MIDDLEWARE = [

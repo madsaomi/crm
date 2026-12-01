@@ -1,0 +1,63 @@
+{% load i18n %}
+{# The «Catch-ups» region of the student card, registered by apps.catchups. #}
+<section id="student-catchups" class="card card-padded" aria-labelledby="student-catchups-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="student-catchups-title" class="text-lg font-semibold">{% translate "Catch-ups" %}</h2>
+    {% if region.can_change %}
+      <a href="{{ region.create_url }}" class="btn btn-primary btn-sm">{% translate "Schedule a catch-up" %}</a>
+    {% endif %}
+  </div>
+
+  {% if region.absences %}
+    <h3 class="mt-4 text-sm font-semibold">{% translate "Missed without a catch-up" %}</h3>
+    <ul class="mt-2 space-y-1 text-sm">
+      {% for mark in region.absences %}
+        <li class="flex items-center gap-2">
+          <span class="tabular-nums">{{ mark.lesson.effective_date|date:"d.m.Y" }}</span>
+          {% include "attendance/_mark.html" with status=mark.status %}
+          <span class="text-muted">{{ mark.enrollment.group }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if region.rows %}
+    <div class="sheet-boxed mt-4">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Date" %}</th>
+            <th scope="col">{% translate "Status" %}</th>
+            <th scope="col">{% translate "Missed" %}</th>
+            {% if region.can_change %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in region.rows %}
+            {% with catchup=row.catchup %}
+              <tr class="{% if catchup.is_archived %}text-muted{% endif %}">
+                <td class="whitespace-nowrap tabular-nums">
+                  {{ catchup.date|date:"d.m.Y" }} {{ catchup.start_time|time:"H:i" }}
+                  {% if catchup.is_archived %} <span class="badge ml-1">{% translate "Archived" %}</span>{% endif %}
+                </td>
+                <td>
+                  <span class="badge{% if catchup.status == 'no_show' or catchup.status == 'cancelled' %} badge-alert{% endif %}">{{ catchup.get_status_display }}</span>
+                  {% if catchup.status == 'cancelled' and catchup.cancel_reason %}<div class="text-xs text-muted">{{ catchup.cancel_reason }}</div>{% endif %}
+                  {% if catchup.status != 'cancelled' and catchup.reason %}<div class="text-xs text-muted">{{ catchup.reason }}</div>{% endif %}
+                </td>
+                <td class="text-muted">
+                  {% for mark in catchup.missed.all %}{{ mark.lesson.date|date:"d.m" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+                </td>
+                {% if region.can_change %}
+                  <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+                {% endif %}
+              </tr>
+            {% endwith %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">{% translate "No catch-ups yet." %}</p>
+  {% endif %}
+</section>

@@ -192,6 +192,20 @@ class Group(AuditedModel):
     def is_finished(self) -> bool:
         return self.status == GroupStatus.FINISHED
 
+    @property
+    def books_time(self) -> bool:
+        """Whether the group is scheduled in a room at a time (takes a time slot)."""
+        if self.status == GroupStatus.FINISHED or self.is_archived:
+            return False
+        return None not in (
+            self.room_id,
+            self.teacher_id,
+            self.weekdays or None,
+            self.start_time,
+            self.duration_minutes,
+            self.start_date,
+        )
+
     def enrollment_refusal(self, *, enrolled: int) -> str | None:
         """Why the group takes no new students with ``enrolled`` of them, or ``None``."""
         if self.is_archived:
@@ -247,6 +261,17 @@ class Group(AuditedModel):
                 errors.setdefault("teacher", []).append(
                     gettext("The teacher has group “%(group)s” at this time.") % {"group": other}
                 )
+        if self.books_time:
+            for message in occupancy.other_occupant_messages(
+                self.room,
+                today=today,
+                weekdays=self.weekdays,
+                start_date=self.start_date,
+                end_date=self.end_date,
+                start_time=self.start_time,
+                end_time=self.end_time,
+            ):
+                errors.setdefault("room", []).append(message)
         if errors:
             raise ValidationError(errors)
 
@@ -380,6 +405,13 @@ class RoomBooking(AuditedModel):
             gettext("The room is already booked at this time: %(booking)s.") % {"booking": other}
             for other in self.booking_conflicts(today=today)
         ]
+        messages += occupancy.other_occupant_messages(
+            self.room,
+            today=today,
+            date=self.date,
+            start_time=self.start_time,
+            end_time=self.end_time,
+        )
         if messages:
             raise ValidationError({"room": messages})
 

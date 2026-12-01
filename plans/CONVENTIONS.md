@@ -8,6 +8,8 @@
 - Иконки — Tabler, **локально**: `npm run vendor` копирует нужные SVG в `static/icons/`, в шаблоне `{% load ui %}{% icon "name" "size-4" %}`. Новую иконку добавить в список в `scripts/copy-vendor.mjs`.
 - i18n: ru и en. Строки — `gettext`/`gettext_lazy`/`{% translate %}`; русский перевод вписывать руками в `locale/ru/LC_MESSAGES/django.po` (без fuzzy), потом `compilemessages` в Docker.
   Строки собирать без тестов: `docker compose exec -T web uv run python manage.py makemessages -l ru --ignore=tests/* --ignore=.venv/* --ignore=node_modules/*`.
+  **Кодировка:** файлы с кириллицей (`.po`, шаблоны, планы) писать только в UTF-8 — инструментом правки файлов или `python` (`open(path, "w", encoding="utf-8", newline="
+")`). **Никогда** через PowerShell 5.1 `Set-Content`/`Out-File`/`>` — кириллица превращается в `???`. После правки `.po` проверить, что нет `msgstr` из одних `?` (тест `tests/test_translations.py`), и посмотреть страницу под `ru` в браузере.
 - Часовой пояс Asia/Tashkent. Деньги — целые суммы в сумах (`apps/core/money.py`: `format_sum`).
 - **Только локально**: никаких CDN, внешних API, облачных сервисов, Google Fonts.
 
@@ -29,11 +31,12 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 
 ## Сервисы и блокировки
 - Изменения, затрагивающие несколько записей или общие ресурсы, идут через `apps/<app>/services.py`: всё в `transaction.atomic`, нужные строки берутся `select_for_update()` **в одном порядке**:
-  `enrollment → student → contract → group → lesson → attendance → discount → charge → payment → booking → room → teacher → application`
+  `enrollment → student → contract → group → lesson → attendance → catchup → discount → charge → payment → booking → room → teacher → application`
   (занятия и отметки — шаг 6, `apps/attendance/services.py`; скидки, начисления и оплаты — шаг 7,
   `apps/billing/services.py`; договоры — шаг 8, `apps/contracts/services.py`: ученик, затем договор;
   заявки — шаг 9, `apps/waitlist/services.py`: заявка блокируется последней, после зачисления,
-  студента и договора, которые она затрагивает).
+  студента и договора, которые она затрагивает;
+  отработки — шаг 10, `apps/catchups/services.py`: ученик, затем пропущенные отметки, затем отработка, кабинет и саппорт).
   Набор строк одного типа — по `pk`, весь набор до следующего типа.
   Флаги оплачиваемых занятий (`is_billable`) читаются после блокировки группы: их меняют только под ней.
   Новые сущности встраивать в этот порядок и описывать в docstring сервиса.

@@ -25,6 +25,7 @@ from __future__ import annotations
 # delegate here with a local ``from . import occupancy`` inside the method,
 # so ``models`` never imports this module while it is still loading.
 import datetime
+from collections.abc import Callable
 
 from django.db.models import Q
 from django.db.models.functions import ExtractIsoWeekDay
@@ -150,16 +151,7 @@ def _overlap(one: Group | RoomBooking, other: Group | RoomBooking) -> bool:
 
 def _group_books_time(group: Group) -> bool:
     """A finished or archived group, or one not filled in yet, takes no time."""
-    if group.status == GroupStatus.FINISHED or group.is_archived:
-        return False
-    return None not in (
-        group.room_id,
-        group.teacher_id,
-        group.weekdays or None,
-        group.start_time,
-        group.duration_minutes,
-        group.start_date,
-    )
+    return group.books_time
 
 
 def _booking_books_time(booking: RoomBooking, *, today: datetime.date) -> bool:
@@ -169,3 +161,54 @@ def _booking_books_time(booking: RoomBooking, *, today: datetime.date) -> bool:
     if None in (booking.room_id, booking.date, booking.start_time, booking.end_time):
         return False
     return booking.start_time < booking.end_time and not is_history(booking, today=today)
+
+
+# --- other room occupants (an extension point) -------------------------------
+
+
+# A checker registered by an app that occupies rooms but is not imported here
+# (``apps.catchups``): it returns the clash messages for a proposed room slot.
+# Keeping the checkers behind this registry lets ``groups`` refuse a group or a
+# booking that would sit on a catch-up without ever importing ``catchups``.
+RoomOccupancyChecker = Callable[..., list[str]]
+
+_room_occupancy_checkers: list[RoomOccupancyChecker] = []
+
+
+def register_room_occupancy_checker(checker: RoomOccupancyChecker) -> None:
+    """Register a checker for a room occupant this app does not know about.
+
+    Called once from the other app's ``AppConfig.ready()``. The checker is
+    called with keyword arguments describing a proposed slot — either a single
+    date (``date``, ``start_time``, ``end_time``) or a weekly one (``weekdays``,
+    ``start_date``, ``end_date``, ``start_time``, ``end_time``) — plus ``room``
+    and ``today``, and returns the messages of the occupants it clashes with.
+    """
+    _room_occupancy_checkers.append(checker)
+
+
+def other_occupant_messages(
+    room,
+    *,
+    today: datetime.date,
+    date: datetime.date | None = None,
+    weekdays: int | None = None,
+    start_date: datetime.date | None = None,
+    end_date: datetime.date | None = None,
+    start_time: datetime.time | None = None,
+    end_time: datetime.time | None = None,
+) -> list[str]:
+    """Clash messages from every registered checker for the proposed slot."""
+    messages: list[str] = []
+    for checker in _room_occupancy_checkers:
+        messages += checker(
+            room=room,
+            today=today,
+            date=date,
+            weekdays=weekdays,
+            start_date=start_date,
+            end_date=end_date,
+            start_time=start_time,
+            end_time=end_time,
+        )
+    return messages

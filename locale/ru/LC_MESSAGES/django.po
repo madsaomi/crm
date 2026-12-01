@@ -2975,3 +2975,182 @@ msgstr "Добавить результат"
 #: templates/waitlist/student_applications_region.html:6
 msgid "New application"
 msgstr "Новая заявка"
+msgid "catch-up"
+msgstr "отработка"
+
+msgid "catch-ups"
+msgstr "отработки"
+
+msgid "Catch-ups"
+msgstr "Отработки"
+
+msgctxt "catch-up status"
+msgid "Planned"
+msgstr "Запланирована"
+
+msgctxt "catch-up status"
+msgid "Done"
+msgstr "Проведена"
+
+msgctxt "catch-up status"
+msgid "Student did not come"
+msgstr "Ученик не пришёл"
+
+msgctxt "catch-up status"
+msgid "Cancelled"
+msgstr "Отменена"
+
+msgid "missed lessons"
+msgstr "пропущенные занятия"
+
+msgid "Missed lessons"
+msgstr "Пропущенные занятия"
+
+msgid "supporter"
+msgstr "саппорт"
+
+msgid "The «not present» / «excused» marks this catch-up makes up for."
+msgstr "Отметки «не был» / «отпросился», которые отрабатывает эта отработка."
+
+msgid "Leave empty for a student falling behind; then explain why."
+msgstr "Оставьте пустым для отстающего ученика; затем укажите причину."
+
+msgid "The student is in the archive."
+msgstr "Ученик в архиве."
+
+msgid "Only a planned catch-up can be marked."
+msgstr "Отметить можно только запланированную отработку."
+
+msgid "Say why the catch-up is cancelled."
+msgstr "Укажите, почему отработка отменена."
+
+msgid "The catch-up is in the archive."
+msgstr "Отработка в архиве."
+
+msgid "The catch-up is already cancelled."
+msgstr "Отработка уже отменена."
+
+msgid "A missed mark is no longer there."
+msgstr "Пропущенной отметки больше нет."
+
+msgid "Only «not present» and «excused» marks need a catch-up."
+msgstr "Отработка нужна только для отметок «не был» и «отпросился»."
+
+msgid "Choose only this student's marks."
+msgstr "Выберите отметки только этого ученика."
+
+msgid "The student no longer studies there."
+msgstr "Ученик больше не учится в этой группе."
+
+msgid "The lesson no longer takes place."
+msgstr "Занятие больше не проводится."
+
+msgid "A missed lesson already has a catch-up."
+msgstr "У пропущенного занятия уже есть отработка."
+
+#, python-format
+msgid "The room is taken by another catch-up: %(other)s."
+msgstr "Кабинет занят другой отработкой: %(other)s."
+
+msgid "The supporter is busy at this time."
+msgstr "Саппорт занят в это время."
+
+msgid "A catch-up must end on the same day."
+msgstr "Отработка должна закончиться в тот же день."
+
+msgid "A missed lesson already has another catch-up: restore that one instead."
+msgstr "У пропущенного занятия уже есть другая отработка: восстановите её."
+
+msgid "Say why the student needs a catch-up."
+msgstr "Укажите, зачем ученику нужна отработка."
+
+msgid "Choose at least one missed lesson."
+msgstr "Выберите хотя бы одно пропущенное занятие."
+
+msgid "Some chosen marks are no longer waiting for a catch-up."
+msgstr "Некоторые выбранные отметки уже не ждут отработку."
+
+msgid "Choose missed lessons of one student."
+msgstr "Выберите пропущенные занятия одного ученика."
+
+msgid "Catch-up scheduled."
+msgstr "Отработка назначена."
+
+msgid "Catch-up cancelled."
+msgstr "Отработка отменена."
+
+msgid "Catch-up marked as done."
+msgstr "Отработка отмечена как проведённая."
+
+msgid "Catch-up marked as not attended."
+msgstr "Отработка отмечена как непосещённая."
+
+msgid "Catch-up moved to the archive."
+msgstr "Отработка перемещена в архив."
+
+msgid "Catch-up restored."
+msgstr "Отработка восстановлена."
+
+msgid "Schedule a catch-up"
+msgstr "Назначить отработку"
+
+msgid "Missed"
+msgstr "Пропуски"
+
+msgid "No missed lessons are waiting for a catch-up."
+msgstr "Нет пропущенных занятий, ожидающих отработки."
+
+msgid "No catch-ups yet."
+msgstr "Отработок пока нет."
+
+msgid "Date and time"
+msgstr "Дата и время"
+
+msgid "Days ago"
+msgstr "Дней назад"
+
+msgid "Lesson"
+msgstr "Занятие"
+
+#, python-format
+msgid "Cancel catch-up: %(catchup)s"
+msgstr "Отмена отработки: %(catchup)s"
+
+msgid "Cancel the catch-up"
+msgstr "Отменить отработку"
+
+msgid "Move this catch-up to the archive?"
+msgstr "Переместить эту отработку в архив?"
+
+msgid "Absence queue"
+msgstr "Очередь пропусков"
+
+msgid "Select"
+msgstr "Выбрать"
+
+msgid "Missed without a catch-up"
+msgstr "Пропуски без отработки"
+
+#, python-format
+msgid "Select %(student)s · %(date)s"
+msgstr "Выбрать: %(student)s · %(date)s"
+
+msgid "Only a planned catch-up can be edited."
+msgstr "Изменить можно только запланированную отработку."
+
+msgid "Catch-up updated."
+msgstr "Отработка изменена."
+
+#, python-format
+msgid "Edit catch-up: %(catchup)s"
+msgstr "Изменение отработки: %(catchup)s"
+
+#, python-format
+msgid "A catch-up takes the room at this time: %(catchup)s."
+msgstr "Кабинет в это время занимает отработка: %(catchup)s."
+
+msgid "Choose an active staff member with the supporter role."
+msgstr "Выберите действующего сотрудника с ролью саппорта."
+
+msgid "The enrollment is not the one the missed lessons belong to."
+msgstr "Зачисление не то, к которому относятся пропущенные занятия."
