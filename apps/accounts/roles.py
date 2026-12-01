@@ -75,6 +75,10 @@ def can_handle_money(user: AnyUser) -> bool:
 # Who handles contracts — their numbers, statuses and scans (SPEC §4, §5.10):
 # administrators and managers, the same roles as money, but named apart so the
 # contract rule can change without changing who sees money.
+# The «Contracts» section (status, scan, history) is for these roles only. The
+# contract *number* on an enrollment is a different thing: administrators,
+# managers and supporters see it, only a teacher does not (user's decision,
+# review 08-1 S8-04), so a supporter sees the number but no contract.
 CONTRACT_ROLES: tuple[Role, ...] = (Role.ADMIN, Role.MANAGER)
 
 

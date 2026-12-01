@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:56+0500\n"
+"POT-Creation-Date: 2026-12-01 15:15+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -117,7 +117,7 @@ msgid "duration, minutes"
 msgstr "длительность, минут"
 
 #: apps/attendance/models.py:112 apps/attendance/models.py:226
-#: apps/contracts/models.py:74 apps/groups/models.py:115
+#: apps/contracts/models.py:109 apps/groups/models.py:115
 #: apps/groups/models.py:453
 msgid "status"
 msgstr "статус"
@@ -503,7 +503,7 @@ msgctxt "payment method"
 msgid "QR"
 msgstr "QR"
 
-#: apps/billing/models.py:228 apps/contracts/models.py:70
+#: apps/billing/models.py:228 apps/contracts/models.py:105
 #: apps/groups/models.py:440 apps/students/models.py:105
 #: apps/students/models.py:153
 msgid "student"
@@ -518,7 +518,7 @@ msgid "received by"
 msgstr "принял"
 
 #: apps/billing/models.py:239 apps/comments/models.py:41
-#: apps/comments/models.py:44 apps/contracts/models.py:78
+#: apps/comments/models.py:44 apps/contracts/models.py:113
 msgid "comment"
 msgstr "комментарий"
 
@@ -577,7 +577,7 @@ msgstr ""
 "Сначала откройте %(month)s в посещаемости: начисление считается по занятиям "
 "месяца."
 
-#: apps/billing/services.py:427 apps/contracts/services.py:144
+#: apps/billing/services.py:427 apps/contracts/services.py:196
 msgid "Say why it is cancelled."
 msgstr "Укажите причину отмены."
 
@@ -722,7 +722,7 @@ msgid "Cancel the charge"
 msgstr "Отменить начисление"
 
 #: apps/billing/views.py:420 apps/billing/views.py:570
-#: apps/contracts/views.py:227
+#: apps/contracts/views.py:206
 msgid "Back"
 msgstr "Назад"
 
@@ -969,80 +969,88 @@ msgstr "Комментарий перенесён в архив."
 msgid "Contracts"
 msgstr "Договоры"
 
-#: apps/contracts/models.py:37
+#: apps/contracts/models.py:55
 msgid "The scan is larger than 10 MB."
 msgstr "Скан больше 10 МБ."
 
-#: apps/contracts/models.py:54
+#: apps/contracts/models.py:72
+msgid "The file is not what its extension says."
+msgstr "Содержимое файла не соответствует его расширению."
+
+#: apps/contracts/models.py:89
 msgid "Formed"
 msgstr "Сформирован"
 
-#: apps/contracts/models.py:55
+#: apps/contracts/models.py:90
 msgid "Signed"
 msgstr "Подписан"
 
-#: apps/contracts/models.py:56
+#: apps/contracts/models.py:91
 msgid "Terminated"
 msgstr "Расторгнут"
 
-#: apps/contracts/models.py:72 apps/groups/models.py:446
+#: apps/contracts/models.py:107 apps/groups/models.py:446
 msgid "contract number"
 msgstr "номер договора"
 
-#: apps/contracts/models.py:72 apps/groups/forms.py:161
+#: apps/contracts/models.py:107 apps/groups/forms.py:161
 #: apps/groups/models.py:446
 msgid "E.g. LS5-598."
 msgstr "Например, LS5-598."
 
-#: apps/contracts/models.py:76
+#: apps/contracts/models.py:111
 msgid "signed on"
 msgstr "дата подписания"
 
-#: apps/contracts/models.py:77
+#: apps/contracts/models.py:112
 msgid "terminated on"
 msgstr "дата расторжения"
 
-#: apps/contracts/models.py:80
+#: apps/contracts/models.py:115
 msgid "scan"
 msgstr "скан"
 
-#: apps/contracts/models.py:84
+#: apps/contracts/models.py:123
 msgid "A PDF, JPG or PNG file, up to 10 MB."
 msgstr "Файл PDF, JPG или PNG, до 10 МБ."
 
-#: apps/contracts/models.py:90
+#: apps/contracts/models.py:129
 msgid "contract"
 msgstr "договор"
 
-#: apps/contracts/models.py:91
+#: apps/contracts/models.py:130
 msgid "contracts"
 msgstr "договоры"
 
-#: apps/contracts/models.py:98
+#: apps/contracts/models.py:137
 msgid "The student already has a contract with this number."
 msgstr "У ученика уже есть договор с таким номером."
 
-#: apps/contracts/models.py:115
+#: apps/contracts/models.py:160
 msgid "Enter the date the contract was signed."
 msgstr "Укажите дату подписания договора."
 
-#: apps/contracts/models.py:117
+#: apps/contracts/models.py:162
 msgid "Enter the date the contract was terminated."
 msgstr "Укажите дату расторжения договора."
 
-#: apps/contracts/models.py:124
+#: apps/contracts/models.py:169
 msgid "The termination date cannot be before the signing date."
 msgstr "Дата расторжения не может быть раньше даты подписания."
 
-#: apps/contracts/services.py:72
-msgid "No enrollment of the student has this contract number."
-msgstr "Ни у одного зачисления ученика нет такого номера договора."
+#: apps/contracts/services.py:80
+msgid "The student is archived: no contract can be drawn up."
+msgstr "Ученик в архиве: оформить договор нельзя."
 
-#: apps/contracts/services.py:152
+#: apps/contracts/services.py:87
+msgid "No active enrollment of the student has this contract number."
+msgstr "Ни у одного действующего зачисления ученика нет такого номера договора."
+
+#: apps/contracts/services.py:204
 msgid "The contract no longer exists."
 msgstr "Такого договора больше нет."
 
-#: apps/contracts/services.py:164
+#: apps/contracts/services.py:216
 msgid "The contract is already cancelled."
 msgstr "Договор уже отменён."
 
@@ -1060,35 +1068,35 @@ msgstr "Восстановить договор? Он снова станет д
 msgid "Edit"
 msgstr "Изменить"
 
-#: apps/contracts/views.py:127 apps/contracts/views.py:174
+#: apps/contracts/views.py:112 apps/contracts/views.py:156
 msgid "Contract saved."
 msgstr "Договор сохранён."
 
-#: apps/contracts/views.py:133
+#: apps/contracts/views.py:118
 #, python-format
 msgid "Draw up a contract: %(student)s"
 msgstr "Оформить договор: %(student)s"
 
-#: apps/contracts/views.py:181
+#: apps/contracts/views.py:163
 #, python-format
 msgid "Edit contract: %(contract)s"
 msgstr "Изменить договор: %(contract)s"
 
-#: apps/contracts/views.py:212
+#: apps/contracts/views.py:191
 msgid "Contract cancelled."
 msgstr "Договор отменён."
 
-#: apps/contracts/views.py:219
+#: apps/contracts/views.py:198
 #, python-format
 msgid "Cancel contract %(number)s"
 msgstr "Отменить договор %(number)s"
 
-#: apps/contracts/views.py:222
+#: apps/contracts/views.py:201
 #, python-format
 msgid "Contract %(number)s is now «%(status)s»."
 msgstr "Договор %(number)s теперь «%(status)s»."
 
-#: apps/contracts/views.py:225
+#: apps/contracts/views.py:204
 msgid "Cancel the contract"
 msgstr "Отменить договор"
 
@@ -1096,12 +1104,12 @@ msgstr "Отменить договор"
 msgid "archived"
 msgstr "в архиве"
 
-#: apps/core/admin.py:19 apps/students/views.py:63 apps/ui/history.py:287
+#: apps/core/admin.py:19 apps/students/views.py:63 apps/ui/history.py:299
 #: templates/students/student_detail.html:16
 msgid "No"
 msgstr "Нет"
 
-#: apps/core/admin.py:19 apps/students/views.py:63 apps/ui/history.py:287
+#: apps/core/admin.py:19 apps/students/views.py:63 apps/ui/history.py:299
 #: templates/students/student_detail.html:16
 msgid "Yes"
 msgstr "Да"
@@ -2630,4 +2638,3 @@ msgstr "Далее"
 #: templates/ui/list.html:75
 msgid "Nothing matches these filters."
 msgstr "По этим фильтрам ничего не найдено."
-

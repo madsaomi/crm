@@ -5,9 +5,10 @@ in the project's one lock order (``plans/CONVENTIONS.md``, «Сервисы и
 блокировки»): **student → contract** (contracts depend on nothing else; the
 number only names enrollments):
 
-* ``create_contract``: the student, then the contract being made. The number
-  must already be on one of the student's enrollments: that is what links the
-  contract to the groups it covers.
+* ``create_contract``: the student, then the contract being made. The student
+  must not be archived, and the number must be on one of the student's
+  *active* enrollments (checked under the student's lock): that is what links
+  the contract to the groups it covers.
 * ``update_contract``: the student, then the contract. The number is not
   changed here: it is the identity of the contract.
 * ``archive_contract`` / ``restore_contract``: the student, then the contract.
@@ -18,16 +19,22 @@ Refusals are ``ValidationError`` keyed by the model field they are about
 (``number``, ``signed_on``, ``terminated_on``, ``scan``,
 ``archive_reason``), or without a key when they are about the record as a
 whole (a contract cancelled meanwhile). History rows are attributed to ``by``.
+
+A replaced scan: the old file is deleted only after the transaction commits
+(``transaction.on_commit``); when the save fails or rolls back, the file that
+was just uploaded is deleted instead, so no orphan stays on the disk.
 """
 
 from __future__ import annotations
 
 import datetime
+from functools import partial
 from typing import NamedTuple
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.fields.files import FieldFile
 from django.utils.translation import gettext as _
 
 from apps.groups.models import Enrollment
@@ -65,42 +72,64 @@ def create_contract(
     keeps the number). Locks: the student, the new contract.
     """
     number = (number or "").strip().upper()
-    with transaction.atomic():
-        locked = _lock_student(student.pk)
-        if not Enrollment.objects.filter(student=locked, contract_number__iexact=number).exists():
-            raise ValidationError(
-                {"number": _("No enrollment of the student has this contract number.")}
+    written: list[str] = []
+    try:
+        with transaction.atomic():
+            locked = _lock_student(student.pk)
+            if locked.is_archived:
+                raise ValidationError(_("The student is archived: no contract can be drawn up."))
+            if (
+                not Enrollment.objects.active()
+                .filter(student=locked, contract_number__iexact=number)
+                .exists()
+            ):
+                raise ValidationError(
+                    {"number": _("No active enrollment of the student has this contract number.")}
+                )
+            contract = Contract(
+                student=locked,
+                number=number,
+                status=status,
+                signed_on=signed_on,
+                terminated_on=terminated_on,
+                comment=comment,
+                scan=scan,
             )
-        contract = Contract(
-            student=locked,
-            number=number,
-            status=status,
-            signed_on=signed_on,
-            terminated_on=terminated_on,
-            comment=comment,
-            scan=scan,
-        )
-        contract.full_clean()
-        contract.save_as(by)
+            contract.full_clean()
+            _save(contract, by, written)
+    except BaseException:
+        _delete_files(written)
+        raise
     return contract
 
 
 def update_contract(contract: Contract, *, terms: ContractTerms, by: Actor) -> Contract:
     """Change the status, dates, comment and scan of a live contract.
 
-    The number stays as it is. Locks: the student, the contract.
+    The number stays as it is. A file that is already stored (a form hands
+    back the current one when nothing is uploaded) is not a new scan: the old
+    scan stays. Locks: the student, the contract.
     """
-    with transaction.atomic():
-        _lock_student(_stored_student(Contract.all_objects, contract))
-        locked = _lock_live(contract)
-        locked.status = terms.status
-        locked.signed_on = terms.signed_on
-        locked.terminated_on = terms.terminated_on
-        locked.comment = terms.comment
-        if terms.scan is not None:  # no new file: the old scan stays
-            locked.scan = terms.scan
-        locked.full_clean()
-        locked.save_as(by)
+    written: list[str] = []
+    try:
+        with transaction.atomic():
+            _lock_student(_stored_student(Contract.all_objects, contract))
+            locked = _lock_live(contract)
+            locked.status = terms.status
+            locked.signed_on = terms.signed_on
+            locked.terminated_on = terms.terminated_on
+            locked.comment = terms.comment
+            replaced = ""
+            if terms.scan and not _is_stored(terms.scan):
+                replaced = locked.scan.name
+                locked.scan = terms.scan
+            locked.full_clean()
+            _save(locked, by, written)
+            if replaced and replaced != locked.scan.name:
+                transaction.on_commit(partial(_delete_files, [replaced]))
+    except BaseException:
+        _delete_files(written)
+        raise
     return locked
 
 
@@ -136,6 +165,29 @@ def restore_contract(contract: Contract, *, by: Actor) -> bool:
 
 
 # --- helpers ----------------------------------------------------------------
+
+
+def _save(contract: Contract, by: Actor, written: list[str]) -> None:
+    """Save the row; a scan uploaded by this save is noted in ``written`` so
+    the caller can delete the file if the transaction does not commit."""
+    uploaded = bool(contract.scan) and not contract.scan._committed
+    try:
+        contract.save_as(by)
+    finally:
+        if uploaded and contract.scan._committed:
+            written.append(contract.scan.name)
+
+
+def _is_stored(scan: object) -> bool:
+    """A file already kept by the storage (a form hands back the current one),
+    as opposed to a file just uploaded."""
+    return isinstance(scan, FieldFile) and scan._committed
+
+
+def _delete_files(names: list[str]) -> None:
+    storage = Contract._meta.get_field("scan").storage
+    for name in names:
+        storage.delete(name)
 
 
 def _required_archive_reason(reason: str) -> str:

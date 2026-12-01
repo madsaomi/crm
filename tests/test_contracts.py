@@ -28,7 +28,7 @@ from apps.groups.models import Enrollment, Group
 from apps.groups.services import enroll, leave, save_group, transfer
 from apps.groups.weekdays import MWF
 from apps.students.models import Student
-from apps.ui.history import history_entries
+from apps.ui.history import _hidden_entirely, history_entries
 
 pytestmark = pytest.mark.django_db
 
@@ -37,6 +37,12 @@ T = datetime.time
 SEPTEMBER = D(2026, 9, 1)
 SIGNED_ON = D(2026, 9, 2)
 PDF = b"%PDF-1.4 signed contract"
+CONTENT = {
+    "pdf": PDF,
+    "jpg": b"\xff\xd8\xff\xe0 jpeg",
+    "jpeg": b"\xff\xd8\xff\xe0 jpeg",
+    "png": b"\x89PNG\r\n\x1a\n png",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -139,11 +145,11 @@ def world(make_user):
     }
 
 
-def ready_contract(world, last="Иванов", *, number=None, scan=None):
+def ready_contract(w, last="Иванов", *, number=None, scan=None):
     """A student with an enrollment and a signed contract for its number."""
-    pupil = world["student"](last)
-    enrollment = world["enrol"](pupil, number)
-    contract = world["sign"](enrollment, scan=scan)
+    pupil = w["student"](last)
+    enrollment = w["enrol"](pupil, number)
+    contract = w["sign"](enrollment, scan=scan)
     return pupil, enrollment, contract
 
 
@@ -226,9 +232,9 @@ def test_one_live_contract_per_student_and_number(world):
 
 def test_same_number_for_two_students_is_allowed(world):
     one = world["enrol"](world["student"]("Первый"), "LS-9")
+    first = world["contract"](one.student, "LS-9")
     leave(one, end_date=D(2026, 9, 10), left_reason="Перешёл", by=world["manager"])
     two = world["enrol"](world["student"]("Второй"), "LS-9")
-    first = world["contract"](one.student, "LS-9")
     second = world["contract"](two.student, "LS-9")
     assert first.pk != second.pk
 
@@ -264,7 +270,7 @@ def test_allowed_scan_types_are_accepted(world, name):
         enrollment.contract_number,
         status=ContractStatus.SIGNED,
         signed_on=SIGNED_ON,
-        scan=upload(name),
+        scan=upload(name, CONTENT[name.rsplit(".", 1)[1]]),
     )
     assert contract.scan.name.endswith(name)
 
@@ -457,7 +463,7 @@ def _requests(s):
     }
 
 
-def _state(s):
+def _state():
     return sorted(Contract.all_objects.values_list("pk", "status", "archived_at", "archive_reason"))
 
 
@@ -516,26 +522,26 @@ def test_role_action_matrix(client, screen_world, role, allowed, action):
         allowed = False
     client.force_login(screen_world[role])
     method, path, data = _requests(screen_world)[action]
-    before = _state(screen_world)
+    before = _state()
     response = getattr(client, method)(path, data)
     if not allowed:
         assert response.status_code == 403
-        assert _state(screen_world) == before
+        assert _state() == before
         return
     assert response.status_code in (200, 302), response.content[:300]
     if action in READ_ONLY:
-        assert _state(screen_world) == before
+        assert _state() == before
     _check(screen_world, action, response)
 
 
 @pytest.mark.parametrize("action", ACTIONS)
 def test_anonymous_goes_to_sign_in(client, screen_world, action):
     method, path, data = _requests(screen_world)[action]
-    before = _state(screen_world)
+    before = _state()
     response = getattr(client, method)(path, data)
     assert response.status_code == 302
     assert reverse("login") in response["Location"]
-    assert _state(screen_world) == before
+    assert _state() == before
 
 
 def test_update_form_keeps_the_number_and_does_not_link_the_media_file(client, contract_with_scan):
@@ -569,8 +575,8 @@ def test_cancelled_contract_cannot_be_edited_or_cancelled_again(client, screen_w
 # --- the manager's home page --------------------------------------------------------
 
 
-def _row(world, group, user=None):
-    user = user or world["manager"]
+def _row(w, group, user=None):
+    user = user or w["manager"]
     rows = my_groups_rows(user, today=D(2026, 9, 20), everyone=True)
     return next(row for row in rows if row.group.pk == group.pk)
 
@@ -607,7 +613,7 @@ def test_cancelled_contract_leaves_the_enrollment_unsigned(world):
 def test_contract_stays_with_the_number_after_a_transfer(world):
     manager, first = world["manager"], world["group"]
     second = save_group(
-        type(first)(
+        Group(
             direction=first.direction,
             level=first.level,
             teacher=world["teacher"],
@@ -654,3 +660,319 @@ def test_contract_query_count_does_not_grow(client, world):
     with CaptureQueriesContext(connection) as many:
         client.get(reverse("dashboard:home"), {"all": "1"})
     assert len(many) == len(few)
+
+
+# --- review 08-1: file content, missing files, replacing, headers ---------------------
+
+
+def _signed_kwargs(enrollment, scan):
+    return {
+        "number": enrollment.contract_number,
+        "status": ContractStatus.SIGNED,
+        "signed_on": SIGNED_ON,
+        "scan": scan,
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("virus.pdf", b"MZ\x90\x00 an executable"),
+        ("page.pdf", b"<html><script>alert(1)</script></html>"),
+        ("photo.png", CONTENT["jpg"]),
+        ("photo.jpg", CONTENT["png"]),
+        ("empty.pdf", b""),
+    ],
+)
+def test_scan_content_must_match_its_extension(world, name, content):
+    """S8-01: a renamed file is refused, whatever its extension says."""
+    enrollment = world["enrol"](world["student"]())
+    with pytest.raises(ValidationError) as error:
+        services.create_contract(
+            enrollment.student, **_signed_kwargs(enrollment, upload(name, content)), by=None
+        )
+    assert "scan" in error.value.message_dict
+    assert not Contract.objects.exists()
+
+
+def test_scan_extension_check_is_case_insensitive(world):
+    enrollment = world["enrol"](world["student"]())
+    contract = services.create_contract(
+        enrollment.student, **_signed_kwargs(enrollment, upload("SCAN.PDF")), by=None
+    )
+    assert contract.scan.name.endswith("SCAN.PDF")
+
+
+def test_contract_with_a_missing_scan_file_can_be_changed_and_restored(client, world):
+    """S8-02: validation never opens a stored file, so a lost file is no 500."""
+    _pupil, _enrollment, contract = ready_contract(world, scan=upload())
+    contract.scan.storage.delete(contract.scan.name)
+    assert not contract.scan.storage.exists(contract.scan.name)
+    client.force_login(world["manager"])
+    response = client.post(
+        links.update_url(contract.pk),
+        {"status": ContractStatus.SIGNED, "signed_on": "2026-09-10", "comment": "Проверка"},
+    )
+    assert response.status_code == 302
+    changed = Contract.objects.get(pk=contract.pk)
+    assert changed.comment == "Проверка"
+    assert changed.scan.name == contract.scan.name  # the record keeps its (lost) scan
+    services.archive_contract(changed, reason="Ошибка", by=world["manager"])
+    assert services.restore_contract(changed, by=world["admin"]) is True
+    assert client.get(links.scan_url(contract.pk)).status_code == 404
+
+
+def test_replacing_a_scan_deletes_the_old_file_after_commit(
+    world, django_capture_on_commit_callbacks
+):
+    """S8-05: the old file goes only when the transaction commits."""
+    _pupil, _enrollment, contract = ready_contract(world, scan=upload())
+    old = contract.scan.name
+    storage = contract.scan.storage
+    terms = services.ContractTerms(
+        status=ContractStatus.SIGNED,
+        signed_on=SIGNED_ON,
+        terminated_on=None,
+        comment="",
+        scan=upload("new.pdf"),
+    )
+    with django_capture_on_commit_callbacks(execute=False) as callbacks:
+        changed = services.update_contract(contract, terms=terms, by=world["manager"])
+    assert changed.scan.name != old
+    assert storage.exists(old) and storage.exists(changed.scan.name)
+    for callback in callbacks:
+        callback()
+    assert not storage.exists(old)
+    assert storage.exists(changed.scan.name)
+
+
+def test_keeping_the_scan_keeps_the_file(world, django_capture_on_commit_callbacks):
+    _pupil, _enrollment, contract = ready_contract(world, scan=upload())
+    terms = services.ContractTerms(
+        status=ContractStatus.SIGNED,
+        signed_on=SIGNED_ON,
+        terminated_on=None,
+        comment="Без нового файла",
+        scan=contract.scan,  # what a form hands back when nothing is uploaded
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        changed = services.update_contract(contract, terms=terms, by=world["manager"])
+    assert changed.scan.name == contract.scan.name
+    assert changed.scan.storage.exists(changed.scan.name)
+
+
+def _save_then_fail(monkeypatch):
+    original = Contract.save_as
+
+    def failing(self, *args, **kwargs):
+        original(self, *args, **kwargs)  # the file is written here
+        raise RuntimeError("the transaction fails")
+
+    monkeypatch.setattr(Contract, "save_as", failing)
+
+
+def test_a_failed_save_leaves_no_new_file(world, monkeypatch):
+    """S8-05: the file uploaded by a save that fails is deleted again."""
+    _pupil, _enrollment, contract = ready_contract(world, scan=upload())
+    storage = contract.scan.storage
+    folder = f"contracts/{contract.student_id}"
+    _save_then_fail(monkeypatch)
+    terms = services.ContractTerms(
+        status=ContractStatus.SIGNED,
+        signed_on=SIGNED_ON,
+        terminated_on=None,
+        comment="",
+        scan=upload("new.pdf"),
+    )
+    with pytest.raises(RuntimeError):
+        services.update_contract(contract, terms=terms, by=world["manager"])
+    assert storage.listdir(folder)[1] == ["signed.pdf"]
+    assert storage.exists(contract.scan.name)
+
+
+def test_a_failed_create_leaves_no_file(world, monkeypatch):
+    enrollment = world["enrol"](world["student"]())
+    _save_then_fail(monkeypatch)
+    with pytest.raises(RuntimeError):
+        services.create_contract(
+            enrollment.student, **_signed_kwargs(enrollment, upload("new.pdf")), by=None
+        )
+    storage = Contract._meta.get_field("scan").storage
+    folder = f"contracts/{enrollment.student_id}"
+    assert not storage.exists(folder) or storage.listdir(folder)[1] == []
+
+
+def test_scan_is_served_as_a_private_download(client, contract_with_scan):
+    """S8-06: attachment, no caching, no sniffing."""
+    client.force_login(contract_with_scan["manager"])
+    response = client.get(links.scan_url(contract_with_scan["contract"].pk))
+    assert response["Content-Disposition"].startswith("attachment")
+    assert "signed.pdf" in response["Content-Disposition"]
+    assert response["Cache-Control"] == "private, no-store"
+    assert response["X-Content-Type-Options"] == "nosniff"
+
+
+# --- review 08-1: states that do not fit together ---------------------------------------
+
+
+def test_formed_contract_drops_a_signing_date(world):
+    enrollment = world["enrol"](world["student"]())
+    contract = world["contract"](
+        enrollment.student, enrollment.contract_number, signed_on=SIGNED_ON
+    )
+    assert contract.status == ContractStatus.FORMED
+    assert contract.signed_on is None
+
+
+def test_signed_contract_drops_a_termination_date(world):
+    enrollment = world["enrol"](world["student"]())
+    contract = world["contract"](
+        enrollment.student,
+        enrollment.contract_number,
+        status=ContractStatus.SIGNED,
+        signed_on=SIGNED_ON,
+        terminated_on=D(2026, 10, 1),
+    )
+    assert contract.terminated_on is None
+    # Changing the status back to «formed» clears both dates.
+    terms = services.ContractTerms(ContractStatus.FORMED, SIGNED_ON, None, "", None)
+    changed = services.update_contract(contract, terms=terms, by=world["manager"])
+    assert (changed.signed_on, changed.terminated_on) == (None, None)
+
+
+def test_terminated_contract_keeps_both_dates(world):
+    enrollment = world["enrol"](world["student"]())
+    contract = world["contract"](
+        enrollment.student,
+        enrollment.contract_number,
+        status=ContractStatus.TERMINATED,
+        signed_on=SIGNED_ON,
+        terminated_on=D(2026, 10, 1),
+    )
+    assert (contract.signed_on, contract.terminated_on) == (SIGNED_ON, D(2026, 10, 1))
+
+
+def test_no_contract_for_an_archived_student(world):
+    enrollment = world["enrol"](world["student"]())
+    pupil = enrollment.student
+    pupil.archive(by=world["manager"])
+    with pytest.raises(ValidationError):
+        world["contract"](pupil, enrollment.contract_number)
+    assert not Contract.all_objects.exists()
+
+
+def test_number_must_be_on_an_active_enrollment(world):
+    enrollment = world["enrol"](world["student"](), "LS-55")
+    leave(enrollment, end_date=D(2026, 9, 10), left_reason="Ушёл", by=world["manager"])
+    with pytest.raises(ValidationError) as error:
+        world["contract"](enrollment.student, "LS-55")
+    assert "number" in error.value.message_dict
+
+
+def test_transferred_number_is_on_the_new_active_enrollment(world):
+    first = world["enrol"](world["student"](), "LS-56")
+    other = world["make_group"](start_time=T(14, 0))
+    transfer(first, other, start_date=D(2026, 9, 15), by=world["manager"])
+    assert world["contract"](first.student, "LS-56").number == "LS-56"
+
+
+# --- review 08-1: uploads through the forms, restoring, history policy ----------------------
+
+
+def test_forms_are_multipart(client, contract_with_scan):
+    client.force_login(contract_with_scan["manager"])
+    pupil, contract = contract_with_scan["pupil"], contract_with_scan["contract"]
+    for url in (links.create_url(pupil.pk, "LS-1"), links.update_url(contract.pk)):
+        assert 'enctype="multipart/form-data"' in client.get(url).content.decode()
+
+
+def test_create_form_uploads_a_scan(client, world):
+    enrollment = world["enrol"](world["student"](), "LS-401")
+    client.force_login(world["manager"])
+    response = client.post(
+        reverse("contracts:student_contract_create", args=[enrollment.student.pk]),
+        {
+            "number": "LS-401",
+            "status": ContractStatus.SIGNED,
+            "signed_on": "2026-09-05",
+            "scan": upload("paper.pdf"),
+        },
+    )
+    assert response.status_code == 302
+    contract = Contract.objects.get(number="LS-401")
+    assert contract.scan.name == f"contracts/{enrollment.student.pk}/paper.pdf"
+    assert contract.scan.read() == PDF
+
+
+def test_create_form_refuses_a_renamed_file(client, world):
+    enrollment = world["enrol"](world["student"](), "LS-402")
+    client.force_login(world["manager"])
+    response = client.post(
+        reverse("contracts:student_contract_create", args=[enrollment.student.pk]),
+        {
+            "number": "LS-402",
+            "status": ContractStatus.FORMED,
+            "scan": upload("evil.pdf", b"<html>"),
+        },
+    )
+    assert response.status_code == 200
+    assert response.context["form"].errors["scan"]
+    assert not Contract.objects.exists()
+
+
+def test_update_form_replaces_the_scan(client, world, django_capture_on_commit_callbacks):
+    _pupil, _enrollment, contract = ready_contract(world, scan=upload())
+    old = contract.scan.name
+    client.force_login(world["manager"])
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            links.update_url(contract.pk),
+            {
+                "status": ContractStatus.SIGNED,
+                "signed_on": "2026-09-05",
+                "scan": upload("second.pdf", PDF + b" v2"),
+            },
+        )
+    assert response.status_code == 302
+    changed = Contract.objects.get(pk=contract.pk)
+    assert changed.scan.name.endswith("second.pdf")
+    assert changed.scan.read() == PDF + b" v2"
+    assert not changed.scan.storage.exists(old)
+
+
+def test_update_form_without_a_file_keeps_the_scan(client, world):
+    _pupil, _enrollment, contract = ready_contract(world, scan=upload())
+    client.force_login(world["manager"])
+    client.post(
+        links.update_url(contract.pk),
+        {"status": ContractStatus.SIGNED, "signed_on": "2026-09-05", "comment": "x"},
+    )
+    changed = Contract.objects.get(pk=contract.pk)
+    assert changed.scan.name == contract.scan.name
+    assert changed.comment == "x"
+
+
+def test_restore_is_refused_when_a_live_contract_has_the_number(client, world):
+    enrollment = world["enrol"](world["student"](), "LS-403")
+    pupil = enrollment.student
+    first = world["contract"](pupil, "LS-403")
+    services.archive_contract(first, reason="Ошибка", by=world["manager"])
+    second = world["contract"](pupil, "LS-403")
+    with pytest.raises(ValidationError):
+        services.restore_contract(first, by=world["admin"])
+    client.force_login(world["admin"])
+    response = client.post(links.restore_url(first.pk))
+    assert response.status_code < 500
+    assert Contract.all_objects.get(pk=first.pk).is_archived
+    assert Contract.all_objects.get(pk=first.pk).archive_reason == "Ошибка"
+    assert Contract.objects.get(pk=second.pk)
+
+
+def test_history_policy_hides_only_contract_rows_from_a_teacher(world):
+    """The «hidden entirely» rule must not swallow groups or enrollments."""
+    withheld = history_withheld_fields(world["teacher"])
+    assert set(withheld) == {Contract}
+    assert _hidden_entirely(Contract, withheld[Contract]) is True
+    for model in (Group, Enrollment):
+        assert _hidden_entirely(model, withheld.get(model, frozenset())) is False
+    assert history_withheld_fields(world["manager"]) == {}

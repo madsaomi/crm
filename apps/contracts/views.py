@@ -62,18 +62,6 @@ class ContractFormView(ContractsSection, WriteRequiredMixin, FormView):
 
     template_name = "contracts/form.html"
 
-    def load(self) -> object:
-        """The student or the contract the form is about (404 before the form)."""
-        raise NotImplementedError
-
-    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
-        self.load()
-        return super().get(request, *args, **kwargs)
-
-    def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
-        self.load()
-        return super().post(request, *args, **kwargs)
-
     def fallback_url(self) -> str:
         raise NotImplementedError
 
@@ -95,9 +83,6 @@ class ContractCreateView(ContractFormView):
     @cached_property
     def student(self) -> Student:
         return get_object_or_404(Student.all_objects.all(), pk=self.kwargs["student_pk"])
-
-    def load(self) -> Student:
-        return self.student
 
     def get_initial(self) -> dict[str, Any]:
         return {
@@ -145,9 +130,6 @@ class ContractUpdateView(ContractFormView):
     def contract(self) -> Contract:
         return get_object_or_404(Contract.objects.select_related("student"), pk=self.kwargs["pk"])
 
-    def load(self) -> Contract:
-        return self.contract
-
     def get_form_kwargs(self) -> dict[str, Any]:
         return {**super().get_form_kwargs(), "instance": self.contract}
 
@@ -192,9 +174,6 @@ class ContractArchiveView(ContractFormView):
     @cached_property
     def contract(self) -> Contract:
         return get_object_or_404(Contract.objects.select_related("student"), pk=self.kwargs["pk"])
-
-    def load(self) -> Contract:
-        return self.contract
 
     def fallback_url(self) -> str:
         return self.contract.student.get_absolute_url()
@@ -257,4 +236,11 @@ class ContractScanView(ContractsSection, ReadRequiredMixin, View):
             scan = contract.scan.open("rb")
         except FileNotFoundError:
             raise Http404("No scan file") from None
-        return FileResponse(scan, filename=os.path.basename(contract.scan.name))
+        response = FileResponse(
+            scan, as_attachment=True, filename=os.path.basename(contract.scan.name)
+        )
+        # A private document: downloaded, never shown inline, never cached,
+        # never sniffed into another type.
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

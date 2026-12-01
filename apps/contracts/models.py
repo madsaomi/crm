@@ -31,10 +31,45 @@ SCAN_EXTENSIONS = ("pdf", "jpg", "jpeg", "png")
 MAX_SCAN_BYTES = 10 * 1024 * 1024
 
 
+# What a file of each allowed type starts with: the extension alone proves nothing.
+SCAN_SIGNATURES = {
+    "pdf": (b"%PDF-",),
+    "jpg": (b"\xff\xd8\xff",),
+    "jpeg": (b"\xff\xd8\xff",),
+    "png": (b"\x89PNG\r\n\x1a\n",),
+}
+
+
+def _is_new_upload(scan) -> bool:
+    """Whether ``scan`` is a file just uploaded, not one already stored.
+
+    A stored file is not touched by validation: it may be missing from the
+    disk, and it was checked when it was uploaded.
+    """
+    return bool(scan) and not getattr(scan, "_committed", True)
+
+
 def validate_scan_size(scan) -> None:
-    """Refuse a scan over ``MAX_SCAN_BYTES`` (10 MB): checked in the form and the model."""
-    if scan and scan.size > MAX_SCAN_BYTES:
+    """Refuse a new scan over ``MAX_SCAN_BYTES`` (10 MB): checked in the form and the model."""
+    if _is_new_upload(scan) and scan.size > MAX_SCAN_BYTES:
         raise ValidationError(_("The scan is larger than 10 MB."))
+
+
+def validate_scan_content(scan) -> None:
+    """Refuse a new scan whose first bytes do not match its extension (a PDF
+    starts with ``%PDF-``, a JPEG and a PNG with their own signatures)."""
+    if not _is_new_upload(scan):
+        return
+    extension = os.path.splitext(scan.name)[1].lower().lstrip(".")
+    signatures = SCAN_SIGNATURES.get(extension)
+    if signatures is None:  # the extension validator refuses it
+        return
+    file = scan.file
+    file.seek(0)
+    head = file.read(max(len(signature) for signature in signatures))
+    file.seek(0)
+    if not head.startswith(signatures):
+        raise ValidationError(_("The file is not what its extension says."))
 
 
 def contract_scan_path(instance: Contract, filename: str) -> str:
@@ -80,7 +115,11 @@ class Contract(ArchivedWithReason):
         _("scan"),
         upload_to=contract_scan_path,
         blank=True,
-        validators=[FileExtensionValidator(SCAN_EXTENSIONS), validate_scan_size],
+        validators=[
+            FileExtensionValidator(SCAN_EXTENSIONS),
+            validate_scan_size,
+            validate_scan_content,
+        ],
         help_text=_("A PDF, JPG or PNG file, up to 10 MB."),
     )
 
@@ -110,6 +149,12 @@ class Contract(ArchivedWithReason):
         super().clean()
         self.number = (self.number or "").strip().upper()
         self.comment = (self.comment or "").strip()
+        # A date that does not fit the status is dropped, not kept as a stale
+        # fact: only a signed (or later terminated) contract has a signing date.
+        if self.status == ContractStatus.FORMED:
+            self.signed_on = None
+        if self.status != ContractStatus.TERMINATED:
+            self.terminated_on = None
         errors: dict[str, str] = {}
         if self.status == ContractStatus.SIGNED and self.signed_on is None:
             errors["signed_on"] = gettext("Enter the date the contract was signed.")
