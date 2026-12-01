@@ -32,7 +32,7 @@ from apps.ui.views import (
 )
 
 from .forms import StaffCreateForm, StaffPasswordForm, StaffUpdateForm
-from .policy import can_change_access
+from .policy import STAFF_READ_ROLES, can_change_access
 
 
 class StaffSection(ScreenMixin):
@@ -44,6 +44,7 @@ class StaffSection(ScreenMixin):
     nav_template = REFERENCES_NAV
     nav_key = "staff"
     list_url_name = "staff:list"
+    read_roles = STAFF_READ_ROLES
 
 
 def _active_choices(user):

@@ -477,7 +477,8 @@ def test_read_roles_default_to_every_staff_role():
     from apps.staff.views import StaffListView
 
     assert set(BranchListView.read_roles) == set(Role)
-    assert set(StaffListView.read_roles) == set(Role)
+    # Staff narrow the default: teachers see no staff phones (user's decision).
+    assert set(StaffListView.read_roles) == set(Role) - {Role.TEACHER}
 
 
 @pytest.mark.django_db

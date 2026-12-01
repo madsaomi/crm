@@ -27,11 +27,15 @@ def branches():
     return Branch.objects.create(name="Saraev"), Branch.objects.create(name="Univer")
 
 
-def test_teacher_can_view_but_not_change_staff(client, make_user):
+def test_teacher_cannot_open_staff_screens(client, make_user):
+    """Teachers see no phones anywhere, staff phones included (user's decision)."""
     target = make_user("other", Role.MANAGER)
     client.force_login(make_user("teacher", Role.TEACHER))
 
-    assert client.get(reverse("staff:list")).status_code == 200
+    assert client.get(reverse("staff:list")).status_code == 403
+    rooms = client.get(reverse("catalog:room_list"))
+    assert rooms.status_code == 200
+    assert reverse("staff:list").encode() not in rooms.content
     assert client.get(reverse("staff:create")).status_code == 403
     assert client.get(reverse("staff:update", args=[target.pk])).status_code == 403
     assert client.get(reverse("staff:password", args=[target.pk])).status_code == 403
@@ -265,3 +269,11 @@ def test_staff_changes_are_in_history(client, admin, make_user):
     client.post(reverse("staff:deactivate", args=[target.pk]))
 
     assert target.history.first().history_user == admin
+
+
+@pytest.mark.parametrize("role", [Role.MANAGER, Role.SUPPORTER])
+def test_other_roles_still_read_staff(client, make_user, role):
+    client.force_login(make_user("reader", role))
+    assert client.get(reverse("staff:list")).status_code == 200
+    rooms = client.get(reverse("catalog:room_list"))
+    assert reverse("staff:list").encode() in rooms.content

@@ -13,7 +13,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.core.exceptions import ValidationError
 from django.db.models import Model, QuerySet
+from django.utils.translation import gettext as _
 
 from apps.accounts.roles import Role, can_act_as, can_handle_money, user_role
 from apps.students.models import Student
@@ -90,3 +92,22 @@ def history_withheld_fields(user: AbstractBaseUser) -> dict[type[Model], frozens
     if not can_see_contracts(user):
         withheld[Enrollment] = CONTRACT_FIELDS
     return withheld
+
+
+def refuse_archiving_enrolled_student(student: Student) -> None:
+    """A student who still studies in a group is not archived (user's decision,
+    2026-12-01): the seat and the monthly charges would go on. Registered with
+    ``students.archiving.register_archive_guard``; the caller holds the
+    student's lock, which enrolling takes too."""
+    groups = [
+        str(enrollment.group)
+        for enrollment in Enrollment.objects.active()
+        .filter(student_id=student.pk)
+        .select_related("group")
+        .order_by("pk")
+    ]
+    if groups:
+        raise ValidationError(
+            _("the student still studies in %(groups)s. Record leaving or a transfer first.")
+            % {"groups": ", ".join(f"«{name}»" for name in groups)}
+        )
