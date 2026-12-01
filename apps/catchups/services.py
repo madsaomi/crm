@@ -322,8 +322,7 @@ def _check_occupancy(
     rule, so it is not checked here (the shared rules are single-day). The
     room rules are the shared ones of ``apps.groups.occupancy`` (groups and
     bookings), plus the other live catch-ups in the room; the supporter may
-    not run two catch-ups at once. ASSUMPTION(Q-12) does not apply here: the
-    catch-up is refused, not warned. ``exclude_pk`` keeps the catch-up being
+    not run two catch-ups at once. ``exclude_pk`` keeps the catch-up being
     edited out of its own overlap check.
     """
     if date < today:

@@ -138,6 +138,29 @@ def bookings_clashing_with_booking(
     return list(others)
 
 
+def teacher_groups_clashing_with_booking(
+    booking: RoomBooking, teacher_id: int, *, today: datetime.date
+) -> list[Group]:
+    """Other groups of ``teacher_id`` that run on ``booking``'s date, meeting
+    that weekday, at an overlapping time; none for a booking in the past.
+
+    The teacher's own weekly schedule, for a one-off move of a lesson: a group
+    the teacher leads at this time occupies the teacher even though the room
+    may be free (Q-12). A specific lesson of that group cancelled on the day
+    is handled by the caller, which knows the ``Lesson`` rows.
+    """
+    if not _booking_books_time(booking, today=today):
+        return []
+    groups = (
+        Group.objects.running_on(booking.date)
+        .filter(teacher_id=teacher_id)
+        .meeting_on_any(1 << booking.date.weekday())
+        .select_related("teacher", "level")
+        .order_by("start_time", "pk")
+    )
+    return [group for group in groups if _overlap(booking, group)]
+
+
 # --- helpers -----------------------------------------------------------------
 
 

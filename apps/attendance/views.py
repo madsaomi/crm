@@ -469,13 +469,6 @@ class RescheduleLessonView(LessonScreen, VersionedFormMixin, FormView):
             % {"date": day, "new": f"{moved.effective_date:%d.%m.%Y} {moved.effective_time:%H:%M}"},
         )
         _removed_marks_message(self.request, change.removed_marks)
-        # ASSUMPTION(Q-12): a room taken at the new time is a warning, not a refusal.
-        clashes = services.room_clashes(moved)
-        if clashes:
-            messages.warning(
-                self.request,
-                _("The room is taken at the new time: %(who)s.") % {"who": "; ".join(clashes)},
-            )
         return HttpResponseRedirect(self.get_success_url())
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
