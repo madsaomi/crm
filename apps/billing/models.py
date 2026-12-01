@@ -18,7 +18,7 @@ from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
 from apps.attendance.billing import BILLABLE_LESSONS_PER_MONTH
-from apps.core.models import AuditedModel, unique_among_not_archived
+from apps.core.models import ArchivedWithReason, AuditedModel, unique_among_not_archived
 from apps.core.money import format_sum
 from apps.groups.models import Enrollment
 from apps.students.models import Student
@@ -132,20 +132,6 @@ class Discount(AuditedModel):
             errors["reason"] = gettext("Say why the discount is given.")
         if errors:
             raise ValidationError(errors)
-
-
-class ArchivedWithReason(AuditedModel):
-    """A money row cancelled with a reason (S7-OOD-13): archiving and restoring
-    save ``archive_reason`` with the archive state, in one history row
-    (``services.archive_charge`` / ``archive_payment`` and the restores)."""
-
-    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
-
-    class Meta(AuditedModel.Meta):
-        abstract = True
-
-    def _archive_update_fields(self) -> list[str]:
-        return [*super()._archive_update_fields(), "archive_reason"]
 
 
 class Charge(ArchivedWithReason):

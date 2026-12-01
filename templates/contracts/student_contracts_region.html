@@ -1,0 +1,61 @@
+{% load i18n %}
+{# The «Contracts» region of the student card, registered by apps.contracts (administrators and managers only). Params: region.contracts (apps.contracts.tables.StudentContracts), can_change, next. #}
+<section id="student-contracts" class="card card-padded" aria-labelledby="student-contracts-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="student-contracts-title" class="text-lg font-semibold">{% translate "Contracts" %}</h2>
+  </div>
+
+  {% if region.contracts.missing %}
+    <div class="mt-3 space-y-2">
+      <p class="text-sm text-muted">{% translate "Enrollment numbers without a contract:" %}</p>
+      {% for item in region.contracts.missing %}
+        <p class="flex flex-wrap items-center gap-2 text-sm">
+          <span class="badge tabular-nums">{{ item.number }}</span>
+          <a href="{{ item.url }}" class="btn btn-sm">{% translate "Draw up a contract" %}</a>
+        </p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if region.contracts.rows %}
+    <div class="sheet-boxed mt-3">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Number" %}</th>
+            <th scope="col">{% translate "Status" %}</th>
+            <th scope="col">{% translate "Signed on" %}</th>
+            <th scope="col">{% translate "Scan" %}</th>
+            {% if region.contracts.has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in region.contracts.rows %}
+            {% with contract=row.contract %}
+            <tr class="{% if contract.is_archived %}text-muted{% endif %}">
+              <td class="whitespace-nowrap tabular-nums">
+                {{ contract.number }}
+                {% if contract.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}
+              </td>
+              <td>
+                <span class="badge{% if contract.status == 'terminated' %} badge-alert{% endif %}">{{ contract.get_status_display }}</span>
+                {% if contract.is_archived and contract.archive_reason %}<div class="text-xs">{{ contract.archive_reason }}</div>{% endif %}
+                {% if contract.comment %}<div class="text-xs text-muted">{{ contract.comment }}</div>{% endif %}
+              </td>
+              <td class="whitespace-nowrap tabular-nums">{{ contract.signed_on|date:"d.m.Y"|default:"—" }}</td>
+              <td>
+                {% if row.scan_url %}<a href="{{ row.scan_url }}" class="link">{% translate "Scan" %}</a>{% else %}—{% endif %}
+              </td>
+              {% if region.contracts.has_actions %}
+                <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+              {% endif %}
+            </tr>
+            {% endwith %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">{% translate "No contracts yet." %}</p>
+  {% endif %}
+</section>

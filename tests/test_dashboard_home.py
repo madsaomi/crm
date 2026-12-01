@@ -219,9 +219,11 @@ def test_month_not_flagged_for_a_course_outside_the_month(world):
     assert not row_of(world, earlier).month_unopened
 
 
-def test_unsigned_contracts_wait_for_task_08(world):
+def test_unsigned_contracts_count_enrollments_without_a_signed_contract(world):
     grp = world["group"]()
-    assert row_of(world, grp).unsigned_contracts is None
+    assert row_of(world, grp).unsigned_contracts == 0
+    world["enrol"](grp)
+    assert row_of(world, grp).unsigned_contracts == 1
 
 
 # --- who sees which groups ----------------------------------------------------------
@@ -437,8 +439,9 @@ def test_empty_state_texts_S7b_03(client, world):
     assert "Вы не ведёте" not in content
 
 
-def test_contracts_column_says_it_is_not_counted_yet_S7b_06(client, world):
-    world["group"]()
+def test_contracts_column_counts_unsigned_enrollments_S7b_06(client, world):
+    world["enrol"](world["group"]())
     client.force_login(world["manager"])
     content = client.get(reverse("dashboard:home")).content.decode()
-    assert "Появится с договорами" in content
+    assert "Договоры без подписи" in content
+    assert "Появится с договорами" not in content

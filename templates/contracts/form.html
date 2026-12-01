@@ -1,0 +1,10 @@
+{% extends "ui/form.html" %}
+{% load i18n %}
+{# A contract form (apps.contracts.views.ContractFormView): ui/form.html with what the form is about (intro). #}
+{% block form_intro %}
+  {% if intro %}
+    <div class="mb-4 space-y-1">
+      {% for line in intro %}<p class="text-sm text-muted">{{ line }}</p>{% endfor %}
+    </div>
+  {% endif %}
+{% endblock %}

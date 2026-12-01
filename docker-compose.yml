@@ -27,6 +27,8 @@ services:
       - .:/app
       # Hide the host's (Windows) virtualenv; the container uses /opt/venv.
       - /app/.venv
+      # Contracts scans and other uploads (not in git); served only by a view.
+      - media:/app/media
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -35,3 +37,4 @@ services:
 
 volumes:
   pgdata:
+  media:
