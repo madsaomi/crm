@@ -3340,3 +3340,12 @@ msgstr "Дата расторжения"
 #: templates/contracts/detail.html
 msgid "Reason for cancelling"
 msgstr "Причина отмены"
+
+#: apps/catchups/timetable.py
+msgid "Occupied"
+msgstr "Занято"
+
+#: apps/catchups/timetable.py
+#, python-format
+msgid "Catch-up: %(student)s"
+msgstr "Отработка: %(student)s"

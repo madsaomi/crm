@@ -708,6 +708,52 @@ def test_live_catchup_fragments(world, client):
     assert record_version(catchup) in fragment(student.get_absolute_url(), "student-catchups")
 
 
+@pytest.mark.parametrize("mode,layout", [("day", "rooms"), ("set", "times")])
+def test_schedule_shows_planned_catchups_and_hides_student_from_teacher(
+    world, client, mode, layout
+):
+    monday = D(2026, 9, 7)
+    catchup = schedule(world, date=monday)
+    tuesday = schedule(world, date=monday + datetime.timedelta(days=1), student=world["behind"])
+    archived = schedule(world, date=monday, start_time=T(16, 0))
+    done = schedule(world, date=monday, start_time=T(17, 0))
+    services.archive_catchup(archived, by=world["admin"])
+    services.mark_catchup(done, status=CatchUpStatus.DONE, by=world["supporter"])
+    day = monday if mode == "day" else tuesday.date
+    path = reverse("schedule:grid") + f"?date={day}&mode={mode}&days=mwf&layout={layout}"
+
+    client.force_login(world["manager"])
+    page = client.get(path)
+    student_url = f"{catchup.student.get_absolute_url()}#student-catchups"
+    assert f'href="{student_url}"' in page.content.decode()
+    assert "Отработка: Иванов Т." in page.content.decode()
+    assert "15:00–16:00" in page.content.decode()
+    assert page.content.decode().count('class="grid-block tint-catchup"') == 1
+
+    client.force_login(world["teacher"])
+    body = client.get(path).content.decode()
+    assert "Занято" in body
+    assert "Иванов" not in body
+    assert student_url not in body
+    assert 'class="grid-block tint-catchup"' in body
+
+
+def test_schedule_query_count_does_not_grow_with_catchups(world, client):
+    date = D(2026, 9, 7)
+    path = reverse("schedule:grid") + f"?date={date}&mode=day"
+    schedule(world, date=date)
+    client.force_login(world["manager"])
+    assert client.get(path).status_code == 200  # Initialize the saved layout in the session.
+    with CaptureQueriesContext(connection) as one:
+        assert client.get(path).status_code == 200
+    for hour in range(16, 20):
+        schedule(world, date=date, start_time=T(hour, 0))
+    with CaptureQueriesContext(connection) as several:
+        page = client.get(path)
+        assert page.content.decode().count('class="grid-block tint-catchup"') == 5
+    assert len(one) == len(several)
+
+
 def test_catchup_and_absence_publish_only_on_commit(
     world, monkeypatch, django_capture_on_commit_callbacks
 ):

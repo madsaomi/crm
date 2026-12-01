@@ -1,0 +1,8 @@
+<div class="grid-block tint-catchup">
+  {% if block.url %}
+    <a href="{{ block.url }}" class="link">{{ block.label }}</a>
+  {% else %}
+    <span class="font-medium">{{ block.label }}</span>
+  {% endif %}
+  <div>{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
+</div>
