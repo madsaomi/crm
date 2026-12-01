@@ -4,6 +4,7 @@
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title add_url=book_url add_label=book_label %}
+{% include "ui/presence.html" %}
 {% include "components/messages.html" %}
 
 <form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">

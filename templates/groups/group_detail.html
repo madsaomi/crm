@@ -1,44 +1,10 @@
 {% extends "ui/detail.html" %}
 {% load i18n %}
 {% block card_main %}
-<section class="card card-padded" aria-labelledby="details-title">
-  <h2 id="details-title" class="text-lg font-semibold">{% translate "Details" %}</h2>
-  <dl class="mt-4 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-    <dt class="text-muted">{% translate "Teacher" %}</dt>
-    <dd class="flex items-center gap-2 sm:col-span-2">{% include "components/avatar.html" with person=group.teacher size="sm" %}{{ group.teacher }}</dd>
-    <dt class="text-muted">{% translate "Direction and level" %}</dt>
-    <dd class="sm:col-span-2">{{ group.level }}</dd>
-    <dt class="text-muted">{% translate "Branch · room" %}</dt>
-    <dd class="sm:col-span-2">{{ group.room }}</dd>
-    <dt class="text-muted">{% translate "Days and time" %}</dt>
-    <dd class="sm:col-span-2">{{ group.days_label }}, {{ group.start_time|time:"H:i" }}–{{ group.end_time|time:"H:i" }}</dd>
-    <dt class="text-muted">{% translate "Course dates" %}</dt>
-    <dd class="sm:col-span-2">{{ group.start_date|date:"d.m.Y" }} – {{ group.end_date|date:"d.m.Y"|default:"…" }}</dd>
-    {% if show_price %}
-      <dt class="text-muted">{% translate "Price per month" %}</dt>
-      <dd class="sm:col-span-2">{{ group.monthly_price_display }}</dd>
-    {% endif %}
-    <dt class="text-muted">{% translate "Students / seats" %}</dt>
-    <dd class="sm:col-span-2">{% include "components/seat_bar.html" with count=group.enrolled_count capacity=group.capacity is_full=is_full %}</dd>
-    <dt class="text-muted">{% translate "Responsible manager" %}</dt>
-    <dd class="sm:col-span-2">{{ group.responsible_manager|default:"—" }}</dd>
-    <dt class="text-muted">{% translate "Textbook" %}</dt>
-    <dd class="sm:col-span-2">{{ group.textbook|default:"—" }}</dd>
-    <dt class="text-muted">{% translate "Status" %}</dt>
-    <dd class="sm:col-span-2">{{ group.get_status_display }}</dd>
-    <dt class="text-muted">{% translate "Note" %}</dt>
-    <dd class="whitespace-pre-line sm:col-span-2">{{ group.note|default:"—" }}</dd>
-  </dl>
-</section>
+{% include "groups/group_details_fragment.html" %}
 {% endblock %}
 {% block card_aside %}
-<section id="group-students" class="card card-padded" aria-labelledby="students-title">
-  <div class="flex flex-wrap items-center justify-between gap-4">
-    <h2 id="students-title" class="text-lg font-semibold">{% translate "Students of the group" %}</h2>
-    {% if enroll_url %}<a href="{{ enroll_url }}" class="btn btn-primary btn-sm">{% translate "Enroll" %}</a>{% endif %}
-  </div>
-  {% include "groups/enrollments_table.html" with table=enrollments %}
-</section>
+{% include "groups/group_students_fragment.html" %}
 {% endblock %}
 {% block card_below %}
 <div class="mt-6">

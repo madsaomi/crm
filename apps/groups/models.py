@@ -497,6 +497,9 @@ class Enrollment(AuditedModel):
         # (and by the history's bulk load), so this costs no extra queries there.
         return f"{self.student} · {self.group}"
 
+    def get_absolute_url(self) -> str:
+        return reverse("groups:group_enrollment_detail", args=[self.group_id, self.pk])
+
     @property
     def is_active(self) -> bool:
         return self.status == EnrollmentStatus.ACTIVE

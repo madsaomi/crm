@@ -29,6 +29,11 @@ urlpatterns = [
     *comment_urls("groups", host_view=views.GroupDetailView),
     path("groups/<int:pk>/enroll/", views.EnrollView.as_view(), name="group_enroll"),
     path(
+        "groups/<int:pk>/enrollments/<int:enrollment_pk>/",
+        views.EnrollmentDetailView.as_view(),
+        name="group_enrollment_detail",
+    ),
+    path(
         "groups/<int:pk>/enrollments/<int:enrollment_pk>/transfer/",
         views.TransferView.as_view(),
         name="group_enrollment_transfer",

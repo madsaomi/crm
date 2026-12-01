@@ -19,6 +19,7 @@ from apps.attendance.card_regions import group_attendance_region, student_attend
 from apps.attendance.models import Attendance, AttendanceStatus, Lesson, LessonStatus
 from apps.catalog.models import Branch, Direction, Level, Room
 from apps.core.money import format_sum
+from apps.core.versions import record_version
 from apps.groups.models import Group, RoomBooking
 from apps.groups.services import enroll, leave, save_group
 from apps.groups.weekdays import MWF
@@ -418,7 +419,10 @@ def _request(client, world, september, action):
     if action == "reschedule_get":
         return client.get(url("reschedule", lesson.pk))
     if action == "reschedule_post":
-        return client.post(url("reschedule", lesson.pk), {"rescheduled_to_date": "2026-09-03"})
+        return client.post(
+            url("reschedule", lesson.pk),
+            {"rescheduled_to_date": "2026-09-03", "record_version": record_version(lesson)},
+        )
     if action == "replan":
         cancelled = september[1]
         services.cancel_lesson(cancelled, by=world["manager"])
@@ -545,7 +549,11 @@ def test_reschedule_form_errors_land_on_model_fields(client, world, september):
     lesson = september[0]
     response = client.post(
         url("reschedule", lesson.pk),
-        {"rescheduled_to_date": lesson.date.isoformat(), "rescheduled_to_time": "09:00"},
+        {
+            "rescheduled_to_date": lesson.date.isoformat(),
+            "rescheduled_to_time": "09:00",
+            "record_version": record_version(lesson),
+        },
     )
     assert response.status_code == 200
     assert "rescheduled_to_date" in response.context["form"].errors
@@ -950,7 +958,9 @@ def test_lesson_changes_report_removed_marks(client, world, september, late):
     services.set_attendance(lesson, late, status=AttendanceStatus.PRESENT, by=world["admin"])
     client.force_login(world["manager"])
     response = client.post(
-        url("reschedule", lesson.pk), {"rescheduled_to_date": "2026-09-12"}, follow=True
+        url("reschedule", lesson.pk),
+        {"rescheduled_to_date": "2026-09-12", "record_version": record_version(lesson)},
+        follow=True,
     )
     texts = [str(message) for message in response.context["messages"]]
     assert any("Снято отметок: 1" in text for text in texts), texts
@@ -1003,7 +1013,9 @@ def test_moving_into_a_booked_room_warns(client, world):
     )
     client.force_login(world["manager"])
     response = client.post(
-        url("reschedule", march[1].pk), {"rescheduled_to_date": "2030-03-05"}, follow=True
+        url("reschedule", march[1].pk),
+        {"rescheduled_to_date": "2030-03-05", "record_version": record_version(march[1])},
+        follow=True,
     )
     texts = [str(message) for message in response.context["messages"]]
     assert any("Экзамен" in text for text in texts), texts

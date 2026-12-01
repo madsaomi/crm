@@ -1,0 +1,93 @@
+{% load i18n ui %}
+<div id="attendance-sheet" data-realtime-edit="attendance"
+     {% include "ui/live_attrs.html" with fragment="attendance-sheet" topic=realtime_topic other_topic=group_topic %}>
+{% include "ui/live_notice.html" %}
+{% if lessons and rows %}
+  <div class="card sheet-frame">
+    <table class="sheet sheet-sticky-col">
+      <thead>
+        <tr>
+          <th scope="col" class="min-w-48">{% translate "Student" %}</th>
+          {% for column in columns %}
+            {% with lesson=column.lesson %}
+              <th scope="col" class="px-1.5 text-center align-top">
+                <div class="flex items-start justify-center gap-0.5">
+                  <div>
+                    <div class="font-medium tabular-nums">{{ lesson.effective_date|date:"d.m" }}</div>
+                    <div class="text-xs font-normal text-muted">{{ lesson.effective_date|date:"D" }}</div>
+                  </div>
+                  {% if column.actions %}
+                    <div x-data="popupMenu()" x-bind="root">
+                      <button type="button" id="lesson-{{ lesson.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="btn btn-sm btn-icon btn-ghost"
+                              aria-label="{% blocktranslate with date=lesson.effective_date|date:'d.m' %}Actions for lesson {{ date }}{% endblocktranslate %}">{% icon "dots" %}</button>
+                      <div id="lesson-{{ lesson.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="lesson-{{ lesson.pk }}-trigger" class="menu font-normal">
+                        {% for action in column.actions %}
+                          {% if action.method == "get" %}
+                            <a role="menuitem" tabindex="-1" class="menu-item" href="{{ action.url }}?next={{ current_url|urlencode }}">{{ action.label }}</a>
+                          {% else %}
+                            <form method="post" action="{{ action.url }}">
+                              {% csrf_token %}
+                              <input type="hidden" name="next" value="{{ current_url }}">
+                              <button type="submit" role="menuitem" tabindex="-1" class="menu-item{% if action.danger %} menu-item-danger{% endif %}">{{ action.label }}</button>
+                            </form>
+                          {% endif %}
+                        {% endfor %}
+                      </div>
+                    </div>
+                  {% endif %}
+                </div>
+                {% if lesson.status == "cancelled" %}
+                  <div class="mt-1"><span class="badge badge-alert">{% translate "Cancelled" %}</span></div>
+                {% elif lesson.status == "rescheduled" %}
+                  <div class="mt-1">
+                    <span class="badge" title="{% translate 'Rescheduled' %}">
+                      {% blocktranslate with date=lesson.date|date:"d.m" %}from {{ date }}{% endblocktranslate %}{% if lesson.rescheduled_to_time %}, {{ lesson.rescheduled_to_time|time:"H:i" }}{% endif %}
+                    </span>
+                  </div>
+                {% endif %}
+                {% if show_billing and not lesson.is_billable and lesson.status != "cancelled" %}
+                  <div class="mt-1 text-xs font-normal text-muted">{% translate "Extra" %}</div>
+                {% endif %}
+              </th>
+            {% endwith %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row" class="font-medium whitespace-nowrap">
+              {% if row.student_url %}
+                <a href="{{ row.student_url }}" class="link">{{ row.student }}</a>
+              {% else %}
+                {{ row.student }}
+              {% endif %}
+              {% if not row.enrollment.is_active %}
+                <span class="ml-1 badge">{{ row.enrollment.get_status_display }}</span>
+              {% endif %}
+            </th>
+            {% for cell in row.cells %}
+              {% include "attendance/_cell.html" with lesson=cell.lesson enrollment=cell.enrollment mark=cell.mark status=cell.status markable=cell.markable clearable=cell.clearable off=cell.off student_name=cell.student_name cell_id=cell.cell_id %}
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif not lessons %}
+  <div class="card card-padded">
+    <p class="text-sm text-muted">{% translate "No lessons have been opened for this month yet." %}</p>
+    {% if can_manage %}
+      <form method="post" action="{{ open_month_url }}" class="mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="billing_month" value="{{ month|date:'Y-m' }}">
+        <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>
+      </form>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="card card-padded">
+    <p class="text-sm text-muted">{% translate "There are no enrolled students in this group yet." %}</p>
+  </div>
+{% endif %}
+</div>

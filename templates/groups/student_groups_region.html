@@ -1,6 +1,8 @@
 {% load i18n %}
 {# The «Groups» region of the student card, registered by apps.groups (apps.ui.card_regions). Param: region.table. #}
-<section id="student-groups" class="card card-padded" aria-labelledby="student-groups-title">
+<section id="student-groups" class="card card-padded" aria-labelledby="student-groups-title"
+         {% include "ui/live_attrs.html" with fragment="student-groups" topic=realtime_topic %}>
+  {% include "ui/live_notice.html" %}
   <h2 id="student-groups-title" class="text-lg font-semibold">{% translate "Groups" %}</h2>
   {% include "groups/enrollments_table.html" with table=region.table %}
 </section>

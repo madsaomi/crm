@@ -13,7 +13,9 @@ class AttendanceConfig(AppConfig):
         from apps.ui.card_regions import CardRegion, register_card_region
 
         from .card_regions import group_attendance_region, student_attendance_region
+        from .realtime import register
 
+        register()
         register_card_region(
             CardRegion(
                 key="attendance",

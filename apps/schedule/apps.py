@@ -10,10 +10,12 @@ class ScheduleConfig(AppConfig):
     verbose_name = _("Schedule")
 
     def ready(self) -> None:
+        from apps.realtime.topics import register_topic_access
         from apps.ui.navigation import HeaderLink, register_header_link
 
-        from .views import GridSection
+        from .views import SCHEDULE_TOPIC, GridSection, schedule_topic_access
 
+        register_topic_access(SCHEDULE_TOPIC, schedule_topic_access)
         register_header_link(
             HeaderLink(
                 key=GridSection.section_key,

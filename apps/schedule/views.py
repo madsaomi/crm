@@ -24,6 +24,7 @@ from apps.catalog.models import Branch
 from apps.groups import services
 from apps.groups.models import RoomBooking
 from apps.groups.policy import is_teacher
+from apps.realtime.topics import topic_for_page
 from apps.ui.listing import Column, ListFilter
 from apps.ui.views import (
     ArchivableDetailView,
@@ -43,6 +44,7 @@ from .links import booking_url
 from .selection import ScheduleSelection
 
 SCHEDULE_READ_ROLES = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
+SCHEDULE_TOPIC = topic_for_page("/schedule/")
 LAYOUT_SESSION_KEY = "schedule_layout"
 LAYOUT_LABELS = {
     Layout.ROOMS_AS_COLUMNS: _("Rooms across"),
@@ -61,6 +63,10 @@ class GridSection(SectionAccessMixin, ScheduleScreen):
     read_roles = SCHEDULE_READ_ROLES
     list_url_name = "schedule:grid"
     nav_key = "grid"
+
+
+def schedule_topic_access(user, key):
+    return GridSection().can_read(user)
 
 
 class BookingSection(SectionAccessMixin, ScheduleScreen):
@@ -123,6 +129,7 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
         today = timezone.localdate()
         context.update(
             page_title=_("Schedule"),
+            realtime_topic=SCHEDULE_TOPIC,
             selection=selection,
             branches=branches,
             rooms=table.rooms,

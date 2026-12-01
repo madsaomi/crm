@@ -50,12 +50,14 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.versions import EditVersion
 from apps.groups import occupancy
 from apps.groups.models import Enrollment, Group, RoomBooking
 from apps.groups.weekdays import from_mask
 
 from .billing import assign_billability
 from .models import Attendance, AttendanceStatus, Lesson, LessonStatus, enrollment_covers
+from .realtime import attendance_changed
 
 Actor = AbstractBaseUser | None
 
@@ -132,6 +134,8 @@ def open_month(group: Group, *, year: int, month: int, by: Actor) -> list[Lesson
         for lesson in month_lessons:
             if lesson in changed:
                 lesson.save_as(by)
+        if created or changed:
+            attendance_changed(group.pk, by=by)
     return created
 
 
@@ -146,6 +150,7 @@ def cancel_lesson(lesson: Lesson, *, by: Actor) -> LessonChange:
         _save_with_month(locked, month_lessons, by)
         marks = Attendance.objects.select_for_update().filter(lesson=locked).order_by("pk")
         removed = sum(mark.archive(by=by) for mark in marks)
+        attendance_changed(locked.group_id, by=by)
     return LessonChange(locked, removed)
 
 
@@ -155,6 +160,7 @@ def reschedule_lesson(
     rescheduled_to_date: datetime.date,
     rescheduled_to_time: datetime.time | None = None,
     by: Actor,
+    version: EditVersion | None = None,
 ) -> LessonChange:
     """Move ``lesson`` to another day (and time). It stays in its billing month.
 
@@ -165,12 +171,15 @@ def reschedule_lesson(
     """
     with transaction.atomic():
         locked, month_lessons = _lock_lesson_with_month(lesson)
+        if version is not None:
+            version.check(locked)
         _transition(locked, LessonStatus.RESCHEDULED)
         locked.rescheduled_to_date = rescheduled_to_date
         locked.rescheduled_to_time = rescheduled_to_time
         _ensure_day_free(locked)
         _save_with_month(locked, month_lessons, by)
         removed = _archive_uncovered_marks(locked, by)
+        attendance_changed(locked.group_id, by=by)
     return LessonChange(locked, removed)
 
 
@@ -189,6 +198,7 @@ def replan_lesson(lesson: Lesson, *, by: Actor) -> LessonChange:
         _ensure_day_free(locked)
         _save_with_month(locked, month_lessons, by)
         removed = _archive_uncovered_marks(locked, by)
+        attendance_changed(locked.group_id, by=by)
     return LessonChange(locked, removed)
 
 
@@ -248,6 +258,7 @@ def set_attendance(
         if status is None:
             if mark is not None:
                 mark.archive(by=by)
+                attendance_changed(locked_lesson.group_id, by=by)
             return None
         if not enrollment_covers(locked_enrollment, locked_lesson.effective_date):
             raise ValidationError(
@@ -261,6 +272,7 @@ def set_attendance(
             mark.status = status
         mark.full_clean()
         mark.save_as(by)
+        attendance_changed(locked_lesson.group_id, by=by)
     return mark
 
 
