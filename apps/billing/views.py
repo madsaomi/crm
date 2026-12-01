@@ -30,14 +30,18 @@ from django.utils.translation import gettext_lazy
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
+from apps.attendance.realtime import attendance_topic
 from apps.catalog.choices import branch_choices
 from apps.core.money import format_sum
 from apps.core.months import shift_month
+from apps.core.versions import EditVersion
 from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
+from apps.realtime.topics import topic_for
 from apps.students.models import Student
 from apps.ui.forms import add_validation_error
 from apps.ui.listing import Column, ListFilter
+from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     FilteredListView,
     ReadRequiredMixin,
@@ -62,6 +66,7 @@ from .forms import (
 )
 from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
 from .policy import MONEY_ROLES, RESTORE_ROLES
+from .realtime import debtors_topic, money_topic
 from .tables import group_charges_table
 
 
@@ -124,6 +129,7 @@ class GroupChargesView(GroupScreen, ReadRequiredMixin, TemplateView):
     """The charges of one group and month (``?month=YYYY-MM``, default: this month)."""
 
     template_name = "billing/group_charges.html"
+    live_fragments = {"group-charges": "billing/group_charges_fragment.html"}
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         self.group = self.scoped_group(kwargs["pk"])
@@ -144,6 +150,9 @@ class GroupChargesView(GroupScreen, ReadRequiredMixin, TemplateView):
         previous, following = shift_month(month, -1), shift_month(month, 1)
         context.update(
             page_title=_("Charges: %(group)s") % {"group": group},
+            money_topic=money_topic(group),
+            group_topic=topic_for(group),
+            attendance_topic=attendance_topic(group),
             group=group,
             table=group_charges_table(group, month, can_change=can_change),
             can_charge=can_change and not group.is_archived,
@@ -289,17 +298,21 @@ class BillingFormView(BillingSection, WriteRequiredMixin, FormView):
         return context
 
 
-class ChargeFormView(BillingFormView):
+class ChargeFormView(VersionedFormMixin, BillingFormView):
     """A form about one charge of a group the reader may see (not cancelled)."""
 
     @cached_property
     def charge(self) -> Charge:
-        charges = Charge.objects.filter(
+        manager = Charge.all_objects if self.request.method == "POST" else Charge.objects
+        charges = manager.filter(
             enrollment__group__in=_visible_groups(self.request.user)
         ).select_related(
             "enrollment__student", "enrollment__group__teacher", "enrollment__group__level"
         )
         return get_object_or_404(charges, pk=self.kwargs["pk"])
+
+    def get_edit_record(self, form):
+        return self.charge
 
     def load(self) -> Charge:
         return self.charge
@@ -342,6 +355,7 @@ class RecalculateChargeView(ChargeFormView):
                 amount=form.new_amount(),
                 reason=form.cleaned_data["reason"],
                 by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -376,7 +390,10 @@ class ArchiveChargeView(ChargeFormView):
     def form_valid(self, form: ArchiveForm) -> HttpResponse:
         try:
             cancelled = services.archive_charge(
-                self.charge, reason=form.cleaned_data["archive_reason"], by=self.request.user
+                self.charge,
+                reason=form.cleaned_data["archive_reason"],
+                by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -422,10 +439,14 @@ class ArchiveChargeView(ChargeFormView):
         return context
 
 
-class DiscountView(EnrollmentScreen, BillingFormView):
+class DiscountView(VersionedFormMixin, EnrollmentScreen, BillingFormView):
     """Set (or change) the one discount of an enrollment."""
 
     form_class = DiscountForm
+    version_missing_record = True
+
+    def get_edit_record(self, form):
+        return self.discount
 
     def load(self) -> Enrollment:
         return self.enrollment
@@ -458,6 +479,7 @@ class DiscountView(EnrollmentScreen, BillingFormView):
                 fixed_price=data["fixed_price"],
                 reason=data["reason"],
                 by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -533,14 +555,18 @@ class PaymentCreateView(BillingFormView):
         return context
 
 
-class ArchivePaymentView(BillingFormView):
+class ArchivePaymentView(VersionedFormMixin, BillingFormView):
     """Cancel a payment entered by mistake, with a reason (S7-API-01)."""
 
     form_class = ArchiveForm
 
     @cached_property
     def payment(self) -> Payment:
-        return get_object_or_404(Payment.objects.select_related("student"), pk=self.kwargs["pk"])
+        payments = Payment.all_objects if self.request.method == "POST" else Payment.objects
+        return get_object_or_404(payments.select_related("student"), pk=self.kwargs["pk"])
+
+    def get_edit_record(self, form):
+        return self.payment
 
     def load(self) -> Payment:
         return self.payment
@@ -551,7 +577,10 @@ class ArchivePaymentView(BillingFormView):
     def form_valid(self, form: ArchiveForm) -> HttpResponse:
         try:
             services.archive_payment(
-                self.payment, reason=form.cleaned_data["archive_reason"], by=self.request.user
+                self.payment,
+                reason=form.cleaned_data["archive_reason"],
+                by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -641,6 +670,7 @@ class DebtorListView(BillingSection, FilteredListView):
     the «Archived» badge (the shared row badge).
     """
 
+    live_fragments = {"live-list": "ui/list_rows.html"}
     filters = (
         ListFilter(
             param="branch",
@@ -683,4 +713,5 @@ class DebtorListView(BillingSection, FilteredListView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Debtors")
+        context["realtime_list_topic"] = debtors_topic()
         return context

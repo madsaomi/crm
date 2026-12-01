@@ -29,10 +29,12 @@ from apps.accounts.models import User
 from apps.accounts.roles import Role, user_role
 from apps.catalog.choices import branch_choices, direction_choices
 from apps.comments.host import CommentFeedMixin
+from apps.core.versions import EditVersion
 from apps.students.models import Student
 from apps.students.policy import can_see_contacts, visible_students
 from apps.students.search import student_search_condition
 from apps.ui.listing import Column, ListFilter
+from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     ArchivableDetailView,
     ArchivableListView,
@@ -51,7 +53,13 @@ from .enrollment_table import group_enrollments_table
 from .events import notify_enrolled
 from .forms import EnrollForm, LeaveForm, TransferForm
 from .models import Enrollment, Group, GroupStatus
-from .policy import can_see_price, history_withheld_fields, visible_groups
+from .policy import (
+    can_see_contracts,
+    can_see_price,
+    history_withheld_fields,
+    visible_enrollments,
+    visible_groups,
+)
 from .seats import is_full, seats_label, with_enrolled_count, with_free_seats
 from .weekdays import DaysPattern, pattern_condition
 
@@ -185,6 +193,12 @@ class GroupDetailView(GroupSection, CommentFeedMixin, ArchivableDetailView):
     change groups also enrolls, transfers and marks students as left here.
     """
 
+    show_record_presence = True
+    live_fragments = {
+        "group-details": "groups/group_details_fragment.html",
+        "group-students": "groups/group_students_fragment.html",
+    }
+
     template_name = "groups/group_detail.html"
     comment_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
 
@@ -244,11 +258,53 @@ class GroupCreateView(GroupSection, GroupFormMixin, WriteCreateView):
 
 
 class GroupUpdateView(GroupSection, GroupFormMixin, WriteUpdateView):
+    show_record_presence = True
+
     def get_cancel_url(self) -> str:
         return self.object.get_absolute_url()
 
 
 # --- enrollments (nested under the group) ------------------------------------
+
+
+class EnrollmentDetailView(GroupSection, ArchivableDetailView):
+    model = Enrollment
+    pk_url_kwarg = "enrollment_pk"
+    template_name = "groups/enrollment_detail.html"
+    show_record_presence = True
+    live_fragments = {"enrollment-details": "groups/enrollment_fragment.html"}
+
+    @classmethod
+    def scope_queryset(cls, queryset, user):
+        return visible_enrollments(queryset, user)
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .filter(group_id=self.kwargs["pk"])
+            .select_related("student", "group__teacher", "group__level")
+        )
+
+    def _url(self, screen, allowed):
+        return None
+
+    def get_history_withheld_fields(self):
+        return history_withheld_fields(self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        record = self.object
+        user = self.request.user
+        context.update(
+            show_contract=can_see_contracts(user),
+            student_url=(
+                record.student.get_absolute_url()
+                if visible_students(Student.objects.filter(pk=record.student_id), user).exists()
+                else None
+            ),
+        )
+        return context
 
 
 class GroupChildFormView(GroupSection, WriteFormView, FormView):
@@ -284,16 +340,22 @@ class GroupChildFormView(GroupSection, WriteFormView, FormView):
         return context
 
 
-class EnrollmentChildMixin:
+class EnrollmentChildMixin(VersionedFormMixin):
     """Pages about one active enrollment of the group (``.../enrollments/<pk>/...``)."""
 
+    show_record_presence = True
     group: Group
     kwargs: dict[str, Any]
 
     @cached_property
     def enrollment(self) -> Enrollment:
-        enrollments = Enrollment.objects.active().filter(group=self.group).select_related("student")
+        enrollments = Enrollment.objects.filter(group=self.group).select_related("student")
+        if self.request.method == "GET":
+            enrollments = enrollments.active()
         return get_object_or_404(enrollments, pk=self.kwargs["enrollment_pk"])
+
+    def get_edit_record(self, form):
+        return self.enrollment
 
 
 class EnrollView(GroupChildFormView):
@@ -406,6 +468,7 @@ class TransferView(EnrollmentChildMixin, GroupChildFormView):
             start_date=data["start_date"],
             contract_number=data["contract_number"],
             by=self.request.user,
+            version=EditVersion.from_form(form),
         )
 
 
@@ -426,4 +489,5 @@ class LeaveView(EnrollmentChildMixin, GroupChildFormView):
             end_date=data["end_date"],
             left_reason=data["left_reason"],
             by=self.request.user,
+            version=EditVersion.from_form(form),
         )

@@ -1,0 +1,10 @@
+{% load i18n %}
+{% if realtime_topic %}
+<div class="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted" hidden
+     data-presence-topic="{{ realtime_topic }}"
+     data-editing-label="{% translate 'is editing' %}"
+     data-attendance-label="{% translate 'is marking attendance' %}">
+  <span>{% translate "Here now" %}:</span>
+  <ul class="flex flex-wrap gap-1" data-presence-people></ul>
+</div>
+{% endif %}

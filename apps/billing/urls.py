@@ -3,11 +3,12 @@
 from django.urls import path
 
 from . import views
+from .realtime import DEBTORS_PATH
 
 app_name = "billing"
 
 urlpatterns = [
-    path("debtors/", views.DebtorListView.as_view(), name="debtor_list"),
+    path(DEBTORS_PATH, views.DebtorListView.as_view(), name="debtor_list"),
     path("groups/<int:pk>/charges/", views.GroupChargesView.as_view(), name="group_charges"),
     path(
         "groups/<int:pk>/charges/create/",

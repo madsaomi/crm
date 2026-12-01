@@ -112,6 +112,8 @@ class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
     the history; brothers and sisters are listed only within the reader's scope.
     """
 
+    show_record_presence = True
+
     template_name = "students/student_detail.html"
     comment_roles = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
 
@@ -151,5 +153,7 @@ class StudentCreateView(StudentSection, StudentFormMixin, WriteCreateView):
 
 
 class StudentUpdateView(StudentSection, StudentFormMixin, WriteUpdateView):
+    show_record_presence = True
+
     def get_cancel_url(self) -> str:
         return self.object.get_absolute_url()

@@ -1,0 +1,10 @@
+{% load i18n %}
+<section id="group-students" class="card card-padded" aria-labelledby="students-title"
+         {% include "ui/live_attrs.html" with fragment="group-students" topic=realtime_topic %}>
+  {% include "ui/live_notice.html" %}
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h2 id="students-title" class="text-lg font-semibold">{% translate "Students of the group" %}</h2>
+    {% if enroll_url %}<a href="{{ enroll_url }}" class="btn btn-primary btn-sm">{% translate "Enroll" %}</a>{% endif %}
+  </div>
+  {% include "groups/enrollments_table.html" with table=enrollments %}
+</section>

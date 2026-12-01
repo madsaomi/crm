@@ -1,0 +1,48 @@
+{% load i18n %}
+{% if realtime_list_topic %}
+<div id="live-list" {% include "ui/live_attrs.html" with fragment="live-list" topic=realtime_list_topic %}>
+{% include "ui/live_notice.html" %}
+{% endif %}
+{% if rows %}
+<div class="card sheet-frame">
+  <table class="sheet">
+    <thead>
+      <tr>
+        {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+        {% if has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr class="{% if row.muted %}text-muted{% endif %}">
+          {% for cell in row.cells %}
+            <td>{% if cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge {{ cell.badge_style }} ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
+          {% endfor %}
+          {% if has_actions %}
+            <td class="w-px whitespace-nowrap">
+              {% include "components/row_actions.html" with actions=row.actions %}
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if is_paginated %}
+<nav class="mt-4 flex items-center justify-between text-sm" aria-label="{% translate 'Pages' %}">
+  <span class="text-muted">{% blocktranslate with number=page_obj.number total=paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+  <div class="flex gap-2">
+    {% if page_obj.has_previous %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
+    {% if page_obj.has_next %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}
+  </div>
+</nav>
+{% endif %}
+
+{% elif is_filtered %}
+  {% translate "Nothing matches these filters." as nothing_found %}
+  {% include "components/empty_state.html" with text=nothing_found %}
+{% else %}
+  {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
+{% endif %}
+{% if realtime_list_topic %}</div>{% endif %}

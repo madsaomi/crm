@@ -53,6 +53,9 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.catalog.models import Room
+from apps.core.versions import EditVersion
+from apps.realtime.publish import notify_changes
+from apps.realtime.topics import topic_for, topic_for_record
 from apps.students.models import Student
 
 from .models import Enrollment, EnrollmentStatus, Group, RoomBooking
@@ -86,6 +89,7 @@ def enroll(
             textbook_given=textbook_given,
         )
         _save_new(enrollment, by)
+        _enrollment_changed(enrollment, by=by)
     return enrollment
 
 
@@ -96,6 +100,7 @@ def transfer(
     start_date: datetime.date,
     contract_number: str | None = None,
     by: Actor,
+    version: EditVersion | None = None,
 ) -> Enrollment:
     """Move the student to ``group`` from ``start_date``; returns the new enrollment.
 
@@ -105,6 +110,8 @@ def transfer(
     """
     with transaction.atomic():
         current = _lock_enrollment(enrollment.pk)
+        if version is not None:
+            version.check(current)
         _ensure_active(current)
         _ensure_student_present(_lock_student(current.student_id))
         if group.pk == current.group_id:
@@ -133,22 +140,32 @@ def transfer(
             transferred_from=current,
         )
         _save_new(successor, by)
+        _enrollment_changed(current, by=by)
+        _enrollment_changed(successor, by=by, student=False)
     enrollment.refresh_from_db()
     return successor
 
 
 def leave(
-    enrollment: Enrollment, *, end_date: datetime.date, left_reason: str, by: Actor
+    enrollment: Enrollment,
+    *,
+    end_date: datetime.date,
+    left_reason: str,
+    by: Actor,
+    version: EditVersion | None = None,
 ) -> Enrollment:
     """Close an active enrollment: the student left on ``end_date`` for ``left_reason``."""
     with transaction.atomic():
         current = _lock_enrollment(enrollment.pk)
+        if version is not None:
+            version.check(current)
         _ensure_active(current)
         current.status = EnrollmentStatus.LEFT
         current.end_date = end_date
         current.left_reason = left_reason.strip()
         current.full_clean()
         current.save_as(by)
+        _enrollment_changed(current, by=by)
     enrollment.refresh_from_db()
     return current
 
@@ -332,6 +349,16 @@ def _ensure_accepts_students(group: Group) -> None:
 def _ensure_active(enrollment: Enrollment) -> None:
     if enrollment.is_archived or not enrollment.is_active:
         raise ValidationError(_("The student no longer studies in this group."))
+
+
+def _enrollment_changed(enrollment: Enrollment, *, by: Actor, student: bool = True) -> None:
+    topics = [
+        topic_for(enrollment),
+        topic_for_record(Group._meta.label_lower, enrollment.group_id),
+    ]
+    if student:
+        topics.append(topic_for_record(Student._meta.label_lower, enrollment.student_id))
+    notify_changes(topics, by=by, kind="enrollment")
 
 
 def _save_new(enrollment: Enrollment, by: Actor) -> None:

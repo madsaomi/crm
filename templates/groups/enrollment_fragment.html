@@ -1,0 +1,23 @@
+{% load i18n %}
+<section id="enrollment-details" class="card card-padded" aria-labelledby="details-title"
+         {% include "ui/live_attrs.html" with fragment="enrollment-details" topic=realtime_topic %}>
+  {% include "ui/live_notice.html" %}
+  <h2 id="details-title" class="text-lg font-semibold">{% translate "Details" %}</h2>
+  <dl class="mt-4 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+    <dt class="text-muted">{% translate "Student" %}</dt>
+    <dd class="sm:col-span-2">{% if student_url %}<a class="link" href="{{ student_url }}">{{ enrollment.student }}</a>{% else %}{{ enrollment.student }}{% endif %}</dd>
+    <dt class="text-muted">{% translate "Group" %}</dt>
+    <dd class="sm:col-span-2"><a class="link" href="{{ enrollment.group.get_absolute_url }}">{{ enrollment.group }}</a></dd>
+    <dt class="text-muted">{% translate "Dates" %}</dt>
+    <dd class="sm:col-span-2">{{ enrollment.start_date|date:"d.m.Y" }}{% if enrollment.end_date %} · {{ enrollment.end_date|date:"d.m.Y" }}{% endif %}</dd>
+    <dt class="text-muted">{% translate "Status" %}</dt>
+    <dd class="sm:col-span-2">
+      {{ enrollment.get_status_display }}
+      {% if enrollment.left_reason %}<div class="text-muted">{{ enrollment.left_reason }}</div>{% endif %}
+    </dd>
+    {% if show_contract %}
+      <dt class="text-muted">{% translate "Contract" %}</dt>
+      <dd class="sm:col-span-2">{{ enrollment.contract_number }}</dd>
+    {% endif %}
+  </dl>
+</section>

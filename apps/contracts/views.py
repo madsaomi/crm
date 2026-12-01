@@ -24,8 +24,10 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import FormView
 
+from apps.core.versions import EditVersion
 from apps.students.models import Student
 from apps.ui.forms import add_validation_error
+from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     ReadRequiredMixin,
     RestoreView,
@@ -121,17 +123,21 @@ class ContractCreateView(ContractFormView):
         return context
 
 
-class ContractUpdateView(ContractFormView):
+class ContractUpdateView(VersionedFormMixin, ContractFormView):
     """Edit a live contract; its number stays as it is."""
 
     form_class = ContractForm
 
     @cached_property
     def contract(self) -> Contract:
-        return get_object_or_404(Contract.objects.select_related("student"), pk=self.kwargs["pk"])
+        contracts = Contract.all_objects if self.request.method == "POST" else Contract.objects
+        return get_object_or_404(contracts.select_related("student"), pk=self.kwargs["pk"])
 
     def get_form_kwargs(self) -> dict[str, Any]:
         return {**super().get_form_kwargs(), "instance": self.contract}
+
+    def get_edit_record(self, form):
+        return self.contract
 
     def fallback_url(self) -> str:
         return self.contract.student.get_absolute_url()
@@ -149,6 +155,7 @@ class ContractUpdateView(ContractFormView):
                     scan=data["scan"],
                 ),
                 by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -166,14 +173,18 @@ class ContractUpdateView(ContractFormView):
         return context
 
 
-class ContractArchiveView(ContractFormView):
+class ContractArchiveView(VersionedFormMixin, ContractFormView):
     """Cancel a contract made by mistake, with a reason."""
 
     form_class = ArchiveForm
 
     @cached_property
     def contract(self) -> Contract:
-        return get_object_or_404(Contract.objects.select_related("student"), pk=self.kwargs["pk"])
+        contracts = Contract.all_objects if self.request.method == "POST" else Contract.objects
+        return get_object_or_404(contracts.select_related("student"), pk=self.kwargs["pk"])
+
+    def get_edit_record(self, form):
+        return self.contract
 
     def fallback_url(self) -> str:
         return self.contract.student.get_absolute_url()
@@ -184,6 +195,7 @@ class ContractArchiveView(ContractFormView):
                 self.contract,
                 reason=form.cleaned_data["archive_reason"],
                 by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)

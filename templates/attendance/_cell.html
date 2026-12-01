@@ -4,7 +4,8 @@
 {# After a choice that leaves no menu (the last mark of a grey cell removed), the cell itself takes the focus, so it does not fall to the page. #}
 <td id="{{ cell_id }}" class="px-1 text-center align-middle whitespace-nowrap{% if off %} cell-off{% endif %}"{% if refocus and not markable and not clearable %} tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" aria-label="{{ student_name }}, {{ lesson.effective_date|date:'d.m' }}: {{ status_label }}"{% endif %}>
   {% if markable or clearable %}
-    <div x-data="popupMenu({% if refocus %}true{% endif %})" x-bind="root">
+    <div x-data="popupMenu({% if refocus %}true{% endif %})" x-bind="root"
+         hx-target="closest td" hx-swap="outerHTML settle:0ms">
       <button type="button" id="{{ cell_id }}-trigger" x-ref="trigger" x-bind="trigger" class="mark-trigger"
               aria-label="{% blocktranslate with student=student_name date=lesson.effective_date|date:'d.m' %}{{ student }}, {{ date }}: {{ status_label }}{% endblocktranslate %}">
         {% include "attendance/_mark.html" %}
@@ -19,7 +20,7 @@
         {% if mark %}
           {% if markable %}<div class="menu-sep" role="separator"></div>{% endif %}
           <button type="button" role="menuitem" class="menu-item" tabindex="-1"
-                  hx-post="{{ mark_url }}" hx-target="closest td" hx-swap="outerHTML"
+                  hx-post="{{ mark_url }}"
                   hx-vals='{"lesson": "{{ lesson.pk }}", "enrollment": "{{ enrollment.pk }}", "status": "clear"}'>{% translate "Clear" %}</button>
         {% endif %}
       </div>

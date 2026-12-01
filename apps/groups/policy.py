@@ -43,6 +43,10 @@ def openable_group_ids(group_ids: Iterable[int], user: AbstractBaseUser) -> set[
     return set(groups.values_list("pk", flat=True))
 
 
+def visible_enrollments(queryset: QuerySet, user: AbstractBaseUser) -> QuerySet:
+    return queryset.filter(group__in=visible_groups(Group.all_objects.all(), user))
+
+
 def is_teacher(user: AbstractBaseUser) -> bool:
     """Whether ``user`` has the teacher role (administrators do not count).
 

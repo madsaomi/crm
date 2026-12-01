@@ -4,13 +4,17 @@
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title %}
+{% include "ui/presence.html" %}
 <div class="card card-padded {% block form_width %}max-w-xl{% endblock %}">
   {% block form_intro %}{% endblock %}
-  <form method="post"{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate>
+  <form method="post"{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
     {% csrf_token %}
     {% for error in form.non_field_errors %}
       <p class="text-sm text-danger" role="alert">{{ error }}</p>
     {% endfor %}
+    {% if form.reload_required %}
+      <a class="btn btn-sm" href="{{ request.get_full_path }}">{% translate "Refresh" %}</a>
+    {% endif %}
     {% for field in form.hidden_fields %}{{ field }}{% endfor %}
     {% for field in form.visible_fields %}
       {% include "components/form_field.html" %}

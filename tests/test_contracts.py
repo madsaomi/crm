@@ -23,6 +23,7 @@ from apps.contracts.card_regions import student_contracts_region
 from apps.contracts.models import Contract, ContractStatus
 from apps.contracts.policy import history_withheld_fields
 from apps.contracts.tables import student_contracts
+from apps.core.versions import record_version
 from apps.dashboard.my_groups import my_groups_rows
 from apps.groups.models import Enrollment, Group
 from apps.groups.services import enroll, leave, save_group, transfer
@@ -523,6 +524,8 @@ def test_role_action_matrix(client, screen_world, role, allowed, action):
     client.force_login(screen_world[role])
     method, path, data = _requests(screen_world)[action]
     before = _state()
+    if allowed and action in {"update_save", "archive_save"}:
+        data["record_version"] = client.get(path).context["form"].initial["record_version"]
     response = getattr(client, method)(path, data)
     if not allowed:
         assert response.status_code == 403
@@ -711,7 +714,12 @@ def test_contract_with_a_missing_scan_file_can_be_changed_and_restored(client, w
     client.force_login(world["manager"])
     response = client.post(
         links.update_url(contract.pk),
-        {"status": ContractStatus.SIGNED, "signed_on": "2026-09-10", "comment": "Проверка"},
+        {
+            "status": ContractStatus.SIGNED,
+            "signed_on": "2026-09-10",
+            "comment": "Проверка",
+            "record_version": record_version(contract),
+        },
     )
     assert response.status_code == 302
     changed = Contract.objects.get(pk=contract.pk)
@@ -931,6 +939,7 @@ def test_update_form_replaces_the_scan(client, world, django_capture_on_commit_c
                 "status": ContractStatus.SIGNED,
                 "signed_on": "2026-09-05",
                 "scan": upload("second.pdf", PDF + b" v2"),
+                "record_version": record_version(contract),
             },
         )
     assert response.status_code == 302
@@ -945,7 +954,12 @@ def test_update_form_without_a_file_keeps_the_scan(client, world):
     client.force_login(world["manager"])
     client.post(
         links.update_url(contract.pk),
-        {"status": ContractStatus.SIGNED, "signed_on": "2026-09-05", "comment": "x"},
+        {
+            "status": ContractStatus.SIGNED,
+            "signed_on": "2026-09-05",
+            "comment": "x",
+            "record_version": record_version(contract),
+        },
     )
     changed = Contract.objects.get(pk=contract.pk)
     assert changed.scan.name == contract.scan.name

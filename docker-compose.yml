@@ -1,5 +1,8 @@
 # Development stack. Everything runs locally; nothing is published beyond this machine.
 services:
+  redis:
+    image: redis:7
+
   db:
     image: postgres:16
     environment:
@@ -19,6 +22,7 @@ services:
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.dev
+      REDIS_URL: redis://redis:6379/0
     command: >
       sh -c "python manage.py compilemessages --ignore=node_modules --ignore=.venv &&
              python manage.py migrate &&
@@ -34,6 +38,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
 
 volumes:
   pgdata:

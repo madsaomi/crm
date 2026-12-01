@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from apps.accounts.roles import Role
 from apps.catalog.models import Branch, Direction, Level, Room, Textbook
+from apps.core.versions import record_version
 
 pytestmark = pytest.mark.django_db
 
@@ -84,7 +85,8 @@ def test_admin_creates_edits_archives_and_restores(admin_client):
     branch = Branch.objects.get(name="Univer")
 
     admin_client.post(
-        reverse("catalog:branch_update", args=[branch.pk]), {"name": "Univer 2", "address": ""}
+        reverse("catalog:branch_update", args=[branch.pk]),
+        {"name": "Univer 2", "address": "", "record_version": record_version(branch)},
     )
     branch.refresh_from_db()
     assert branch.name == "Univer 2"
@@ -264,7 +266,7 @@ def test_editing_row_whose_parent_is_archived_keeps_parent(admin_client, make_us
 
     response = admin_client.post(
         reverse("catalog:room_update", args=[room.pk]),
-        {"branch": branch.pk, "name": "1A", "capacity": 12},
+        {"branch": branch.pk, "name": "1A", "capacity": 12, "record_version": record_version(room)},
     )
 
     assert response.status_code == 302

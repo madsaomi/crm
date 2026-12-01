@@ -65,10 +65,12 @@ from apps.attendance.billing import (
 )
 from apps.attendance.models import Lesson
 from apps.core.months import LAST_MONTH
+from apps.core.versions import EditVersion
 from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
 
 from .models import Charge, Discount, DiscountKind, Payment, PaymentMethod
+from .realtime import money_changed
 from .rules import fill_charge, other_trial_charge, starts_within, studies_in
 
 Actor = AbstractBaseUser | None
@@ -147,6 +149,13 @@ def charge_month(group: Group, *, billing_month: datetime.date, by: Actor) -> Ch
             charge.full_clean()
             charge.save_as(by)
             created.append(charge)
+        if created:
+            money_changed(
+                by=by,
+                kind="charge",
+                group_id=group.pk,
+                students=(c.enrollment.student_id for c in created),
+            )
     return ChargeRun(created, len(existing), transfers)
 
 
@@ -180,10 +189,18 @@ def charge_enrollment(enrollment: Enrollment, *, billing_month: datetime.date, b
         )
         charge.full_clean()
         charge.save_as(by)
+        _charge_changed(locked, by=by)
     return charge
 
 
-def recalculate_charge(charge: Charge, *, amount: int | None, reason: str, by: Actor) -> Charge:
+def recalculate_charge(
+    charge: Charge,
+    *,
+    amount: int | None,
+    reason: str,
+    by: Actor,
+    version: EditVersion | None = None,
+) -> Charge:
     """Recalculate ``charge``: by the rule again (``amount=None``: the group's
     current price, lessons and discount) or to the given ``amount``.
 
@@ -198,10 +215,12 @@ def recalculate_charge(charge: Charge, *, amount: int | None, reason: str, by: A
     if amount is not None and amount < 0:
         raise ValidationError({"amount": _("The sum cannot be negative.")})
     with transaction.atomic():
-        enrollment = _lock_charge_owner(charge)
+        enrollment = _lock_owner_of(
+            Charge.all_objects, charge.pk, missing=_("The charge is in the archive.")
+        )
         group = _lock_group(enrollment.group_id, require_open=amount is None)
         discount = _lock_discounts([enrollment]).get(enrollment.pk)
-        locked = _lock_live_charge(charge)
+        locked = _lock_live_charge(charge, version=version)
         if amount is None:
             lessons = _month_lessons(group, locked.billing_month)
             fill_charge(
@@ -219,10 +238,13 @@ def recalculate_charge(charge: Charge, *, amount: int | None, reason: str, by: A
         locked.reason = reason
         locked.full_clean()
         locked.save_as(by, reason=reason)
+        _charge_changed(enrollment, by=by)
     return locked
 
 
-def archive_charge(charge: Charge, *, reason: str, by: Actor) -> ArchivedCharge:
+def archive_charge(
+    charge: Charge, *, reason: str, by: Actor, version: EditVersion | None = None
+) -> ArchivedCharge:
     """Cancel a charge made by mistake: archive it with ``reason`` (S7-API-01).
 
     «Cancel» is for a charge that should not exist (a wrong month, a
@@ -235,11 +257,14 @@ def archive_charge(charge: Charge, *, reason: str, by: Actor) -> ArchivedCharge:
     """
     reason = _required_archive_reason(reason)
     with transaction.atomic():
-        enrollment = _lock_charge_owner(charge)
+        enrollment = _lock_owner_of(
+            Charge.all_objects, charge.pk, missing=_("The charge is in the archive.")
+        )
         _lock_group(enrollment.group_id, require_open=False)
-        locked = _lock_live_charge(charge)
+        locked = _lock_live_charge(charge, version=version)
         locked.archive_reason = reason
         locked.archive(by=by)
+        _charge_changed(enrollment, by=by)
         if not locked.trial:
             return ArchivedCharge(locked)
         start = first_billing_month_for(
@@ -282,7 +307,10 @@ def restore_charge(charge: Charge, *, by: Actor) -> bool:
                         "this": f"{locked.billing_month:%m.%Y}",
                     }
                 )
-        return _restore_with_reason(locked, by)
+        restored = _restore_with_reason(locked, by)
+        if restored:
+            _charge_changed(enrollment, by=by)
+        return restored
 
 
 # --- discounts --------------------------------------------------------------
@@ -296,6 +324,7 @@ def set_discount(
     fixed_price: int | None = None,
     reason: str = "",
     by: Actor,
+    version: EditVersion | None = None,
 ) -> Discount:
     """Give ``enrollment`` this discount, replacing the one it has (one per
     enrollment, SPEC §5.8). A value that does not fit the kind is refused.
@@ -305,13 +334,26 @@ def set_discount(
     """
     with transaction.atomic():
         locked = _lock_enrollment(enrollment.pk)
-        discount = _lock_discounts([locked]).get(locked.pk) or Discount(enrollment=locked)
+        discount = _lock_discounts([locked]).get(locked.pk)
+        if version is not None:
+            previous = (
+                Discount.all_objects.archived()
+                .filter(enrollment=locked)
+                .order_by("-updated_at", "-pk")
+                .first()
+                if discount is None and version.value not in ("", "new")
+                else None
+            )
+            version.check(discount, previous=previous)
+        if discount is None:
+            discount = Discount(enrollment=locked)
         discount.kind = kind
         discount.percent = percent
         discount.fixed_price = fixed_price
         discount.reason = reason
         discount.full_clean()
         discount.save_as(by)
+        _discount_changed(locked, by=by)
     return discount
 
 
@@ -323,7 +365,11 @@ def remove_discount(enrollment: Enrollment, *, by: Actor) -> bool:
     with transaction.atomic():
         locked = _lock_enrollment(enrollment.pk)
         discount = _lock_discounts([locked]).get(locked.pk)
-        return discount.archive(by=by) if discount is not None else False
+        if discount is None:
+            return False
+        discount.archive(by=by)
+        _discount_changed(locked, by=by)
+        return True
 
 
 # --- payments ---------------------------------------------------------------
@@ -354,10 +400,13 @@ def register_payment(
         )
         payment.full_clean()
         payment.save_as(by)
+        _payment_changed(payment, by=by)
     return payment
 
 
-def archive_payment(payment: Payment, *, reason: str, by: Actor) -> Payment:
+def archive_payment(
+    payment: Payment, *, reason: str, by: Actor, version: EditVersion | None = None
+) -> Payment:
     """Cancel a payment entered by mistake: archive it with ``reason`` (S7-API-01).
 
     It leaves the balance; an administrator can restore it. Locks: the
@@ -365,15 +414,18 @@ def archive_payment(payment: Payment, *, reason: str, by: Actor) -> Payment:
     """
     reason = _required_archive_reason(reason)
     with transaction.atomic():
-        stored = Payment.objects.filter(pk=payment.pk).values("student_id").first()
+        stored = Payment.all_objects.filter(pk=payment.pk).values("student_id").first()
         if stored is None:
             raise ValidationError(_("The payment is already cancelled."))
         _lock_students({stored["student_id"]})
-        locked = Payment.objects.select_for_update().filter(pk=payment.pk).first()
-        if locked is None:
+        locked = Payment.all_objects.select_for_update().filter(pk=payment.pk).first()
+        if locked is not None and version is not None:
+            version.check(locked)
+        if locked is None or locked.is_archived:
             raise ValidationError(_("The payment is already cancelled."))
         locked.archive_reason = reason
         locked.archive(by=by)
+        _payment_changed(locked, by=by)
     return locked
 
 
@@ -384,10 +436,35 @@ def restore_payment(payment: Payment, *, by: Actor) -> bool:
         student_ids = Payment.all_objects.filter(pk=payment.pk).values_list("student_id", flat=True)
         _lock_students(list(student_ids))
         locked = Payment.all_objects.select_for_update().get(pk=payment.pk)
-        return _restore_with_reason(locked, by)
+        restored = _restore_with_reason(locked, by)
+        if restored:
+            _payment_changed(locked, by=by)
+        return restored
 
 
 # --- helpers ----------------------------------------------------------------
+
+
+def _charge_changed(enrollment: Enrollment, *, by: Actor) -> None:
+    money_changed(
+        by=by,
+        kind="charge",
+        students=(enrollment.student_id,),
+        group_id=enrollment.group_id,
+    )
+
+
+def _discount_changed(enrollment: Enrollment, *, by: Actor) -> None:
+    money_changed(
+        by=by,
+        kind="discount",
+        students=(enrollment.student_id,),
+        balance=False,
+    )
+
+
+def _payment_changed(payment: Payment, *, by: Actor) -> None:
+    money_changed(by=by, kind="payment", students=(payment.student_id,))
 
 
 def _restore_with_reason(row: Charge | Payment, by: Actor) -> bool:
@@ -460,11 +537,6 @@ def _lock_charge(enrollment: Enrollment, billing_month: datetime.date) -> Charge
     )
 
 
-def _lock_charge_owner(charge: Charge) -> Enrollment:
-    """Lock the enrollment of a live ``charge`` and its student (first in the order)."""
-    return _lock_owner_of(Charge.objects, charge.pk, missing=_("The charge is in the archive."))
-
-
 def _lock_owner_of(charges, pk: int, *, missing: str) -> Enrollment:
     """Lock the enrollment of the charge ``pk`` (looked up in ``charges``) and
     its student; ``missing`` is the refusal when there is no such charge (S7-OOD-20)."""
@@ -476,9 +548,11 @@ def _lock_owner_of(charges, pk: int, *, missing: str) -> Enrollment:
     return enrollment
 
 
-def _lock_live_charge(charge: Charge) -> Charge:
+def _lock_live_charge(charge: Charge, *, version: EditVersion | None) -> Charge:
     """The charge under its lock; a refusal when it was archived meanwhile (S7-API-07)."""
-    locked = Charge.objects.select_for_update().filter(pk=charge.pk).first()
-    if locked is None:
+    locked = Charge.all_objects.select_for_update().filter(pk=charge.pk).first()
+    if locked is not None and version is not None:
+        version.check(locked)
+    if locked is None or locked.is_archived:
         raise ValidationError(_("The charge is in the archive."))
     return locked

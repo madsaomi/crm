@@ -25,8 +25,9 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
 from django.db.models import Model, Q, QuerySet
 from django.forms import BaseModelForm
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
+from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -36,12 +37,14 @@ from django.views.generic.detail import SingleObjectMixin
 
 from apps.accounts.access import RoleRequiredMixin
 from apps.accounts.roles import Role, can_act_as
+from apps.realtime.topics import topic_for
 
 from .card_regions import card_regions_for
 from .forms import ArchivingInlineFormSet, add_validation_error
 from .history import Withheld, field_names, history_entries
 from .listing import Access, Column, ListFilter, Option, RowAction
 from .routing import screen_url_name
+from .versions import VersionedModelUpdateMixin
 
 ANY_STAFF_ROLE: tuple[Role, ...] = tuple(Role)
 
@@ -131,6 +134,7 @@ class ScreenMixin:
     nav_key: str = ""
     url_prefix: str = ""
     list_url_name: str = ""
+    live_fragments: dict[str, str] = {}
 
     def get_url_prefix(self) -> str:
         if not self.url_prefix:
@@ -151,6 +155,36 @@ class ScreenMixin:
 
     def get_list_url(self) -> str:
         return reverse(self.get_list_url_name())
+
+    def live_target(self) -> str | None:
+        if (
+            self.request.headers.get("HX-Request") == "true"
+            and self.request.headers.get("X-CRM-Live") == "1"
+        ):
+            return self.request.headers.get("HX-Target")
+        return None
+
+    def render_to_response(self, context, **response_kwargs):
+        target = self.live_target()
+        if target:
+            name = self.live_fragments.get(target)
+            if name is None:
+                for region in context.get("card_regions", ()):
+                    if region.fragment_id == target:
+                        name = region.template_name
+                        context["region"] = region.content.context
+                        break
+            if name is None:
+                raise Http404
+            response = self.response_class(self.request, name, context, **response_kwargs)
+            response["Cache-Control"] = "private, no-store"
+        else:
+            response = super().render_to_response(context, **response_kwargs)
+        if self.live_fragments or self.show_live_regions:
+            patch_vary_headers(response, ("HX-Request", "HX-Target", "X-CRM-Live"))
+        return response
+
+    show_live_regions = False
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
@@ -399,6 +433,8 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
     """
 
     template_name = "ui/detail.html"
+    show_record_presence = False
+    show_live_regions = True
 
     def get_queryset(self) -> QuerySet:
         return self.model.all_objects.all()
@@ -413,9 +449,15 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         obj = self.object
+        if self.show_record_presence:
+            context["realtime_topic"] = topic_for(obj)
         user = self.request.user
         can_write = self.can_write(user)
-        regions = card_regions_for(obj, user)
+        live_target = self.live_target()
+        regions = card_regions_for(obj, user, fragment_id=live_target)
+        if live_target:
+            context["card_regions"] = regions
+            return context
         region_records = [record for region in regions for record in region.content.history_records]
         withheld = _merge_withheld(
             self.get_history_withheld_fields(),
@@ -470,6 +512,7 @@ class WriteFormView(WriteRequiredMixin, ScreenMixin):
     def form_valid(self, form: BaseModelForm) -> HttpResponse:
         try:
             with transaction.atomic():
+                self.check_version(form)
                 saved = self.save_forms(form)
         except ValidationError as error:
             add_validation_error(form, error)
@@ -477,6 +520,9 @@ class WriteFormView(WriteRequiredMixin, ScreenMixin):
         self.object = saved
         messages.success(self.request, self.success_message)
         return HttpResponseRedirect(self.get_success_url())
+
+    def check_version(self, form: BaseModelForm) -> None:
+        """Generic edits lock here. Domain services check under their own locks."""
 
     def save_forms(self, form: BaseModelForm) -> Model:
         """Persist a valid submission (runs in one transaction); returns the saved object.
@@ -529,6 +575,10 @@ class InlineFormsetMixin:
             return self.form_invalid(form)
         return super().form_valid(form)
 
+    def check_version(self, form: BaseModelForm) -> None:
+        super().check_version(form)
+        self.formset.check_versions()
+
     def save_forms(self, form: BaseModelForm) -> Model:
         obj = super().save_forms(form)
         self.formset.instance = obj
@@ -543,7 +593,7 @@ class WriteCreateView(WriteFormView, CreateView):
         return context
 
 
-class WriteUpdateView(ScopedObjectMixin, WriteFormView, UpdateView):
+class WriteUpdateView(ScopedObjectMixin, VersionedModelUpdateMixin, WriteFormView, UpdateView):
     """Edits rows visible through the default manager and the section's scope;
     for archivable models that excludes archived rows (404), so they must be
     restored first."""

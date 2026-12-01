@@ -3154,3 +3154,43 @@ msgstr "Выберите действующего сотрудника с рол
 
 msgid "The enrollment is not the one the missed lessons belong to."
 msgstr "Зачисление не то, к которому относятся пропущенные занятия."
+#: templates/ui/presence.html
+msgid "Here now"
+msgstr "Сейчас здесь"
+
+#: templates/ui/presence.html
+msgid "is editing"
+msgstr "редактирует"
+
+#: templates/ui/presence.html
+msgid "is marking attendance"
+msgstr "отмечает посещаемость"
+
+#: templates/ui/live_notice.html
+msgid "Changes are available"
+msgstr "Есть изменения"
+
+#: templates/ui/live_notice.html
+msgid "Refresh"
+msgstr "Обновить"
+
+#: templates/billing/student_billing_region.html
+msgid "Student balance"
+msgstr "Баланс ученика"
+
+#: apps/core/versions.py
+msgid "Reload the page to see the latest version before saving."
+msgstr "Обновите страницу перед сохранением, чтобы увидеть актуальную версию."
+
+#: apps/core/versions.py
+#, python-format
+msgid "This record was changed by %(who)s at %(when)s. Reload the page to see changes."
+msgstr "Запись изменил(а) %(who)s в %(when)s. Обновите страницу, чтобы увидеть изменения."
+
+#: apps/core/versions.py
+msgid "Unknown user"
+msgstr "Неизвестный пользователь"
+
+#: apps/core/versions.py
+msgid "This record no longer exists."
+msgstr "Эта запись больше не существует."

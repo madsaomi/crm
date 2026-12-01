@@ -37,6 +37,7 @@ from django.db import transaction
 from django.db.models.fields.files import FieldFile
 from django.utils.translation import gettext as _
 
+from apps.core.versions import EditVersion
 from apps.groups.models import Enrollment
 from apps.students.models import Student
 
@@ -103,7 +104,9 @@ def create_contract(
     return contract
 
 
-def update_contract(contract: Contract, *, terms: ContractTerms, by: Actor) -> Contract:
+def update_contract(
+    contract: Contract, *, terms: ContractTerms, by: Actor, version: EditVersion | None = None
+) -> Contract:
     """Change the status, dates, comment and scan of a live contract.
 
     The number stays as it is. A file that is already stored (a form hands
@@ -114,7 +117,7 @@ def update_contract(contract: Contract, *, terms: ContractTerms, by: Actor) -> C
     try:
         with transaction.atomic():
             _lock_student(_stored_student(Contract.all_objects, contract))
-            locked = _lock_live(contract)
+            locked = _lock_live(contract, version=version)
             locked.status = terms.status
             locked.signed_on = terms.signed_on
             locked.terminated_on = terms.terminated_on
@@ -133,7 +136,9 @@ def update_contract(contract: Contract, *, terms: ContractTerms, by: Actor) -> C
     return locked
 
 
-def archive_contract(contract: Contract, *, reason: str, by: Actor) -> Contract:
+def archive_contract(
+    contract: Contract, *, reason: str, by: Actor, version: EditVersion | None = None
+) -> Contract:
     """Cancel a contract made by mistake: archive it with ``reason``.
 
     An administrator can restore it. Locks: the student, the contract.
@@ -141,7 +146,7 @@ def archive_contract(contract: Contract, *, reason: str, by: Actor) -> Contract:
     reason = _required_archive_reason(reason)
     with transaction.atomic():
         _lock_student(_stored_student(Contract.all_objects, contract))
-        locked = _lock_live(contract)
+        locked = _lock_live(contract, version=version)
         locked.archive_reason = reason
         locked.archive(by=by)
     return locked
@@ -209,9 +214,11 @@ def _lock_student(pk: int) -> Student:
     return Student.all_objects.select_for_update().get(pk=pk)
 
 
-def _lock_live(contract: Contract) -> Contract:
+def _lock_live(contract: Contract, *, version: EditVersion | None) -> Contract:
     """The contract under its lock; a refusal when it was cancelled meanwhile."""
-    locked = Contract.objects.select_for_update().filter(pk=contract.pk).first()
-    if locked is None:
+    locked = Contract.all_objects.select_for_update().filter(pk=contract.pk).first()
+    if locked is not None and version is not None:
+        version.check(locked)
+    if locked is None or locked.is_archived:
         raise ValidationError(_("The contract is already cancelled."))
     return locked

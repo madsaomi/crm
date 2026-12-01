@@ -161,15 +161,21 @@ class StudentMoney:
     has_actions: bool
 
 
-def student_money(student: Student, *, can_change: bool, can_restore: bool) -> StudentMoney:
+def student_money(
+    student: Student, *, can_change: bool, can_restore: bool, enrollment: Enrollment | None = None
+) -> StudentMoney:
     """The balance, the active enrollments with their discounts (and the 15%
     hint or warning), every charge and payment of ``student`` — cancelled
     (archived) ones too, muted, with their reason."""
+    active_enrollments = Enrollment.objects.active().filter(student=student)
+    charges = Charge.all_objects.filter(enrollment__student=student)
+    if enrollment is not None:
+        active_enrollments = active_enrollments.filter(pk=enrollment.pk)
+        charges = charges.filter(enrollment=enrollment)
     enrollments = list(
-        Enrollment.objects.active()
-        .filter(student=student)
-        .select_related("student", "group__teacher", "group__level")
-        .order_by("start_date", "pk")
+        active_enrollments.select_related("student", "group__teacher", "group__level").order_by(
+            "start_date", "pk"
+        )
     )
     discounts = {
         discount.enrollment_id: discount
@@ -188,11 +194,9 @@ def student_money(student: Student, *, can_change: bool, can_restore: bool) -> S
         for enrollment in enrollments
     ]
     charge_rows = []
-    for charge in (
-        Charge.all_objects.filter(enrollment__student=student)
-        .select_related("enrollment__group__teacher", "enrollment__group__level")
-        .order_by("-billing_month", "pk")
-    ):
+    for charge in charges.select_related(
+        "enrollment__group__teacher", "enrollment__group__level"
+    ).order_by("-billing_month", "pk"):
         actions: list[Action] = []
         if charge.is_archived:
             if can_restore:

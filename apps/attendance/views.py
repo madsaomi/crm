@@ -27,11 +27,14 @@ from django.views import View
 from django.views.generic import FormView, TemplateView
 
 from apps.core.months import shift_month
+from apps.core.versions import EditVersion
 from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
+from apps.realtime.topics import topic_for
 from apps.students.models import Student
 from apps.students.policy import visible_students
 from apps.ui.forms import add_validation_error
+from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import ReadRequiredMixin, ScreenMixin, SectionAccessMixin, safe_next_url
 
 from . import links, services
@@ -45,6 +48,7 @@ from .policy import (
     can_mark_attendance,
     can_see_billing,
 )
+from .realtime import attendance_topic
 
 
 def _first_error(form) -> str:
@@ -156,6 +160,7 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
     """The sheet «students × lessons» of one group and month (``?month=YYYY-MM``)."""
 
     template_name = "attendance/group_attendance.html"
+    live_fragments = {"attendance-sheet": "attendance/sheet_fragment.html"}
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         self.group = self.scoped_group(kwargs["pk"])
@@ -230,6 +235,8 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
         ]
         context.update(
             page_title=_("Attendance"),
+            realtime_topic=attendance_topic(group),
+            group_topic=topic_for(group),
             group=group,
             month=month,
             prev_month_url=_month_url(group.pk, shift_month(month, -1)),
@@ -418,9 +425,12 @@ class ReplanLessonView(LessonActionView):
         return _("Lesson %(date)s is back to plan.")
 
 
-class RescheduleLessonView(LessonScreen, FormView):
+class RescheduleLessonView(LessonScreen, VersionedFormMixin, FormView):
     template_name = "ui/form.html"
     form_class = RescheduleLessonForm
+
+    def get_edit_record(self, form):
+        return self.lesson
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         self.get_lesson()  # 404 / 403 before the form
@@ -447,6 +457,7 @@ class RescheduleLessonView(LessonScreen, FormView):
                 rescheduled_to_date=form.cleaned_data["rescheduled_to_date"],
                 rescheduled_to_time=form.cleaned_data.get("rescheduled_to_time"),
                 by=self.request.user,
+                version=EditVersion.from_form(form),
             )
         except ValidationError as error:
             add_validation_error(form, error)
@@ -470,6 +481,7 @@ class RescheduleLessonView(LessonScreen, FormView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context.update(
+            realtime_topic=attendance_topic(self.lesson.group),
             page_title=_("Reschedule lesson %(date)s")
             % {"date": f"{self.lesson.effective_date:%d.%m.%Y}"},
             cancel_url=self.get_success_url(),

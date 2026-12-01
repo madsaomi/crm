@@ -19,7 +19,7 @@
             {% if table.show_contract %}<td>{{ row.enrollment.contract_number }}</td>{% endif %}
             <td class="whitespace-nowrap">{{ row.enrollment.start_date|date:"d.m.Y" }} – {{ row.enrollment.end_date|date:"d.m.Y"|default:"…" }}</td>
             <td>
-              {{ row.enrollment.get_status_display }}
+              <a class="link" href="{{ row.enrollment.get_absolute_url }}">{{ row.enrollment.get_status_display }}</a>
               {% if row.enrollment.left_reason %}<div class="text-sm text-muted">{{ row.enrollment.left_reason }}</div>{% endif %}
             </td>
             {% if table.has_actions %}
