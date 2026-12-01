@@ -31,6 +31,7 @@ from apps.billing.policy import history_withheld_fields
 from apps.billing.tables import group_charges_table
 from apps.catalog.models import Branch, Direction, Level, Room
 from apps.core.money import format_sum
+from apps.core.versions import record_version
 from apps.groups.models import Group
 from apps.groups.services import enroll, leave, save_group, transfer
 from apps.groups.weekdays import MWF, TTS
@@ -798,6 +799,8 @@ def test_role_action_matrix_S7_OOD_09(client, billed, role, allowed, action):
     client.force_login(billed[role])
     method, path, data = _requests(billed)[action]
     before = _state(billed)
+    if allowed and action in {"discount_save", "recalc_save", "charge_archive", "payment_archive"}:
+        data["record_version"] = client.get(path).context["form"].initial["record_version"]
     response = getattr(client, method)(path, data)
     if not allowed:
         assert response.status_code == 403
@@ -824,6 +827,8 @@ def test_manager_actions_change_data(client, billed):
     requests = _requests(billed)
     for action in ("recalc_save", "payment_save", "discount_save"):
         method, path, data = requests[action]
+        if action != "payment_save":
+            data["record_version"] = client.get(path).context["form"].initial["record_version"]
         assert getattr(client, method)(path, data).status_code == 302
     assert charge_of(billed["enrollment"]).amount == 1_000
     assert Payment.objects.filter(student=billed["pupil"]).count() == 2
@@ -845,7 +850,14 @@ def test_htmx_posts_redirect_the_page_not_the_button(client, billed, action):
 def test_form_errors_are_shown_next_to_fields(client, billed):
     client.force_login(billed["manager"])
     path = reverse("billing:enrollment_discount", args=[billed["enrollment"].pk])
-    response = client.post(path, {"kind": DiscountKind.PERCENT, "percent": "10"})
+    response = client.post(
+        path,
+        {
+            "kind": DiscountKind.PERCENT,
+            "percent": "10",
+            "record_version": client.get(path).context["form"].initial["record_version"],
+        },
+    )
     assert response.status_code == 200
     assert response.context["form"].errors["reason"]
     path = reverse("billing:charge_recalculate", args=[billed["charge"].pk])
@@ -1538,7 +1550,7 @@ def test_recalculation_drops_the_trial_with_a_message_when_the_student_has_none(
     client.force_login(manager)
     response = client.post(
         reverse("billing:charge_recalculate", args=[charge.pk]),
-        {"mode": "rule", "reason": "Учился раньше"},
+        {"mode": "rule", "reason": "Учился раньше", "record_version": record_version(charge)},
         follow=True,
     )
     assert charge_of(enrollment).trial is False
@@ -1552,7 +1564,7 @@ def test_cancelling_a_trial_charge_names_the_month_to_recalculate_S7_API_16(clie
     client.force_login(manager)
     response = client.post(
         reverse("billing:charge_archive", args=[october.pk]),
-        {"archive_reason": "Ошибка"},
+        {"archive_reason": "Ошибка", "record_version": record_version(october)},
         follow=True,
     )
     texts = [str(m) for m in response.context["messages"]]
@@ -1656,7 +1668,7 @@ def test_restore_refusal_points_to_a_way_that_works_S7_OOD_21(client, world):
 def _cancel_message(client, charge):
     response = client.post(
         reverse("billing:charge_archive", args=[charge.pk]),
-        {"archive_reason": "Ошибка"},
+        {"archive_reason": "Ошибка", "record_version": record_version(charge)},
         follow=True,
     )
     return [str(m) for m in response.context["messages"]]
@@ -1788,7 +1800,7 @@ def test_messages_asking_for_action_are_warnings(client, world):
     client.force_login(manager)
     response = client.post(
         reverse("billing:charge_archive", args=[october.pk]),
-        {"archive_reason": "Ошибка"},
+        {"archive_reason": "Ошибка", "record_version": record_version(october)},
         follow=True,
     )
     levels = [m.level_tag for m in response.context["messages"]]

@@ -10,14 +10,20 @@ class BillingConfig(AppConfig):
     def ready(self) -> None:
         # Groups and students do not import this app: it plugs into their cards
         # and adds the «Debtors» link to the header (administrators and managers).
-        from apps.groups.models import Group
+        from apps.groups.models import Enrollment, Group
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.navigation import HeaderLink, register_header_link
 
-        from .card_regions import group_billing_region, student_billing_region
+        from .card_regions import (
+            enrollment_billing_region,
+            group_billing_region,
+            student_billing_region,
+        )
         from .policy import MONEY_ROLES
+        from .realtime import register
 
+        register()
         register_header_link(
             HeaderLink(
                 key="billing",
@@ -33,7 +39,18 @@ class BillingConfig(AppConfig):
                 key="billing",
                 model=Group,
                 template_name="billing/group_billing_region.html",
+                fragment_id="group-billing",
                 build=group_billing_region,
+                order=30,
+            )
+        )
+        register_card_region(
+            CardRegion(
+                key="billing",
+                model=Enrollment,
+                template_name="billing/student_billing_region.html",
+                fragment_id="student-billing",
+                build=enrollment_billing_region,
                 order=30,
             )
         )
@@ -42,6 +59,7 @@ class BillingConfig(AppConfig):
                 key="billing",
                 model=Student,
                 template_name="billing/student_billing_region.html",
+                fragment_id="student-billing",
                 build=student_billing_region,
                 order=30,
             )

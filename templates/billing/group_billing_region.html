@@ -1,6 +1,8 @@
 {% load i18n %}
 {# The «Charges» region of the group card, registered by apps.billing (administrators and managers only). #}
-<section id="group-billing" class="card card-padded" aria-labelledby="group-billing-title">
+<section id="group-billing" class="card card-padded" aria-labelledby="group-billing-title"
+         {% include "ui/live_attrs.html" with fragment="group-billing" topic=region.topic other_topic=realtime_topic third_topic=region.attendance_topic %}>
+  {% include "ui/live_notice.html" %}
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 id="group-billing-title" class="text-lg font-semibold">{% translate "Charges" %} · {{ region.table.month|date:"m.Y" }}</h2>
     <div class="flex flex-wrap items-center gap-2">
