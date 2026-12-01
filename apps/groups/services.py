@@ -274,6 +274,24 @@ def restore_booking(booking: RoomBooking, *, by: Actor) -> bool:
 
 # --- helpers ---------------------------------------------------------------
 
+
+@transaction.atomic
+def restore_enrollment(enrollment: Enrollment, *, by: Actor) -> bool:
+    """An active enrollment must still have a seat. Locks: enrollment, student, group."""
+    locked = _lock_enrollment(enrollment.pk)
+    if not locked.is_archived:
+        return False
+    if locked.is_active:
+        student = _lock_student(locked.student_id)
+        group = _lock_group(locked.group_id)
+        _ensure_student_present(student)
+        _ensure_accepts_students(group)
+    restored = locked.restore(by=by)
+    if restored:
+        _enrollment_changed(locked, by=by)
+    return restored
+
+
 _NOT_EDITED = frozenset({"archived_at", "archived_by", "created_at"})
 
 
