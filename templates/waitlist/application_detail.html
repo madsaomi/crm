@@ -99,7 +99,7 @@
                 {% include "components/seat_bar.html" with count=row.group.enrolled_count capacity=row.group.capacity is_full=False %}
               </td>
               <td class="whitespace-nowrap">{{ row.group.slot_label }}</td>
-              <td>{{ row.group.room.branch }} · {{ row.group.room }}</td>
+              <td>{{ row.group.room }}</td>
               <td>
                 {% for note in row.notes %}<span class="badge badge-alert mr-1">{{ note }}</span>{% empty %}<span class="badge">{% translate "Fits" %}</span>{% endfor %}
               </td>

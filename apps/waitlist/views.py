@@ -56,8 +56,8 @@ LIST_PHONE = Column(label=_("Phone"), value=lambda a: _student_phone(a))
 
 
 def _student_phone(application: Application) -> str:
-    contacts = list(application.student.contacts.all())  # prefetched in the list
-    return contacts[0].phone_display if contacts else "—"
+    contact = application.student.primary_contact  # prefetched in the list
+    return contact.phone_display if contact else "—"
 
 
 def _status_style(application: Application) -> str:
@@ -131,11 +131,16 @@ class ApplicationListView(ApplicationSection, ArchivableListView):
     empty_text = _("No applications yet.")
 
     def get_base_queryset(self) -> QuerySet:
-        """By default the list shows the applications still being worked on."""
+        """By default the list shows the applications still being worked on.
+
+        Asking for the due call-backs (``?contact=``) is a request about the
+        postponed ones too, so it drops the default status restriction.
+        """
         queryset = super().get_base_queryset()
-        if not self.request.GET.get("status") and not self.show_archived():
-            return queryset.filter(status__in=ACTIVE_STATUSES)
-        return queryset
+        chosen = self.request.GET
+        if chosen.get("status") or chosen.get("contact") or self.show_archived():
+            return queryset
+        return queryset.filter(status__in=ACTIVE_STATUSES)
 
     def get_columns(self) -> tuple[Column, ...]:
         if can_see_phones(self.request.user):

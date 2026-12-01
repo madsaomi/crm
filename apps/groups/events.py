@@ -7,8 +7,10 @@ application the enrollment came from as «Enrolled» (its own service does the
 work); the groups app knows nothing about applications.
 
 A listener that raises rolls the enrollment back: the enrollment and the
-record it was started from then stay consistent. Listeners must be cheap and
-must not prompt the user (there is no screen).
+record it was started from then stay consistent. Listeners run inside the
+transaction of ``services.enroll`` and while the enrollment, its student and
+its group are still locked; they must not wait for or lock those rows again.
+Listeners must be cheap and must not prompt the user (there is no screen).
 """
 
 from __future__ import annotations

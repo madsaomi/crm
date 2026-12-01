@@ -1,12 +1,13 @@
 """Which groups fit an application (SPEC §5.3, §5.4).
 
 The candidates are found with one query: groups of the same direction, not
-archived, not finished, with a free seat (``apps.groups.seats``), and — when
-the application names a level — of that level. Strict preferences (branch,
-days, time) narrow the query; desirable ones never remove a group, they only
-add a note. The notes are computed in Python from rows loaded with
-``select_related``, so the number of queries does not grow with the number of
-groups.
+archived, not finished, whose course has not ended yet (an end date today or
+later, or none; a group that starts later still counts), with a free seat
+(``apps.groups.seats``), and — when the application names a level — of that
+level. Strict preferences (branch, days, time) narrow the query; desirable
+ones never remove a group, they only add a note. The notes are computed in
+Python from rows loaded with ``select_related``, so the number of queries does
+not grow with the number of groups.
 
 A group fits the days when every day it meets is one the student named: a
 student available on Mon/Wed/Fri can join a Mon/Wed/Fri group but not a
@@ -21,7 +22,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
+from django.utils import timezone
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
@@ -49,9 +51,11 @@ class GroupMatch:
 
 def candidate_groups(application: Application) -> QuerySet[Group]:
     """The groups worth looking at, in one query (see the module docstring)."""
+    today = timezone.localdate()
     groups = with_free_seats(
         Group.objects.filter(direction_id=application.direction_id)
         .exclude(status=GroupStatus.FINISHED)
+        .filter(Q(end_date__isnull=True) | Q(end_date__gte=today))
         .select_related("level", "teacher", "room__branch")
     )
     if application.level_id:

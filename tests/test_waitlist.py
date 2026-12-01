@@ -7,21 +7,25 @@ September 2026 (Mon/Wed/Fri) is the month of the groups.
 """
 
 import datetime
+from urllib.parse import urlencode
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.roles import Role
 from apps.catalog.models import Branch, Direction, Level, Room
+from apps.groups import events
 from apps.groups.models import Enrollment, Group, GroupStatus
 from apps.groups.services import archive_group, enroll, save_group
 from apps.groups.weekdays import MWF, TTS, to_mask
 from apps.students.models import Contact, ContactKind, Student
 from apps.waitlist import links, services
 from apps.waitlist.card_regions import student_applications_region
+from apps.waitlist.hooks import mark_application_enrolled
 from apps.waitlist.matching import (
     BRANCH_MISMATCH,
     DAYS_MISMATCH,
@@ -182,6 +186,15 @@ def test_enrolled_status_needs_an_enrollment(world):
     assert "status" in raised.value.message_dict
 
 
+def test_an_archived_student_cannot_get_an_application(world):
+    """S9-09"""
+    student = world["student"]()
+    student.archive(by=world["manager"])
+    with pytest.raises(ValidationError) as raised:
+        world["application"](student=student)
+    assert "student" in raised.value.message_dict
+
+
 def test_test_score_rules(world):
     application = world["application"]()
     TestScore(application=application, name="Grammar", score=16, max_score=50).full_clean()
@@ -301,6 +314,53 @@ def test_matching_uses_one_query_whatever_the_number_of_groups(world):
     assert len(queries) == 1
 
 
+def test_matching_excludes_groups_whose_course_has_ended(world):
+    """S9-04: a group past its end date takes no new students."""
+    today = timezone.localdate()
+    day = datetime.timedelta(days=1)
+    world["group"](start_date=today - 90 * day, end_date=today - day, start_time=T(9, 0))
+    running = world["group"](start_date=today - day, end_date=today, start_time=T(11, 0))
+    future = world["group"](start_date=today + 30 * day, end_date=None, start_time=T(13, 0))
+    application = ready_application(world)
+    assert {match.group.pk for match in matching_groups(application)} == {running.pk, future.pk}
+
+
+def test_strict_branch_and_strict_days_filter_together(world):
+    """S9-09: both strict preferences must hold."""
+    wanted = world["group"](room=world["room"], weekdays=MWF, start_time=T(9, 0))
+    world["group"](room=world["room"], weekdays=TTS, start_time=T(11, 0))
+    world["group"](room=world["other_room"], weekdays=MWF, start_time=T(13, 0))
+    application = ready_application(
+        world, branch=world["branch"], branch_strict=True, days=MWF, days_strict=True
+    )
+    assert [match.group for match in matching_groups(application)] == [wanted]
+
+
+def test_a_strict_time_works_with_one_bound(world):
+    """S9-09: ``from`` alone and ``to`` alone are both honoured."""
+    early = world["group"](start_time=T(9, 0))
+    late = world["group"](start_time=T(13, 0))
+    application = ready_application(world, time_from=T(10, 0), time_strict=True)
+    assert [match.group for match in matching_groups(application)] == [late]
+    application.time_from = None
+    application.time_to = T(10, 0)
+    assert [match.group for match in matching_groups(application)] == [early]
+    application.time_strict = False
+    matches = matching_groups(application)
+    assert {match.group.pk for match in matches} == {early.pk, late.pk}
+    notes = {match.group.pk: match.notes for match in matches}
+    assert notes[early.pk] == ()
+    assert notes[late.pk] == (TIME_MISMATCH,)
+
+
+def test_an_application_without_a_level_matches_every_level(world):
+    """S9-09"""
+    pre = world["group"](level=world["level"], start_time=T(9, 0))
+    upper = world["group"](level=world["other_level"], start_time=T(11, 0))
+    application = ready_application(world)
+    assert {match.group.pk for match in matching_groups(application)} == {pre.pk, upper.pk}
+
+
 # --- enrolling from an application -------------------------------------------------
 
 
@@ -342,6 +402,164 @@ def test_a_full_group_refuses_and_leaves_the_application_waiting(world, client):
     assert application.status == ApplicationStatus.WAITING
     assert application.enrollment_id is None
     assert not Enrollment.objects.filter(student=application.student, group=group).exists()
+
+
+def _post_enroll(world, client, url, application, group, *, number="LS-78"):
+    return client.post(url, _enroll_post(world, application, group, number=number))
+
+
+@pytest.mark.parametrize("raw", ["abc", "", "999999"])
+def test_the_hook_ignores_a_bad_application_reference(world, client, raw):
+    """S9-02: a hand-edited ``?application=`` must not block the enrollment."""
+    group = world["group"]()
+    application = ready_application(world)
+    client.force_login(world["manager"])
+    url = f"{reverse('groups:group_enroll', args=[group.pk])}?{urlencode({'application': raw})}"
+    assert _post_enroll(world, client, url, application, group).status_code == 302
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.WAITING
+    assert Enrollment.objects.filter(student=application.student, group=group).active().exists()
+
+
+def test_the_hook_ignores_another_students_application(world, client):
+    """S9-02"""
+    group = world["group"]()
+    foreign = ready_application(world, student=world["student"](last="Чужой"))
+    application = ready_application(world)
+    client.force_login(world["manager"])
+    enrollment_url = reverse("groups:group_enroll", args=[group.pk])
+    url = f"{enrollment_url}?{urlencode({'application': foreign.pk})}"
+    assert _post_enroll(world, client, url, application, group).status_code == 302
+    foreign.refresh_from_db()
+    application.refresh_from_db()
+    assert foreign.status == ApplicationStatus.WAITING
+    assert application.status == ApplicationStatus.WAITING
+
+
+def test_the_hook_ignores_an_archived_application(world, client):
+    """S9-02: the enrollment is a fact; a stale application is not undone."""
+    group = world["group"]()
+    application = ready_application(world)
+    services.archive_application(application, by=world["manager"])
+    client.force_login(world["manager"])
+    response = _post_enroll(
+        world, client, links.enroll_url(application, group.pk), application, group
+    )
+    assert response.status_code == 302
+    application.refresh_from_db()
+    assert application.is_archived
+    assert application.status == ApplicationStatus.WAITING
+    assert Enrollment.objects.filter(student=application.student, group=group).active().exists()
+
+
+@pytest.mark.parametrize(
+    ("status", "extra"),
+    [
+        (ApplicationStatus.DECLINED, {"status_reason": "Не пришёл"}),
+        (ApplicationStatus.POSTPONED, {"status_reason": "Уехал", "contact_after": D(2027, 1, 10)}),
+    ],
+)
+def test_the_hook_does_not_change_a_finished_application(world, client, status, extra):
+    """S9-01, S9-02: only an application still being worked on becomes enrolled."""
+    group = world["group"]()
+    application = ready_application(world, status=status, **extra)
+    client.force_login(world["manager"])
+    response = _post_enroll(
+        world, client, links.enroll_url(application, group.pk), application, group
+    )
+    assert response.status_code == 302
+    application.refresh_from_db()
+    assert application.status == status
+    assert application.enrollment_id is None
+    assert Enrollment.objects.filter(student=application.student, group=group).active().exists()
+
+
+def test_an_enrolled_application_is_not_relinked(world, client):
+    """S9-01, S9-02: a second enrollment of the same student does not move the link."""
+    group = world["group"](start_time=T(9, 0))
+    other_group = world["group"](start_time=T(11, 0))
+    application = ready_application(world)
+    first = world["enrol"](application.student, group)
+    services.mark_enrolled(application, first, by=world["manager"])
+    client.force_login(world["manager"])
+    response = _post_enroll(
+        world, client, links.enroll_url(application, other_group.pk), application, other_group
+    )
+    assert response.status_code == 302
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.ENROLLED
+    assert application.enrollment_id == first.pk
+
+
+def test_the_hook_refuses_a_group_in_another_direction(world, client):
+    """S9-01, S9-02"""
+    group = world["group"](direction=world["other_direction"], level=world["foreign_level"])
+    application = ready_application(world)
+    client.force_login(world["manager"])
+    response = _post_enroll(
+        world, client, links.enroll_url(application, group.pk), application, group
+    )
+    assert response.status_code == 302
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.WAITING
+    assert application.enrollment_id is None
+
+
+def test_mark_enrolled_twice_with_the_same_enrollment_is_a_no_op(world):
+    """S9-02: idempotency."""
+    application = ready_application(world)
+    enrollment = world["enrol"](application.student, world["group"]())
+    services.mark_enrolled(application, enrollment, by=world["manager"])
+    again = services.mark_enrolled(application, enrollment, by=world["manager"])
+    assert again.status == ApplicationStatus.ENROLLED
+    assert again.enrollment_id == enrollment.pk
+
+
+def test_a_listener_error_rolls_the_enrollment_back(world, client, monkeypatch):
+    """S9-02: listeners run inside the enrollment transaction."""
+    group = world["group"]()
+    application = ready_application(world)
+
+    def boom(request, enrollment):
+        raise RuntimeError("listener failed")
+
+    monkeypatch.setattr(events, "_listeners", [*events._listeners, boom])
+    client.force_login(world["manager"])
+    with pytest.raises(RuntimeError):
+        _post_enroll(world, client, links.enroll_url(application, group.pk), application, group)
+    assert not Enrollment.objects.filter(student=application.student, group=group).exists()
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.WAITING
+
+
+def test_the_hook_ignores_a_reader(world, rf):
+    """S9-01: only who may change the waiting list marks an application enrolled."""
+    application = ready_application(world)
+    enrollment = world["enrol"](application.student, world["group"]())
+    request = rf.get("/", {"application": application.pk})
+    request.user = world["supporter"]
+    mark_application_enrolled(request, enrollment)
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.WAITING
+
+
+def test_enrolling_from_an_application_returns_to_next(world, client):
+    """S9-02: ``?next=`` is the page to come back to after enrolling."""
+    group = world["group"]()
+    application = ready_application(world)
+    client.force_login(world["manager"])
+    next_url = reverse("waitlist:application_list")
+    query = urlencode(
+        {
+            "student": application.student_id,
+            "application": application.pk,
+            "next": next_url,
+        }
+    )
+    url = f"{reverse('groups:group_enroll', args=[group.pk])}?{query}"
+    response = _post_enroll(world, client, url, application, group)
+    assert response.status_code == 302
+    assert response.url == next_url
 
 
 # --- rights ------------------------------------------------------------------------
@@ -545,6 +763,21 @@ def test_the_form_archives_a_removed_score(world, client):
     assert score.is_archived
 
 
+def test_an_enrolled_application_keeps_its_status_and_link(world, client):
+    """S9-07: the status of an enrolled application is read-only."""
+    group = world["group"]()
+    application = ready_application(world)
+    enrollment = world["enrol"](application.student, group)
+    services.mark_enrolled(application, enrollment, by=world["manager"])
+    client.force_login(world["manager"])
+    data = _form_data(world, application.student, status=ApplicationStatus.WAITING)
+    response = client.post(reverse("waitlist:application_update", args=[application.pk]), data)
+    assert response.status_code == 302
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.ENROLLED
+    assert application.enrollment_id == enrollment.pk
+
+
 # --- list and queries --------------------------------------------------------------
 
 
@@ -577,3 +810,120 @@ def test_the_list_query_count_does_not_grow_with_rows(world, client):
     for _ in range(4):
         ready_application(world)
     assert count_queries() == one
+
+
+def test_the_card_query_count_does_not_grow_with_matching_groups(world, client, make_user):
+    """S9-03: rooms, branches and teachers come with the candidates."""
+    application = ready_application(world)
+    client.force_login(world["manager"])
+
+    def count_queries():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(_detail_url(application)).status_code == 200
+        return len(queries)
+
+    world["group"](start_time=T(9, 0))
+    one = count_queries()
+    for index, start in enumerate((T(11, 0), T(13, 0), T(15, 0), T(17, 0)), start=1):
+        room = Room.objects.create(
+            branch=Branch.objects.create(name=f"Филиал {index}"),
+            name=f"{index}00",
+            capacity=10,
+        )
+        teacher = make_user(f"teacher{index}", Role.TEACHER, first_name=f"T{index}")
+        world["group"](room=room, teacher=teacher, start_time=start)
+    assert count_queries() == one
+
+
+def test_the_matching_table_shows_the_branch_and_the_room_once(world, client):
+    """S9-08: a room already prints its branch."""
+    group = world["group"]()
+    application = ready_application(world)
+    client.force_login(world["manager"])
+    content = client.get(_detail_url(application)).content.decode()
+    assert f"<td>{group.room}</td>" in content
+    assert f"{group.room.branch} · {group.room.branch}" not in content
+
+
+def test_the_contact_after_filter_lists_due_call_backs(world, client):
+    """S9-09: due today or earlier, postponed applications included."""
+    today = timezone.localdate()
+    day = datetime.timedelta(days=1)
+    due = world["application"](
+        student=world["student"](last="Вчерашний"),
+        status=ApplicationStatus.POSTPONED,
+        status_reason="Позже",
+        contact_after=today - day,
+    )
+    now = world["application"](
+        student=world["student"](last="Сегодняшний"),
+        status=ApplicationStatus.POSTPONED,
+        status_reason="Позже",
+        contact_after=today,
+    )
+    later = world["application"](
+        student=world["student"](last="Поздний"),
+        status=ApplicationStatus.POSTPONED,
+        status_reason="Позже",
+        contact_after=today + 10 * day,
+    )
+    client.force_login(world["manager"])
+    content = client.get(reverse("waitlist:application_list"), {"contact": "due"}).content.decode()
+    assert str(due.student) in content
+    assert str(now.student) in content
+    assert str(later.student) not in content
+
+
+def test_the_list_phone_prefers_own_then_mother_then_father(world, client):
+    """S9-08: not just the first contact."""
+    student = world["student"]()
+    father = Contact.objects.create(student=student, kind=ContactKind.FATHER, phone="+998901111111")
+    mother = Contact.objects.create(student=student, kind=ContactKind.MOTHER, phone="+998902222222")
+    own = Contact.objects.create(student=student, kind=ContactKind.OWN, phone="+998903333333")
+    ready_application(world, student=student)
+    client.force_login(world["manager"])
+    url = reverse("waitlist:application_list")
+
+    assert own.phone_display in client.get(url).content.decode()
+    own.archive(by=world["manager"])
+    assert mother.phone_display in client.get(url).content.decode()
+    mother.archive(by=world["manager"])
+    content = client.get(url).content.decode()
+    assert father.phone_display in content
+    assert mother.phone_display not in content
+
+
+def test_a_teacher_has_no_way_into_the_waitlist(world, client):
+    """S9-09: 403 on every change, no header link."""
+    application = ready_application(world)
+    client.force_login(world["teacher"])
+    assert client.get(reverse("waitlist:application_list")).status_code == 403
+    assert client.get(reverse("waitlist:application_create")).status_code == 403
+    assert (
+        client.get(reverse("waitlist:application_update", args=[application.pk])).status_code == 403
+    )
+    assert (
+        client.post(reverse("waitlist:application_archive", args=[application.pk])).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            reverse("waitlist:application_comment_add", args=[application.pk]),
+            {"comment-text": "Нет"},
+        ).status_code
+        == 403
+    )
+    content = client.get(reverse("students:student_list")).content.decode()
+    assert reverse("waitlist:application_list") not in content
+    client.force_login(world["manager"])
+    content = client.get(reverse("students:student_list")).content.decode()
+    assert reverse("waitlist:application_list") in content
+
+
+def test_the_form_puts_the_student_from_the_query_string(world, client):
+    """S9-09: a link from the student card picks the student."""
+    student = world["student"]()
+    client.force_login(world["manager"])
+    page = client.get(reverse("waitlist:application_create"), {"student": student.pk})
+    assert page.status_code == 200
+    assert page.context["form"].initial["student"] == student.pk

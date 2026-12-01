@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 15:43+0500\n"
+"POT-Creation-Date: 2026-12-01 16:01+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -24,7 +24,7 @@ msgstr "Сотрудники"
 msgid "role"
 msgstr "роль"
 
-#: apps/accounts/models.py:25 apps/students/models.py:165
+#: apps/accounts/models.py:25 apps/students/models.py:185
 msgid "phone"
 msgstr "телефон"
 
@@ -118,7 +118,7 @@ msgstr "длительность, минут"
 
 #: apps/attendance/models.py:112 apps/attendance/models.py:226
 #: apps/contracts/models.py:109 apps/groups/models.py:115
-#: apps/groups/models.py:453 apps/waitlist/models.py:111
+#: apps/groups/models.py:453 apps/waitlist/models.py:114
 msgid "status"
 msgstr "статус"
 
@@ -180,12 +180,12 @@ msgstr "Отпросился"
 
 #: apps/attendance/models.py:222 apps/billing/models.py:63
 #: apps/billing/models.py:148 apps/groups/models.py:475
-#: apps/waitlist/models.py:124
+#: apps/waitlist/models.py:127
 msgid "enrollment"
 msgstr "зачисление"
 
 #: apps/attendance/models.py:227 apps/groups/models.py:125
-#: apps/students/models.py:51 apps/students/models.py:102
+#: apps/students/models.py:57 apps/students/models.py:108
 msgid "note"
 msgstr "заметка"
 
@@ -410,7 +410,7 @@ msgid "price per month, UZS"
 msgstr "цена за месяц, сум"
 
 #: apps/billing/models.py:75 apps/groups/models.py:312
-#: apps/waitlist/models.py:114
+#: apps/waitlist/models.py:117
 msgid "reason"
 msgstr "причина"
 
@@ -508,8 +508,8 @@ msgid "QR"
 msgstr "QR"
 
 #: apps/billing/models.py:228 apps/contracts/models.py:105
-#: apps/groups/models.py:440 apps/students/models.py:105
-#: apps/students/models.py:153 apps/waitlist/models.py:64
+#: apps/groups/models.py:440 apps/students/models.py:111
+#: apps/students/models.py:173 apps/waitlist/models.py:66
 msgid "student"
 msgstr "ученик"
 
@@ -798,7 +798,7 @@ msgid "Debt"
 msgstr "Долг"
 
 #: apps/billing/views.py:665 apps/groups/enrollment_table.py:99
-#: apps/groups/forms.py:167 apps/waitlist/forms.py:47
+#: apps/groups/forms.py:167 apps/waitlist/forms.py:48
 #: apps/waitlist/views.py:115 templates/attendance/group_attendance.html:34
 #: templates/billing/_charges_table.html:15
 #: templates/waitlist/application_detail.html:10
@@ -823,7 +823,7 @@ msgstr "Справочники"
 
 #: apps/catalog/models.py:12 apps/catalog/models.py:46
 #: apps/catalog/models.py:74 apps/catalog/models.py:96
-#: apps/catalog/models.py:119 apps/students/models.py:49
+#: apps/catalog/models.py:119 apps/students/models.py:55
 msgid "name"
 msgstr "название"
 
@@ -836,7 +836,7 @@ msgid "Staff who work at this branch."
 msgstr "Сотрудники, которые работают в этом филиале."
 
 #: apps/catalog/models.py:27 apps/catalog/models.py:44
-#: apps/waitlist/models.py:82
+#: apps/waitlist/models.py:85
 msgid "branch"
 msgstr "филиал"
 
@@ -870,7 +870,7 @@ msgstr "В этом филиале уже есть кабинет с таким 
 
 #: apps/catalog/models.py:77 apps/catalog/models.py:94
 #: apps/catalog/models.py:122 apps/groups/models.py:72
-#: apps/waitlist/models.py:68
+#: apps/waitlist/models.py:71
 msgid "direction"
 msgstr "направление"
 
@@ -891,7 +891,7 @@ msgid "Lower numbers come first."
 msgstr "Меньшие числа идут первыми."
 
 #: apps/catalog/models.py:102 apps/groups/models.py:75
-#: apps/waitlist/models.py:74
+#: apps/waitlist/models.py:77
 msgid "level"
 msgstr "уровень"
 
@@ -1228,16 +1228,16 @@ msgstr "В группе пока нет учеников."
 msgid "Not enrolled in any group yet."
 msgstr "Пока не зачислен ни в одну группу."
 
-#: apps/groups/forms.py:33 apps/groups/views.py:131 apps/waitlist/forms.py:49
+#: apps/groups/forms.py:33 apps/groups/views.py:131 apps/waitlist/forms.py:50
 #: templates/schedule/grid.html:44
 msgid "Days"
 msgstr "Дни"
 
-#: apps/groups/forms.py:36 apps/groups/weekdays.py:72 apps/waitlist/forms.py:55
+#: apps/groups/forms.py:36 apps/groups/weekdays.py:72 apps/waitlist/forms.py:56
 msgid "Other days"
 msgstr "Другие дни"
 
-#: apps/groups/forms.py:41 apps/waitlist/forms.py:60
+#: apps/groups/forms.py:41 apps/waitlist/forms.py:61
 msgid "Only for “Other days”: tick each day of the week, Sunday included."
 msgstr ""
 "Только для «Другие дни»: отметьте каждый день недели, включая воскресенье."
@@ -1246,12 +1246,12 @@ msgstr ""
 msgid "E.g. 690 000."
 msgstr "Например, 690 000."
 
-#: apps/groups/forms.py:126 apps/waitlist/forms.py:153
-#: apps/waitlist/models.py:230
+#: apps/groups/forms.py:126 apps/waitlist/forms.py:158
+#: apps/waitlist/models.py:233
 msgid "Tick at least one day."
 msgstr "Отметьте хотя бы один день."
 
-#: apps/groups/forms.py:130 apps/waitlist/forms.py:148
+#: apps/groups/forms.py:130 apps/waitlist/forms.py:153
 msgid "To pick days yourself, choose “Other days”."
 msgstr "Чтобы выбрать дни вручную, выберите «Другие дни»."
 
@@ -1315,7 +1315,7 @@ msgstr "Завершена"
 msgid "teacher"
 msgstr "преподаватель"
 
-#: apps/groups/models.py:95 apps/waitlist/models.py:94
+#: apps/groups/models.py:95 apps/waitlist/models.py:97
 msgid "days"
 msgstr "дни"
 
@@ -1370,7 +1370,7 @@ msgstr "Кабинет забронирован: %(booking)s."
 msgid "The teacher has group “%(group)s” at this time."
 msgstr "У преподавателя в это время группа «%(group)s»."
 
-#: apps/groups/models.py:270 apps/waitlist/models.py:228
+#: apps/groups/models.py:270 apps/waitlist/models.py:231
 msgid "This level belongs to another direction."
 msgstr "Этот уровень относится к другому направлению."
 
@@ -1831,107 +1831,107 @@ msgstr "Брат"
 msgid "Sister"
 msgstr "Сестра"
 
-#: apps/students/models.py:49
+#: apps/students/models.py:55
 msgid "E.g. the parents' surname."
 msgstr "Например, фамилия родителей."
 
-#: apps/students/models.py:54 apps/students/models.py:96
+#: apps/students/models.py:60 apps/students/models.py:102
 msgid "family"
 msgstr "семья"
 
-#: apps/students/models.py:55
+#: apps/students/models.py:61
 msgid "families"
 msgstr "семьи"
 
-#: apps/students/models.py:59
+#: apps/students/models.py:65
 #, python-format
 msgid "Family #%(pk)s"
 msgstr "Семья №%(pk)s"
 
-#: apps/students/models.py:63
+#: apps/students/models.py:69
 msgid "last name"
 msgstr "фамилия"
 
-#: apps/students/models.py:64
+#: apps/students/models.py:70
 msgid "first name"
 msgstr "имя"
 
-#: apps/students/models.py:65
+#: apps/students/models.py:71
 msgid "middle name"
 msgstr "отчество"
 
-#: apps/students/models.py:66
+#: apps/students/models.py:72
 msgid "date of birth"
 msgstr "дата рождения"
 
-#: apps/students/models.py:68
+#: apps/students/models.py:74
 msgid "occupation"
 msgstr "занятость"
 
-#: apps/students/models.py:74
+#: apps/students/models.py:80
 msgid "school or university"
 msgstr "школа или вуз"
 
-#: apps/students/models.py:77
+#: apps/students/models.py:83
 msgid "As people say it, e.g. “37 school”, “KSU”."
 msgstr "Как говорят, например «37 шк», «КГУ»."
 
-#: apps/students/models.py:80
+#: apps/students/models.py:86
 msgid "grade / year"
 msgstr "класс / курс"
 
-#: apps/students/models.py:84
+#: apps/students/models.py:90
 msgid "School grade or university year."
 msgstr "Класс в школе или курс в вузе."
 
-#: apps/students/models.py:87 apps/students/views.py:82
+#: apps/students/models.py:93 apps/students/views.py:82
 #: templates/students/student_detail.html:15
 msgid "Studied at the centre before"
 msgstr "Раньше занимался в центре"
 
-#: apps/students/models.py:89
+#: apps/students/models.py:95
 msgid "A returning student does not need a trial lesson."
 msgstr "Вернувшемуся ученику пробное занятие не нужно."
 
-#: apps/students/models.py:92
+#: apps/students/models.py:98
 msgid "how they found us"
 msgstr "откуда узнал"
 
-#: apps/students/models.py:106
+#: apps/students/models.py:112
 msgid "students"
 msgstr "ученики"
 
-#: apps/students/models.py:127
+#: apps/students/models.py:133
 #, python-format
 msgid "year %(grade)s"
 msgstr "%(grade)s курс"
 
-#: apps/students/models.py:128
+#: apps/students/models.py:134
 #, python-format
 msgid "grade %(grade)s"
 msgstr "%(grade)s класс"
 
-#: apps/students/models.py:156
+#: apps/students/models.py:176
 msgid "whose"
 msgstr "чей номер"
 
-#: apps/students/models.py:159
+#: apps/students/models.py:179
 msgid "who exactly"
 msgstr "кто именно"
 
-#: apps/students/models.py:162
+#: apps/students/models.py:182
 msgid "For “other”: grandmother, aunt, wife…"
 msgstr "Для «другое»: бабушка, тётя, жена…"
 
-#: apps/students/models.py:173
+#: apps/students/models.py:193
 msgid "contact"
 msgstr "контакт"
 
-#: apps/students/models.py:174
+#: apps/students/models.py:194
 msgid "contacts"
 msgstr "контакты"
 
-#: apps/students/models.py:189
+#: apps/students/models.py:209
 msgid "Say whose number this is."
 msgstr "Укажите, чей это номер."
 
@@ -2061,29 +2061,29 @@ msgid "Strictly"
 msgstr "Строго"
 
 # --- Step 2: reference data, staff, shared UI ---
-#: apps/waitlist/forms.py:62
+#: apps/waitlist/forms.py:63
 msgid "Branch preference"
 msgstr "Предпочтение по филиалу"
 
 # --- Step 2: reference data, staff, shared UI ---
-#: apps/waitlist/forms.py:63
+#: apps/waitlist/forms.py:64
 msgid "Days preference"
 msgstr "Предпочтение по дням"
 
 # --- Step 2: reference data, staff, shared UI ---
-#: apps/waitlist/forms.py:64
+#: apps/waitlist/forms.py:65
 msgid "Time preference"
 msgstr "Предпочтение по времени"
 
-#: apps/waitlist/matching.py:33
+#: apps/waitlist/matching.py:35
 msgid "Days do not match"
 msgstr "Дни не совпадают"
 
-#: apps/waitlist/matching.py:34
+#: apps/waitlist/matching.py:36
 msgid "Another branch"
 msgstr "Другой филиал"
 
-#: apps/waitlist/matching.py:35
+#: apps/waitlist/matching.py:37
 msgid "Time is out of range"
 msgstr "Время вне диапазона"
 
@@ -2111,151 +2111,159 @@ msgstr "Отказ"
 msgid "Postponed"
 msgstr "Отложено"
 
-#: apps/waitlist/models.py:89
+#: apps/waitlist/models.py:92
 msgid "branch is strict"
 msgstr "филиал строго"
 
-#: apps/waitlist/models.py:91
+#: apps/waitlist/models.py:94
 msgid "Otherwise another branch is only marked."
 msgstr "Иначе другой филиал только помечается."
 
-#: apps/waitlist/models.py:97
+#: apps/waitlist/models.py:100
 msgid "Preferred days of the week (a bit per day, Monday first)."
 msgstr "Желаемые дни недели (по биту на день, с понедельника)."
 
-#: apps/waitlist/models.py:100
+#: apps/waitlist/models.py:103
 msgid "days are strict"
 msgstr "дни строго"
 
-#: apps/waitlist/models.py:100
+#: apps/waitlist/models.py:103
 msgid "Otherwise other days are only marked."
 msgstr "Иначе другие дни только помечаются."
 
-#: apps/waitlist/models.py:102
+#: apps/waitlist/models.py:105
 msgid "time from"
 msgstr "время с"
 
-#: apps/waitlist/models.py:103
+#: apps/waitlist/models.py:106
 msgid "time to"
 msgstr "время до"
 
-#: apps/waitlist/models.py:105
+#: apps/waitlist/models.py:108
 msgid "time is strict"
 msgstr "время строго"
 
-#: apps/waitlist/models.py:105
+#: apps/waitlist/models.py:108
 msgid "Otherwise another time is only marked."
 msgstr "Иначе другое время только помечается."
 
-#: apps/waitlist/models.py:108
+#: apps/waitlist/models.py:111
 msgid "constraints"
 msgstr "ограничения"
 
-#: apps/waitlist/models.py:108
+#: apps/waitlist/models.py:111
 msgid "E.g. “with a brother”, “busy on Saturday”."
 msgstr "Например, «вместе с братом», «занят в субботу»."
 
-#: apps/waitlist/models.py:117
+#: apps/waitlist/models.py:120
 msgid "Required for “Declined” and “Postponed”."
 msgstr "Обязательно для «Отказ» и «Отложено»."
 
-#: apps/waitlist/models.py:120
+#: apps/waitlist/models.py:123
 msgid "contact after"
 msgstr "связаться после"
 
-#: apps/waitlist/models.py:120
+#: apps/waitlist/models.py:123
 msgid "Required for “Postponed”."
 msgstr "Обязательно для «Отложено»."
 
-#: apps/waitlist/models.py:134 apps/waitlist/models.py:262
+#: apps/waitlist/models.py:137 apps/waitlist/models.py:265
 msgid "application"
 msgstr "заявка"
 
-#: apps/waitlist/models.py:135
+#: apps/waitlist/models.py:138
 msgid "applications"
 msgstr "заявки"
 
-#: apps/waitlist/models.py:195
+#: apps/waitlist/models.py:198
 #, python-format
 msgid "from %(time)s"
 msgstr "с %(time)s"
 
-#: apps/waitlist/models.py:197
+#: apps/waitlist/models.py:200
 #, python-format
 msgid "to %(time)s"
 msgstr "до %(time)s"
 
-#: apps/waitlist/models.py:201
+#: apps/waitlist/models.py:204
 msgid " (strictly)"
 msgstr " (строго)"
 
-#: apps/waitlist/models.py:232
+#: apps/waitlist/models.py:235
 msgid "The time cannot end before it starts."
 msgstr "Время не может закончиться раньше, чем началось."
 
-#: apps/waitlist/models.py:238
+#: apps/waitlist/models.py:241
 msgid "Say why the application is declined or postponed."
 msgstr "Укажите причину отказа или отсрочки."
 
-#: apps/waitlist/models.py:242
+#: apps/waitlist/models.py:245
 msgid "Say when to contact the student again."
 msgstr "Укажите, когда связаться с учеником."
 
-#: apps/waitlist/models.py:244 apps/waitlist/services.py:101
+#: apps/waitlist/models.py:247 apps/waitlist/services.py:106
 msgid "The enrollment belongs to another student."
 msgstr "Зачисление относится к другому ученику."
 
-#: apps/waitlist/models.py:249
+#: apps/waitlist/models.py:252
 msgid "Enroll the student from the application to mark it enrolled."
 msgstr "Зачислите ученика из заявки, чтобы отметить её зачисленной."
 
-#: apps/waitlist/models.py:266
+#: apps/waitlist/models.py:269
 msgid "test"
 msgstr "тест"
 
-#: apps/waitlist/models.py:266
+#: apps/waitlist/models.py:269
 msgid "E.g. Grammar, Speaking, Math."
 msgstr "Например, Grammar, Speaking, Math."
 
-#: apps/waitlist/models.py:268
+#: apps/waitlist/models.py:271
 msgid "score"
 msgstr "балл"
 
-#: apps/waitlist/models.py:268
+#: apps/waitlist/models.py:271
 msgid "Points earned."
 msgstr "Набранные баллы."
 
-#: apps/waitlist/models.py:271
+#: apps/waitlist/models.py:274
 msgid "maximum score"
 msgstr "максимальный балл"
 
-#: apps/waitlist/models.py:271
+#: apps/waitlist/models.py:274
 msgid "Points possible."
 msgstr "Максимум баллов."
 
-#: apps/waitlist/models.py:275
+#: apps/waitlist/models.py:278
 msgid "test result"
 msgstr "результат теста"
 
-#: apps/waitlist/models.py:276
+#: apps/waitlist/models.py:279
 msgid "test results"
 msgstr "результаты теста"
 
-#: apps/waitlist/models.py:293
+#: apps/waitlist/models.py:296
 msgid "Name the test."
 msgstr "Назовите тест."
 
-#: apps/waitlist/models.py:295
+#: apps/waitlist/models.py:298
 msgid "The maximum cannot be less than the score."
 msgstr "Максимум не может быть меньше балла."
 
-#: apps/waitlist/services.py:52
+#: apps/waitlist/services.py:53
 msgid "The application no longer exists."
 msgstr "Такой заявки больше нет."
 
-#: apps/waitlist/services.py:65 apps/waitlist/services.py:99
+#: apps/waitlist/services.py:65 apps/waitlist/services.py:104
 msgid "The application is in the archive: restore it first."
 msgstr "Заявка в архиве: сначала восстановите её."
+
+#: apps/waitlist/services.py:111
+msgid "Only an application still being worked on can be enrolled."
+msgstr "Зачислить можно только заявку, с которой ещё работают."
+
+#: apps/waitlist/services.py:115
+msgid "The group is in another direction than the application."
+msgstr "Группа относится к другому направлению, чем заявка."
 
 #: apps/waitlist/views.py:69
 msgid "Due today or earlier"

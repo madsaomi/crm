@@ -40,8 +40,9 @@ class ApplicationForm(StyledFormMixin, forms.ModelForm):
 
     The days are a quick pick (any / MWF / TTS) or your own set, as in the
     group form; they are stored in the model's ``days`` mask. ``status``
-    «Enrolled» is set by the enrollment itself, so the form does not offer it
-    (an already enrolled application keeps showing it).
+    «Enrolled» is set by the enrollment itself, so the form does not offer it,
+    and once the application is enrolled the status is read-only: changing it
+    would drop the link to the enrollment.
     """
 
     student = StudentChoiceField(label=_("Student"), queryset=Student.objects.none())
@@ -120,6 +121,10 @@ class ApplicationForm(StyledFormMixin, forms.ModelForm):
         self.fields["branch"].queryset = selectable(Branch.objects.all(), [application.branch_id])
         self.fields["contact_after"].input_formats = DATE_INPUT_FORMATS
         self.fields["status"].choices = self._status_choices(application.status)
+        if application.status == ApplicationStatus.ENROLLED:
+            # Moving an enrolled application on would drop its enrollment
+            # link; the service is the only way in, so the field is read-only.
+            self.fields["status"].disabled = True
         if application.days:
             pattern = pattern_of(application.days)
             self.initial["days_pattern"] = pattern.value

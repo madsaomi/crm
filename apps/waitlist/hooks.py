@@ -16,14 +16,19 @@ from apps.groups.models import Enrollment
 
 from . import services
 from .models import Application
+from .policy import can_change_waitlist
 
 
 def mark_application_enrolled(request: HttpRequest, enrollment: Enrollment) -> None:
     """Set the application named by ``?application=`` enrolled with ``enrollment``.
 
-    A missing or foreign application is ignored (a hand-edited link must not
-    block an enrollment); an archived one refuses, as the card would.
+    Only who may change the waiting list can do it. A missing or foreign
+    application is ignored (a hand-edited link must not block an enrollment);
+    one in the archive, in a final status or about another direction is
+    refused by the service, as the card would.
     """
+    if not can_change_waitlist(request.user):
+        return
     raw = request.GET.get("application", "")
     try:
         application_pk = int(raw)

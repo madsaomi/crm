@@ -9,10 +9,11 @@ charge → payment → booking → room → teacher → application``
 
 * ``save_application``: the student (not archived), then the application.
 * ``archive_application`` / ``restore_application``: the application.
-* ``mark_enrolled``: the application, after the enrollment has been created
-  by ``apps.groups.services.enroll`` (so the enrollment and the group were
-  already locked and released). It sets the status to "enrolled" and keeps
-  the enrollment; nothing else about the application changes.
+* ``mark_enrolled``: the application. It runs **inside the transaction of
+  ``apps.groups.services.enroll``**, called by the enrollment listener, while
+  the enrollment and its group are still locked; the application is locked
+  last, after them. It sets the status to "enrolled" and keeps that
+  enrollment; nothing else about the application changes.
 
 Refusals are ``ValidationError`` keyed by the model field they are about
 (``student``, ``status``, ...), or without a key when they are about the
@@ -29,7 +30,7 @@ from django.utils.translation import gettext as _
 from apps.groups.models import Enrollment
 from apps.students.models import Student
 
-from .models import Application, ApplicationStatus
+from .models import ACTIVE_STATUSES, Application, ApplicationStatus
 
 Actor = AbstractBaseUser | None
 
@@ -87,10 +88,15 @@ def restore_application(application: Application, *, by: Actor) -> bool:
 def mark_enrolled(application: Application, enrollment: Enrollment, *, by: Actor) -> Application:
     """Record that the student was enrolled from ``application`` (SPEC §5.5).
 
-    Called after ``apps.groups.services.enroll`` succeeded, through the
-    enrollment hook the waitlist registers (``apps.waitlist.hooks``), so
-    ``groups`` never imports this app. The enrollment must belong to the
-    application's student. Locks: the application.
+    Called by ``apps.waitlist.hooks`` from an enrollment listener, inside the
+    transaction of ``apps.groups.services.enroll`` and while the enrollment
+    and its group are still locked, so ``groups`` never imports this app. Only
+    an application that is still being worked on (``ACTIVE_STATUSES``) and is
+    about the direction of the enrolled group becomes enrolled; a declined,
+    postponed or already enrolled application is refused, and the link of an
+    enrolled one is never overwritten. Calling it again with the same
+    enrollment is a no-op. Locks: the application, last in the order of
+    ``plans/CONVENTIONS.md``.
     """
     with transaction.atomic():
         locked = _lock_one(Application, application.pk)
@@ -100,6 +106,14 @@ def mark_enrolled(application: Application, enrollment: Enrollment, *, by: Actor
             raise ValidationError(_("The enrollment belongs to another student."))
         if locked.status == ApplicationStatus.ENROLLED and locked.enrollment_id == enrollment.pk:
             return locked
+        if locked.status not in ACTIVE_STATUSES:
+            raise ValidationError(
+                {"status": _("Only an application still being worked on can be enrolled.")}
+            )
+        if enrollment.group.direction_id != locked.direction_id:
+            raise ValidationError(
+                {"enrollment": _("The group is in another direction than the application.")}
+            )
         locked.status = ApplicationStatus.ENROLLED
         locked.enrollment = enrollment
         locked.full_clean()
