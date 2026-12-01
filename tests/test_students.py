@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from apps.accounts.roles import Role
+from apps.core.versions import record_version
 from apps.students.models import Contact, ContactKind, Family, OccupationType, Student
 from apps.students.phones import format_phone, normalize_phone, phone_uri
 
@@ -436,6 +437,9 @@ def test_edit_removing_a_contact_archives_it_and_records_the_actor(client, make_
     data = {
         **STUDENT_FIELDS,
         **management(total=3, initial=2),
+        "record_version": record_version(student),
+        "contacts-0-record_version": record_version(keep),
+        "contacts-1-record_version": record_version(remove),
         "contacts-0-id": str(keep.pk),
         "contacts-0-kind": "mother",
         "contacts-0-phone": "93 485 60 80",

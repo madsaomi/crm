@@ -7,6 +7,7 @@ from django.utils import translation
 from django.utils.text import capfirst
 
 from apps.accounts.roles import Role
+from apps.core.versions import record_version
 from apps.students.models import Contact, ContactKind, Family, Student
 from apps.ui.history import Action, history_entries
 from tests.testapp.models import Note
@@ -122,7 +123,10 @@ def test_student_card_history_names_the_editor(client, make_user):
         "contacts-MIN_NUM_FORMS": "0",
         "contacts-MAX_NUM_FORMS": "1000",
     }
-    client.post(reverse("students:student_update", args=[student.pk]), data)
+    client.post(
+        reverse("students:student_update", args=[student.pk]),
+        {**data, "record_version": record_version(student)},
+    )
 
     content = client.get(student.get_absolute_url()).content.decode()
 

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from django.contrib import admin, messages
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import ValidationError
+from django.db import router, transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from simple_history.admin import SimpleHistoryAdmin
+
+from .versions import VERSION_FIELD, EditVersion, record_version, version_field
 
 
 class ArchivedListFilter(admin.SimpleListFilter):
@@ -49,6 +53,43 @@ class AuditedModelAdmin(SimpleHistoryAdmin):
         actions = super().get_actions(request)
         actions.pop("delete_selected", None)
         return actions
+
+    def get_form(self, request, obj=None, **kwargs):
+        if "fields" not in kwargs:
+            kwargs["fields"] = flatten_fieldsets(self.get_fieldsets(request, obj))
+        if isinstance(kwargs["fields"], (tuple, list)):
+            kwargs["fields"] = [field for field in kwargs["fields"] if field != VERSION_FIELD]
+        form_class = super().get_form(request, obj, **kwargs)
+        if obj is None or not self.has_change_permission(request, obj):
+            return form_class
+
+        url_name = getattr(request.resolver_match, "url_name", "") or ""
+        restoring_version = url_name.endswith("_simple_history")
+        current = self.model.all_objects.filter(pk=obj.pk).first() if restoring_version else obj
+
+        class VersionedAdminForm(form_class):
+            record_version = version_field()
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.initial[VERSION_FIELD] = record_version(current)
+
+            def clean(self):
+                data = super().clean()
+                if self.instance.pk:
+                    EditVersion.from_form(self).lock_and_check(
+                        self.instance, allow_missing=restoring_version
+                    )
+                return data
+
+        return VersionedAdminForm
+
+    def history_form_view(self, request, *args, **kwargs):
+        view = super().history_form_view
+        if request.method == "POST":
+            with transaction.atomic(using=router.db_for_write(self.model)):
+                return view(request, *args, **kwargs)
+        return view(request, *args, **kwargs)
 
     # --- per-row hooks ---------------------------------------------------
 

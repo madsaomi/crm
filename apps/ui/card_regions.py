@@ -42,12 +42,14 @@ class CardRegion:
     template_name: str
     build: Callable[[Model, Any], RegionContent | None]
     order: int = 100
+    fragment_id: str = ""
 
 
 @dataclass(frozen=True)
 class RenderedRegion:
     template_name: str
     content: RegionContent
+    fragment_id: str = ""
 
 
 _registry: dict[tuple[type[Model], str], CardRegion] = {}
@@ -58,7 +60,9 @@ def register_card_region(region: CardRegion) -> None:
     _registry[(region.model, region.key)] = region
 
 
-def card_regions_for(record: Model, user) -> list[RenderedRegion]:
+def card_regions_for(
+    record: Model, user, *, fragment_id: str | None = None
+) -> list[RenderedRegion]:
     """The regions registered for ``record``'s model that ``user`` gets, in order."""
     regions = sorted(
         (region for (model, _key), region in _registry.items() if model is type(record)),
@@ -66,7 +70,9 @@ def card_regions_for(record: Model, user) -> list[RenderedRegion]:
     )
     rendered = []
     for region in regions:
+        if fragment_id is not None and region.fragment_id != fragment_id:
+            continue
         content = region.build(record, user)
         if content is not None:
-            rendered.append(RenderedRegion(region.template_name, content))
+            rendered.append(RenderedRegion(region.template_name, content, region.fragment_id))
     return rendered

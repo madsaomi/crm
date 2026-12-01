@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
-from django.contrib.auth import HASH_SESSION_KEY, get_user_model
+from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY, get_user_model
 from django.utils.crypto import constant_time_compare
 
 from .presence import update_room
@@ -30,13 +30,14 @@ class PageConsumer(AsyncJsonWebsocketConsumer):
         if not initial.is_authenticated:
             return None
         session = self.scope.get("session")
-        if session is not None and not session.exists(session.session_key):
+        session_data = session.load() if session is not None else None
+        if session_data is not None and session_data.get(SESSION_KEY) != str(initial.pk):
             return None
         user = get_user_model().objects.filter(pk=initial.pk).first()
         if not user or not can_access_topic(user, self.topic):
             return None
-        if session is not None and not constant_time_compare(
-            session.get(HASH_SESSION_KEY, ""), user.get_session_auth_hash()
+        if session_data is not None and not constant_time_compare(
+            session_data.get(HASH_SESSION_KEY, ""), user.get_session_auth_hash()
         ):
             return None
         return user

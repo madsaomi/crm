@@ -9,6 +9,7 @@ from django.db.models import Model, QuerySet
 
 from apps.core.money import parse_sum
 from apps.core.months import validate_supported
+from apps.core.versions import EditVersion, add_version_field
 
 _CHECKABLE = (forms.CheckboxInput, forms.CheckboxSelectMultiple, forms.RadioSelect)
 
@@ -31,6 +32,8 @@ def add_validation_error(form: forms.BaseForm, error: ValidationError) -> None:
     """Show ``error`` on ``form``: each message next to the field it names when
     the form has that field, else above the form."""
     if not hasattr(error, "error_dict"):
+        if getattr(error, "code", None) == "stale_record":
+            form.reload_required = True
         form.add_error(None, error)
         return
     for name, messages in error.error_dict.items():
@@ -71,6 +74,17 @@ class ArchivingInlineFormSet(forms.BaseInlineFormSet):
     def delete_existing(self, obj: Model, commit: bool = True) -> None:
         if commit:
             obj.archive(by=self.actor)
+
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        if form.instance.pk is not None:
+            add_version_field(form, form.instance)
+
+    def check_versions(self):
+        for form in sorted(self.initial_forms, key=lambda form: form.instance.pk or 0):
+            version = EditVersion.from_form(form)
+            if version is not None:
+                version.lock_and_check(form.instance)
 
 
 class SumField(forms.IntegerField):

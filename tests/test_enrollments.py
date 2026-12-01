@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.accounts.roles import Role
 from apps.catalog.models import Room
 from apps.comments.models import comments_for
+from apps.core.versions import record_version
 from apps.groups import services
 from apps.groups.models import Enrollment, EnrollmentStatus, Group, GroupStatus
 from apps.groups.seats import count_enrolled, with_enrolled_count
@@ -426,7 +427,12 @@ def test_transfer_page_offers_open_groups_with_seats(world, students, groups, cl
     next_url = students["ivan"].get_absolute_url()
     response = client.post(
         f"{url}?next={next_url}",
-        {"group": groups["b"].pk, "start_date": "2026-09-09", "contract_number": "A-1"},
+        {
+            "group": groups["b"].pk,
+            "start_date": "2026-09-09",
+            "contract_number": "A-1",
+            "record_version": form.initial["record_version"],
+        },
     )
 
     assert response.status_code == 302 and response.url == next_url
@@ -439,7 +445,14 @@ def test_leave_page_requires_a_reason(world, students, groups, client):
     url = reverse("groups:group_enrollment_leave", args=[groups["a"].pk, enrollment.pk])
 
     assert client.post(url, {"end_date": "2026-09-10", "left_reason": ""}).status_code == 200
-    response = client.post(url, {"end_date": "2026-09-10", "left_reason": "Переехал"})
+    response = client.post(
+        url,
+        {
+            "end_date": "2026-09-10",
+            "left_reason": "Переехал",
+            "record_version": record_version(enrollment),
+        },
+    )
 
     assert response.status_code == 302
     enrollment.refresh_from_db()
@@ -642,7 +655,8 @@ def test_group_form_refuses_fewer_seats_than_students(world, students, groups, c
     client.force_login(world["manager"])
 
     response = client.post(
-        reverse("groups:group_update", args=[group.pk]), form_data(world, capacity=1)
+        reverse("groups:group_update", args=[group.pk]),
+        {**form_data(world, capacity=1), "record_version": record_version(group)},
     )
 
     assert response.status_code == 200
@@ -849,6 +863,7 @@ def _admin_action(client, action, objects):
 
 def _admin_group_data(group, **overrides):
     data = {
+        "record_version": record_version(group),
         "direction": group.direction_id,
         "level": group.level_id,
         "teacher": group.teacher_id,
