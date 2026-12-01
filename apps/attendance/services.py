@@ -23,12 +23,13 @@ are recomputed from a stable set.
   returning it to the plan does not bring them back);
 * ``reschedule_lesson`` / ``replan_lesson``: group (not archived), the
   month's lessons, then the lesson's marks. The new day must lie within the
-  course and not be another lesson day of the group. Marks whose enrollment
-  does not cover the new day are removed (archived) and counted in the
-  result. The enrollments are read, not locked: their lock comes first in
-  the order, before the group, so taking it here could deadlock. A race
-  with a concurrent backdated leave can only leave a mark outside the
-  student's dates, which the sheet shows greyed with «Clear» (Q-11);
+  course, not be another lesson day of the group, and leave the room and the
+  teacher free (``_ensure_slot_free``, Q-12). Marks whose enrollment does not
+  cover the new day are removed (archived) and counted in the result. The
+  enrollments are read, not locked: their lock comes first in the order,
+  before the group, so taking it here could deadlock. A race with a
+  concurrent backdated leave can only leave a mark outside the student's
+  dates, which the sheet shows greyed with «Clear» (Q-11);
 * ``set_attendance``: enrollment, group (not archived), lesson (not
   cancelled), the mark itself.
 
@@ -178,6 +179,7 @@ def reschedule_lesson(
         locked.rescheduled_to_date = rescheduled_to_date
         locked.rescheduled_to_time = rescheduled_to_time
         _ensure_day_free(locked)
+        _ensure_slot_free(locked)
         _save_with_month(locked, month_lessons, by)
         removed = _archive_uncovered_marks(locked, by)
         attendance_changed(locked.group_id, by=by)
@@ -197,37 +199,105 @@ def replan_lesson(lesson: Lesson, *, by: Actor) -> LessonChange:
         locked, month_lessons = _lock_lesson_with_month(lesson)
         _transition(locked, LessonStatus.PLANNED)
         _ensure_day_free(locked)
+        _ensure_slot_free(locked)
         _save_with_month(locked, month_lessons, by)
         removed = _archive_uncovered_marks(locked, by)
         attendance_changed(locked.group_id, by=by)
     return LessonChange(locked, removed)
 
 
-def room_clashes(lesson: Lesson) -> list[str]:
-    """Who else takes the group's room when ``lesson`` now takes place: other
-    groups and room bookings, by the shared rules of ``apps.groups.occupancy``.
+def _ensure_slot_free(lesson: Lesson) -> None:
+    """Refuse the lesson's new (effective) slot if the room or the teacher is
+    taken at that time: another group or booking of the room, another moved
+    lesson of the room or the teacher, the teacher's other group (whose lesson
+    on that day is not cancelled), or another room occupant (a catch-up).
 
-    ASSUMPTION(Q-12): a moved lesson is not refused for this, the screen
-    warns; the teacher's other groups are not checked yet.
+    Q-12: a move onto a busy room or teacher is refused, not warned. Runs
+    under the group lock the caller holds; the checks are the shared ones of
+    ``apps.groups.occupancy`` plus the ``Lesson`` rows this app knows. A slot
+    ending after midnight is not checked by the single-day rules.
     """
     group = lesson.group
     start = datetime.datetime.combine(lesson.effective_date, lesson.effective_time)
     end = start + datetime.timedelta(minutes=lesson.duration_minutes)
     if end.date() != start.date():
-        return []
+        return
     slot = RoomBooking(
         room_id=group.room_id, date=start.date(), start_time=start.time(), end_time=end.time()
     )
     today = timezone.localdate()
-    groups = [
-        str(other)
+    messages = [
+        occupancy.room_taken_message(other)
         for other in occupancy.groups_clashing_with_booking(slot, today=today)
         if other.pk != group.pk
     ]
-    bookings = [
-        str(booking) for booking in occupancy.bookings_clashing_with_booking(slot, today=today)
+    messages += [
+        _("The room is already booked at this time: %(booking)s.") % {"booking": booking}
+        for booking in occupancy.bookings_clashing_with_booking(slot, today=today)
     ]
-    return groups + bookings
+    messages += occupancy.other_occupant_messages(
+        group.room, today=today, date=start.date(), start_time=start.time(), end_time=end.time()
+    )
+    messages += _rescheduled_lesson_clashes(lesson, start, end)
+    messages += _teacher_group_clashes(lesson, start, end, today=today)
+    if messages:
+        raise ValidationError({"rescheduled_to_date": messages})
+
+
+def _rescheduled_lesson_clashes(
+    lesson: Lesson, start: datetime.datetime, end: datetime.datetime
+) -> list[str]:
+    """Other groups' lessons moved onto this time (same room or same teacher)."""
+    others = (
+        Lesson.objects.filter(status=LessonStatus.RESCHEDULED)
+        .exclude(pk=lesson.pk)
+        .exclude(group_id=lesson.group_id)
+        .filter(rescheduled_to_date=start.date())
+        .filter(
+            Q(group__room_id=lesson.group.room_id) | Q(group__teacher_id=lesson.group.teacher_id)
+        )
+        .select_related("group")
+        .order_by("pk")
+    )
+    clashes = []
+    for other in others:
+        other_start = datetime.datetime.combine(other.effective_date, other.effective_time)
+        other_end = other_start + datetime.timedelta(minutes=other.duration_minutes)
+        if start < other_end and other_start < end:
+            clashes.append(
+                _("A moved lesson of %(group)s takes this time.") % {"group": other.group}
+            )
+    return clashes
+
+
+def _teacher_group_clashes(
+    lesson: Lesson, start: datetime.datetime, end: datetime.datetime, *, today: datetime.date
+) -> list[str]:
+    """The teacher's other groups at this time; a group whose lesson on this
+    day is cancelled does not occupy the teacher (Q-12)."""
+    group = lesson.group
+    slot = RoomBooking(
+        room_id=group.room_id, date=start.date(), start_time=start.time(), end_time=end.time()
+    )
+    others = [
+        other
+        for other in occupancy.teacher_groups_clashing_with_booking(
+            slot, group.teacher_id, today=today
+        )
+        if other.pk != group.pk
+    ]
+    cancelled = set(
+        Lesson.objects.filter(
+            group_id__in=[other.pk for other in others],
+            date=start.date(),
+            status=LessonStatus.CANCELLED,
+        ).values_list("group_id", flat=True)
+    )
+    return [
+        _("The teacher has group “%(group)s” at this time.") % {"group": other}
+        for other in others
+        if other.pk not in cancelled
+    ]
 
 
 def set_attendance(

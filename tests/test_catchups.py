@@ -891,3 +891,129 @@ def test_student_region_query_count_does_not_grow(world):
     with CaptureQueriesContext(connection) as large:
         student_catchups_region(world["student"], world["supporter"])
     assert len(large.captured_queries) == len(small.captured_queries)
+
+
+# --- Q-21: the «Worked off» badge on the attendance sheet -----------------------
+
+
+def _sheet_html(client, group, month="2026-09"):
+    url = f"{reverse('attendance:group_attendance', args=[group.pk])}?month={month}"
+    response = client.get(url)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def _done_catchup(world, *, mark, date=None) -> CatchUp:
+    catchup = schedule(world, missed=[mark], date=date or D(2026, 9, 10))
+    services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+    return catchup
+
+
+def test_done_catchup_shows_worked_off_badge(world, client):
+    mark = make_absence(world)
+    _done_catchup(world, mark=mark)
+    client.force_login(world["manager"])
+    html = _sheet_html(client, world["group"])
+    assert "Отработано 10.09" in html
+    assert "mark-note" in html
+
+
+def test_no_badge_for_planned_catchup(world, client):
+    mark = make_absence(world)
+    schedule(world, missed=[mark], date=D(2026, 9, 10))  # still planned
+    client.force_login(world["manager"])
+    html = _sheet_html(client, world["group"])
+    assert "mark-note" not in html
+    assert "Отработано" not in html
+
+
+def test_cancelled_catchup_removes_the_badge(world, client):
+    mark = make_absence(world)
+    catchup = _done_catchup(world, mark=mark)
+    services.cancel_catchup(catchup, reason="отменили", by=world["supporter"])
+    client.force_login(world["manager"])
+    html = _sheet_html(client, world["group"])
+    assert "mark-note" not in html
+    assert "Отработано" not in html
+
+
+def test_teacher_sees_the_badge(world, client):
+    mark = make_absence(world)
+    _done_catchup(world, mark=mark)
+    client.force_login(world["teacher"])
+    html = _sheet_html(client, world["group"])
+    assert "Отработано 10.09" in html
+
+
+def test_sheet_query_count_does_not_grow_with_badges(world, client):
+    lessons = open_september(world)
+    counter = 0
+
+    def _add_badged_absence() -> None:
+        nonlocal counter
+        student = Student.objects.create(last_name=f"Ф{counter}", first_name="У")
+        enrollment = enroll(
+            student,
+            world["group"],
+            contract_number=f"LS-Q21-{counter}",
+            start_date=D(2026, 9, 1),
+            by=world["manager"],
+        )
+        mark = attendance_services.set_attendance(
+            lessons[0], enrollment, status=AttendanceStatus.ABSENT, by=world["manager"]
+        )
+        catchup = services.create_catchup(
+            student,
+            missed=[mark],
+            date=D(2026, 9, 10),
+            start_time=T(15, 0),
+            duration_minutes=60,
+            room=world["room"],
+            supporter=world["supporter"],
+            by=world["supporter"],
+        )
+        services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+        counter += 1
+
+    client.force_login(world["manager"])
+    _add_badged_absence()
+    _add_badged_absence()
+    with CaptureQueriesContext(connection) as small:
+        response = client.get(
+            f"{reverse('attendance:group_attendance', args=[world['group'].pk])}?month=2026-09"
+        )
+    assert response.status_code == 200
+    _add_badged_absence()
+    _add_badged_absence()
+    with CaptureQueriesContext(connection) as large:
+        response = client.get(
+            f"{reverse('attendance:group_attendance', args=[world['group'].pk])}?month=2026-09"
+        )
+    assert response.status_code == 200
+    assert len(large.captured_queries) == len(small.captured_queries)
+
+
+def test_marking_done_publishes_the_sheet_change(world, monkeypatch):
+    from apps.catchups import services as catchup_services
+
+    mark = make_absence(world)
+    catchup = schedule(world, missed=[mark], date=D(2026, 9, 10))
+    calls = []
+    monkeypatch.setattr(
+        catchup_services, "attendance_changed", lambda group_id, by: calls.append(group_id)
+    )
+    catchup_services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+    assert calls == [world["group"].pk]
+
+
+def test_cancelling_done_publishes_the_sheet_change(world, monkeypatch):
+    from apps.catchups import services as catchup_services
+
+    mark = make_absence(world)
+    catchup = _done_catchup(world, mark=mark)
+    calls = []
+    monkeypatch.setattr(
+        catchup_services, "attendance_changed", lambda group_id, by: calls.append(group_id)
+    )
+    catchup_services.cancel_catchup(catchup, reason="отменили", by=world["supporter"])
+    assert calls == [world["group"].pk]

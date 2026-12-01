@@ -1,11 +1,14 @@
 """How much a month of an enrollment costs (SPEC §5.8). Pure: no database.
 
-* A month is paid as ``BILLABLE_LESSONS_PER_MONTH`` (12) lessons; one lesson
-  costs ``price / 12``.
-* A month is paid for ``N = max(0, 12 − passed − trial)`` lessons, where
-  ``passed`` is the billable lessons of the month before the student's first
-  lesson, and ``trial`` is 1 in the first month of a student who never
-  studied at the centre (``rules`` decides both).
+* A full month is paid as ``BILLABLE_LESSONS_PER_MONTH`` (12) lessons; one
+  lesson costs ``price / 12``.
+* A month is paid for ``N = max(0, capacity − passed − trial)`` lessons, where
+  ``capacity`` is the month's schedule capacity (at most 12, see
+  ``apps.attendance.billing.month_capacity``): 12 in a full month, fewer in a
+  course's first or last month (Q-13). ``passed`` is the billable lessons of
+  the month before the student's first lesson, and ``trial`` is 1 in the
+  first month of a student who never studied at the centre (``rules`` decides
+  both).
 * The discount applies to that amount; then the sum is rounded once, on whole
   thousands (``round_thousands``). Whole numbers with one floor division at
   the end: no fractions, no ``float`` (S7-OOD-01).
@@ -49,13 +52,16 @@ def round_thousands(thousands: int) -> int:
     return max(thousands, 0) * 1000
 
 
-def billable_count(*, passed: int, trial: bool) -> int:
-    """``N = max(0, 12 − passed − trial)``: the lessons the month is paid for.
+def billable_count(*, passed: int, trial: bool, capacity: int = BILLABLE_LESSONS_PER_MONTH) -> int:
+    """``N = max(0, capacity − passed − trial)``: the lessons the month is paid for.
 
-    ASSUMPTION(Q-13): literally as SPEC §5.8 writes it, also in a month with
-    fewer than 12 billable lessons (a course starting mid-month).
+    ``capacity`` is the month's schedule capacity (``attendance.billing.month_capacity``),
+    never more than 12; a full month has 12, so the rule is as SPEC §5.8 wrote
+    it. In a course's first or last month (it starts or ends mid-month) the
+    capacity is fewer and the student pays for what the month actually has
+    (Q-13).
     """
-    return max(0, BILLABLE_LESSONS_PER_MONTH - passed - (1 if trial else 0))
+    return max(0, capacity - passed - (1 if trial else 0))
 
 
 # price × lessons × percent kept, divided once: by 12 lessons, 100 % and 1000 sums.

@@ -22,7 +22,7 @@ from apps.core.money import format_sum
 from apps.core.versions import record_version
 from apps.groups.models import Group, RoomBooking
 from apps.groups.services import enroll, leave, save_group
-from apps.groups.weekdays import MWF
+from apps.groups.weekdays import MWF, TTS
 from apps.students.models import Contact, ContactKind, Student
 from apps.students.phones import format_phone
 
@@ -698,11 +698,19 @@ def test_sheet_query_count_does_not_grow_with_students_and_lessons(client, world
     Lesson.objects.filter(group=small).exclude(date=SEPTEMBER[0]).update(
         archived_at=datetime.datetime(2026, 9, 1, tzinfo=datetime.UTC)
     )
-    enroll(
+    small_enrollment = enroll(
         Student.objects.create(last_name="А", first_name="Б"),
         small,
         contract_number="LS5-201",
         start_date=D(2026, 9, 2),
+        by=world["manager"],
+    )
+    # A mark on each sheet too, so the one «Worked off» note query (Q-21) runs
+    # for both and the comparison stays apples-to-apples.
+    services.set_attendance(
+        Lesson.objects.get(group=small, date=SEPTEMBER[0]),
+        small_enrollment,
+        status="present",
         by=world["manager"],
     )
     services.open_month(world["group"], year=2026, month=9, by=world["manager"])
@@ -999,8 +1007,8 @@ def test_no_arrow_past_the_first_or_last_month(client, world):
     assert "month=2101-01" not in last and "month=2100-11" in last
 
 
-def test_moving_into_a_booked_room_warns(client, world):
-    # ASSUMPTION(Q-12): a warning, not a refusal.
+def test_moving_into_a_booked_room_is_refused(client, world):
+    # Q-12: moving onto a busy room is refused at the date field, not a warning.
     group = world["make_group"](teacher=world["other_teacher"], room=world["other_room"], end=None)
     march = services.open_month(group, year=2030, month=3, by=world["manager"])
     RoomBooking.objects.create(
@@ -1015,8 +1023,179 @@ def test_moving_into_a_booked_room_warns(client, world):
     response = client.post(
         url("reschedule", march[1].pk),
         {"rescheduled_to_date": "2030-03-05", "record_version": record_version(march[1])},
-        follow=True,
     )
-    texts = [str(message) for message in response.context["messages"]]
-    assert any("Экзамен" in text for text in texts), texts
-    assert Lesson.objects.get(pk=march[1].pk).status == LessonStatus.RESCHEDULED
+    assert response.status_code == 200
+    assert "Экзамен" in response.content.decode()
+    assert Lesson.objects.get(pk=march[1].pk).status == LessonStatus.PLANNED
+
+
+def _clash_group(world, *, teacher, room, weekdays, start_time, end=None):
+    """A group for the Q-12 move tests, away from the main group's room and
+    teacher unless a clash is wanted, with an open-ended course for 2030."""
+    return save_group(
+        Group(
+            direction=world["group"].direction,
+            level=world["group"].level,
+            teacher=teacher,
+            room=room,
+            weekdays=weekdays,
+            start_time=start_time,
+            duration_minutes=90,
+            start_date=D(2030, 1, 1),
+            end_date=end,
+            capacity=12,
+            monthly_price=PRICE,
+        ),
+        by=world["manager"],
+    )
+
+
+def test_moving_onto_another_group_in_the_room_is_refused(world):
+    # Q-12: another group of the same room at the new time blocks the move.
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    services.open_month(moving, year=2030, month=3, by=world["manager"])
+    other = _clash_group(
+        world, teacher=world["other_teacher"], room=world["room"], weekdays=TTS, start_time=T(14, 0)
+    )
+    services.open_month(other, year=2030, month=3, by=world["manager"])
+    lessons = Lesson.objects.filter(group=moving, billing_month=D(2030, 3, 1))
+    with pytest.raises(ValidationError) as error:
+        services.reschedule_lesson(
+            lessons[1],
+            rescheduled_to_date=D(2030, 3, 5),
+            rescheduled_to_time=T(14, 0),
+            by=world["manager"],
+        )
+    assert "rescheduled_to_date" in error.value.message_dict
+
+
+def test_moving_onto_the_teachers_other_group_is_refused(world):
+    # Q-12: the teacher leading another group in another room blocks the move.
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    services.open_month(moving, year=2030, month=3, by=world["manager"])
+    other = _clash_group(
+        world, teacher=world["teacher"], room=world["other_room"], weekdays=TTS, start_time=T(14, 0)
+    )
+    services.open_month(other, year=2030, month=3, by=world["manager"])
+    lessons = Lesson.objects.filter(group=moving, billing_month=D(2030, 3, 1))
+    with pytest.raises(ValidationError) as error:
+        services.reschedule_lesson(
+            lessons[1],
+            rescheduled_to_date=D(2030, 3, 5),
+            rescheduled_to_time=T(14, 0),
+            by=world["manager"],
+        )
+    assert "rescheduled_to_date" in error.value.message_dict
+
+
+def test_moving_onto_another_groups_moved_lesson_is_refused(world):
+    # Q-12: a lesson of another group moved onto this time (same room) blocks.
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    services.open_month(moving, year=2030, month=3, by=world["manager"])
+    other = _clash_group(
+        world, teacher=world["other_teacher"], room=world["room"], weekdays=MWF, start_time=T(15, 0)
+    )
+    other_lessons = services.open_month(other, year=2030, month=3, by=world["manager"])
+    services.reschedule_lesson(
+        other_lessons[1],
+        rescheduled_to_date=D(2030, 3, 5),
+        rescheduled_to_time=T(14, 0),
+        by=world["manager"],
+    )
+    lessons = Lesson.objects.filter(group=moving, billing_month=D(2030, 3, 1))
+    with pytest.raises(ValidationError) as error:
+        services.reschedule_lesson(
+            lessons[1],
+            rescheduled_to_date=D(2030, 3, 5),
+            rescheduled_to_time=T(14, 0),
+            by=world["manager"],
+        )
+    assert "rescheduled_to_date" in error.value.message_dict
+
+
+def test_moving_onto_a_catchup_is_refused(world):
+    # Q-12: another room occupant (a catch-up) blocks the move.
+    from apps.catchups.services import create_catchup
+
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    services.open_month(moving, year=2030, month=3, by=world["manager"])
+    create_catchup(
+        world["student"],
+        missed=[],
+        date=D(2030, 3, 5),
+        start_time=T(9, 0),
+        duration_minutes=60,
+        room=world["room"],
+        supporter=world["supporter"],
+        reason="отстаёт",
+        by=world["supporter"],
+    )
+    lessons = Lesson.objects.filter(group=moving, billing_month=D(2030, 3, 1))
+    with pytest.raises(ValidationError) as error:
+        services.reschedule_lesson(
+            lessons[1], rescheduled_to_date=D(2030, 3, 5), by=world["manager"]
+        )
+    assert "rescheduled_to_date" in error.value.message_dict
+
+
+def test_moving_to_a_free_time_is_allowed(world):
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    lessons = services.open_month(moving, year=2030, month=3, by=world["manager"])
+    moved = services.reschedule_lesson(
+        lessons[1],
+        rescheduled_to_date=D(2030, 3, 5),
+        rescheduled_to_time=T(14, 0),
+        by=world["manager"],
+    ).lesson
+    assert moved.status == LessonStatus.RESCHEDULED
+
+
+def test_past_booking_does_not_block_a_move(world):
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    lessons = services.open_month(moving, year=2030, month=3, by=world["manager"])
+    RoomBooking.objects.create(
+        room=world["room"],
+        date=D(2026, 11, 10),  # in the past: history, blocks nothing
+        start_time=T(9, 0),
+        end_time=T(10, 0),
+        reason="В прошлом",
+        created_by=world["manager"],
+    )
+    moved = services.reschedule_lesson(
+        lessons[1], rescheduled_to_date=D(2030, 3, 5), by=world["manager"]
+    ).lesson
+    assert moved.status == LessonStatus.RESCHEDULED
+
+
+def test_teachers_cancelled_lesson_that_day_does_not_block(world):
+    # Q-12: the teacher's other group whose lesson on that day is cancelled
+    # does not occupy the teacher.
+    moving = _clash_group(
+        world, teacher=world["teacher"], room=world["room"], weekdays=MWF, start_time=T(9, 0)
+    )
+    services.open_month(moving, year=2030, month=3, by=world["manager"])
+    other = _clash_group(
+        world, teacher=world["teacher"], room=world["other_room"], weekdays=TTS, start_time=T(14, 0)
+    )
+    services.open_month(other, year=2030, month=3, by=world["manager"])
+    services.cancel_lesson(Lesson.objects.get(group=other, date=D(2030, 3, 5)), by=world["manager"])
+    lessons = Lesson.objects.filter(group=moving, billing_month=D(2030, 3, 1))
+    moved = services.reschedule_lesson(
+        lessons[1],
+        rescheduled_to_date=D(2030, 3, 5),
+        rescheduled_to_time=T(14, 0),
+        by=world["manager"],
+    ).lesson
+    assert moved.status == LessonStatus.RESCHEDULED

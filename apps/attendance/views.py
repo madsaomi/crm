@@ -37,7 +37,7 @@ from apps.ui.forms import add_validation_error
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import ReadRequiredMixin, ScreenMixin, SectionAccessMixin, safe_next_url
 
-from . import links, services
+from . import annotations, links, services
 from .forms import MarkAttendanceForm, OpenMonthForm, RescheduleLessonForm, SheetMonthForm
 from .links import lesson_sheet_url, sheet_url
 from .models import Attendance, Lesson, LessonStatus, enrollment_covers
@@ -133,6 +133,7 @@ def cell_context(
     mark: Attendance | None,
     can_mark: bool,
     student_name: str,
+    note: str = "",
 ) -> dict[str, Any]:
     """What ``_cell.html`` needs for one cell of the sheet."""
     # ASSUMPTION(Q-07): outside the enrollment's dates a cell is off (grey, inactive).
@@ -153,6 +154,7 @@ def cell_context(
         "clearable": clearable,
         "student_name": student_name,
         "cell_id": f"cell-{enrollment.pk}-{lesson.pk}",
+        "note": note,
     }
 
 
@@ -201,6 +203,9 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
         )
         marks = Attendance.objects.filter(lesson__in=lessons, enrollment__in=enrollments)
         mark_map = {(mark.enrollment_id, mark.lesson_id): mark for mark in marks}
+        # Q-21: the «Worked off» notes of the sheet's marks, one call for the
+        # whole sheet (each registered note function is one query).
+        notes = annotations.mark_notes([mark.pk for mark in marks])
         can_mark = can_mark_attendance(user, group)
         can_manage = can_manage_lessons(user, group)
         openable = set(
@@ -221,9 +226,10 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
                         cell_context(
                             lesson=lesson,
                             enrollment=enrollment,
-                            mark=mark_map.get((enrollment.pk, lesson.pk)),
+                            mark=(mark := mark_map.get((enrollment.pk, lesson.pk))),
                             can_mark=can_mark,
                             student_name=name,
+                            note=notes.get(mark.pk, "") if mark else "",
                         )
                         for lesson in lessons
                     ],
@@ -352,6 +358,7 @@ class MarkAttendanceView(AttendanceScreen, View):
             mark=mark,
             can_mark=True,
             student_name=str(enrollment.student),
+            note=annotations.mark_notes([mark.pk]).get(mark.pk, "") if mark else "",
         )
         context.update(error=error, refocus=True, mark_url=request.path)
         return render(request, "attendance/_cell.html", context)
@@ -469,13 +476,6 @@ class RescheduleLessonView(LessonScreen, VersionedFormMixin, FormView):
             % {"date": day, "new": f"{moved.effective_date:%d.%m.%Y} {moved.effective_time:%H:%M}"},
         )
         _removed_marks_message(self.request, change.removed_marks)
-        # ASSUMPTION(Q-12): a room taken at the new time is a warning, not a refusal.
-        clashes = services.room_clashes(moved)
-        if clashes:
-            messages.warning(
-                self.request,
-                _("The room is taken at the new time: %(who)s.") % {"who": "; ".join(clashes)},
-            )
         return HttpResponseRedirect(self.get_success_url())
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:

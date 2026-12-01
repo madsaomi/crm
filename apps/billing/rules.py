@@ -22,7 +22,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Iterable, Sequence
 
-from apps.attendance.billing import StartBilling
+from apps.attendance.billing import StartBilling, month_capacity
 from apps.attendance.models import Lesson
 from apps.groups.models import Enrollment, Group
 
@@ -145,8 +145,11 @@ def fill_charge(
     """Compute ``charge`` (its ``billing_month`` set) by the rule: price,
     lessons paid, trial, the discount's snapshot, and the sums."""
     trial = trial_applies(charge, enrollment, start)
+    capacity = month_capacity(group, charge.billing_month.year, charge.billing_month.month)
     charge.base_price = group.monthly_price
-    charge.lessons = billable_count(passed=passed(enrollment, lessons), trial=trial)
+    charge.lessons = billable_count(
+        passed=passed(enrollment, lessons), trial=trial, capacity=capacity
+    )
     charge.trial = trial
     charge.discount_kind = discount.kind if discount else ""
     charge.discount_percent = discount.percent if discount else None

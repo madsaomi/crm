@@ -8,11 +8,17 @@ and save just the rows whose flag changed.
 
 from __future__ import annotations
 
+import calendar
 import datetime
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from apps.groups.models import Group
+from apps.groups.weekdays import from_mask
+
 from .models import Lesson, LessonQuerySet, LessonStatus
+
+ONE_DAY = datetime.timedelta(days=1)
 
 # ASSUMPTION(Q-04): a month is billed as 12 lessons even when the calendar has
 # 13 class days. Every class day gets a lesson (attendance is marked on all of
@@ -49,6 +55,31 @@ def assign_billability(lessons: Iterable[Lesson]) -> list[Lesson]:
             lesson.is_billable = flag
             changed.append(lesson)
     return changed
+
+
+def month_capacity(group: Group, year: int, month: int) -> int:
+    """The schedule slots of ``group`` in ``(year, month)``, capped at 12.
+
+    The number of days of the group's weekdays that fall in the month within
+    the course dates, never more than ``BILLABLE_LESSONS_PER_MONTH``. Counted
+    by the schedule, not by the ``Lesson`` rows: cancelling or moving a lesson
+    does not shrink the month (SPEC §5.8). A month the course runs all through
+    has capacity 12; the first or last month (the course starts or ends
+    mid-month) has fewer (Q-13).
+    """
+    weekdays = set(from_mask(group.weekdays))
+    _, last_day = calendar.monthrange(year, month)
+    start = max(datetime.date(year, month, 1), group.start_date)
+    end = datetime.date(year, month, last_day)
+    if group.end_date is not None:
+        end = min(end, group.end_date)
+    slots = 0
+    day = start
+    while day <= end:
+        if day.weekday() in weekdays:
+            slots += 1
+        day += ONE_DAY
+    return min(BILLABLE_LESSONS_PER_MONTH, slots)
 
 
 def billable_lessons(group_id: int, billing_month: datetime.date) -> LessonQuerySet:

@@ -171,6 +171,26 @@ def test_billable_count(passed, trial, lessons):
 
 
 @pytest.mark.parametrize(
+    ("capacity", "passed", "trial", "lessons"),
+    [(7, 0, False, 7), (7, 2, False, 5), (7, 0, True, 6), (7, 5, True, 1), (7, 8, False, 0)],
+)
+def test_billable_count_respects_the_months_capacity(capacity, passed, trial, lessons):
+    """Q-13: N = max(0, capacity − passed − trial), where capacity ≤ 12."""
+    assert billable_count(passed=passed, trial=trial, capacity=capacity) == lessons
+
+
+def test_month_capacity_counts_schedule_slots_capped_at_12():
+    from apps.attendance.billing import month_capacity
+
+    full = Group(weekdays=MWF, start_date=D(2026, 9, 1), end_date=D(2026, 12, 31))
+    assert month_capacity(full, 2026, 9) == 12  # 13 MWF days, capped
+    short = Group(weekdays=MWF, start_date=D(2026, 9, 15), end_date=D(2026, 12, 31))
+    assert month_capacity(short, 2026, 9) == 7
+    ending = Group(weekdays=MWF, start_date=D(2026, 9, 1), end_date=D(2026, 9, 18))
+    assert month_capacity(ending, 2026, 9) == 8
+
+
+@pytest.mark.parametrize(
     ("price", "lessons", "amount"),
     [
         (285_000, 4, 95_000),
@@ -324,6 +344,131 @@ def test_next_month_is_full_price_without_trial(world):
     attendance.open_month(world["group"], year=2026, month=10, by=world["manager"])
     charge = services.charge_enrollment(enrollment, billing_month=OCTOBER, by=world["manager"])
     assert (charge.lessons, charge.trial, charge.amount) == (12, False, PRICE)
+
+
+# --- Q-13: a course's first or last month pays for what it actually has -------
+
+
+def course_group(world, *, start, end):
+    """A group whose course runs ``start``..``end`` (MWF, 09:00), away from the
+    main group's room and teacher, so the weekly schedule does not clash."""
+    return save_group(
+        Group(
+            direction=world["group"].direction,
+            level=world["group"].level,
+            teacher=world["other_teacher"],
+            room=world["far_room"],
+            weekdays=MWF,
+            start_time=MORNING,
+            duration_minutes=90,
+            start_date=start,
+            end_date=end,
+            capacity=12,
+            monthly_price=PRICE,
+        ),
+        by=world["manager"],
+    )
+
+
+def test_course_starting_mid_month_charges_its_schedule_capacity(world):
+    """Q-13: a course starting 15.09 (MWF) has 7 slots in September; a student
+    from the first lesson pays 7/12 of the month, not the full 12."""
+    group = course_group(world, start=D(2026, 9, 15), end=D(2026, 12, 31))
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    enrollment = enroll(
+        world["student"](),
+        group,
+        contract_number="LS-Q13-1",
+        start_date=D(2026, 9, 16),
+        by=world["manager"],
+    )
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.lessons, charge.amount) == (7, 400_000)  # 402 500 → 400 000
+
+
+def test_course_starting_mid_month_subtracts_passed_lessons(world):
+    """Q-13: a student joining 21.09 skips the two slots before (16.09, 18.09)."""
+    group = course_group(world, start=D(2026, 9, 15), end=D(2026, 12, 31))
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    enrollment = enroll(
+        world["student"](),
+        group,
+        contract_number="LS-Q13-2",
+        start_date=D(2026, 9, 21),
+        by=world["manager"],
+    )
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.lessons, charge.amount) == (5, 290_000)  # 287 500 → 290 000
+
+
+def test_course_starting_mid_month_with_trial(world):
+    """Q-13: the trial still takes one lesson off a short first month."""
+    group = course_group(world, start=D(2026, 9, 15), end=D(2026, 12, 31))
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    enrollment = enroll(
+        world["student"](studied_before=False),
+        group,
+        contract_number="LS-Q13-3",
+        start_date=D(2026, 9, 16),
+        by=world["manager"],
+    )
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.lessons, charge.trial, charge.amount) == (6, True, 345_000)
+
+
+def test_cancelled_lesson_in_a_short_month_does_not_shrink_it(world):
+    """Q-13: the month is sized by the schedule, not the lessons left standing."""
+    group = course_group(world, start=D(2026, 9, 15), end=D(2026, 12, 31))
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    attendance.cancel_lesson(
+        Lesson.objects.get(group=group, date=D(2026, 9, 16)), by=world["manager"]
+    )
+    enrollment = enroll(
+        world["student"](),
+        group,
+        contract_number="LS-Q13-4",
+        start_date=D(2026, 9, 16),
+        by=world["manager"],
+    )
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.lessons, charge.amount) == (7, 400_000)
+
+
+def test_course_ending_mid_month_charges_its_schedule_capacity(world):
+    """Q-13: the same capacity counts for the month the course ends in."""
+    group = course_group(world, start=D(2026, 9, 1), end=D(2026, 9, 18))
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    enrollment = enroll(
+        world["student"](),
+        group,
+        contract_number="LS-Q13-5",
+        start_date=D(2026, 9, 2),
+        by=world["manager"],
+    )
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.lessons, charge.amount) == (8, 460_000)
+
+
+def test_fixed_price_discount_scales_with_a_short_month(world):
+    """Q-13 + Q-10: a fixed price is the month's price, divided in a short month."""
+    group = course_group(world, start=D(2026, 9, 15), end=D(2026, 12, 31))
+    attendance.open_month(group, year=2026, month=9, by=world["manager"])
+    enrollment = enroll(
+        world["student"](),
+        group,
+        contract_number="LS-Q13-6",
+        start_date=D(2026, 9, 16),
+        by=world["manager"],
+    )
+    services.set_discount(
+        enrollment,
+        kind=DiscountKind.FIXED_PRICE,
+        fixed_price=600_000,
+        reason="тест",
+        by=world["manager"],
+    )
+    charge = services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])
+    assert (charge.lessons, charge.amount) == (7, 350_000)  # 600 000 / 12 × 7
 
 
 def test_charge_month_charges_everyone_once_and_repeats_safely(world):

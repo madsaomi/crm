@@ -239,6 +239,11 @@ msgstr "Занятие «%(current)s» нельзя перевести в «%(ne
 msgid "The group already has a lesson on %(date)s."
 msgstr "У группы уже есть занятие %(date)s."
 
+#: apps/attendance/services.py:266
+#, python-format
+msgid "A moved lesson of %(group)s takes this time."
+msgstr "На это время перенесено занятие группы «%(group)s»."
+
 #: apps/attendance/views.py:58
 #, python-format
 msgid "Marks removed: %(count)s."
@@ -289,12 +294,7 @@ msgstr "Занятие %(date)s возвращено в план."
 msgid "Lesson %(date)s moved to %(new)s."
 msgstr "Занятие %(date)s перенесено на %(new)s."
 
-#: apps/attendance/views.py:466
-#, python-format
-msgid "The room is taken at the new time: %(who)s."
-msgstr "Кабинет в новое время занят: %(who)s."
-
-#: apps/attendance/views.py:473
+#: apps/attendance/views.py:460
 #, python-format
 msgid "Reschedule lesson %(date)s"
 msgstr "Перенести занятие %(date)s"
@@ -3090,6 +3090,11 @@ msgstr "Отработка перемещена в архив."
 
 msgid "Catch-up restored."
 msgstr "Отработка восстановлена."
+
+#: apps/catchups/notes.py:29
+#, python-format
+msgid "Worked off %(date)s"
+msgstr "Отработано %(date)s"
 
 msgid "Schedule a catch-up"
 msgstr "Назначить отработку"
