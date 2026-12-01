@@ -249,3 +249,17 @@ class AuditedModel(TimeStampedModel, ArchivableModel):
 
     def _save_archive_state(self, by: AbstractBaseUser) -> None:
         self.save_as(by, update_fields=self._archive_update_fields())
+
+
+class ArchivedWithReason(AuditedModel):
+    """A row cancelled with a reason (money, contracts): archiving and
+    restoring save ``archive_reason`` with the archive state, in one history
+    row (the services of the app that owns the rows set it)."""
+
+    archive_reason = models.CharField(_("reason for cancelling"), max_length=200, blank=True)
+
+    class Meta(AuditedModel.Meta):
+        abstract = True
+
+    def _archive_update_fields(self) -> list[str]:
+        return [*super()._archive_update_fields(), "archive_reason"]

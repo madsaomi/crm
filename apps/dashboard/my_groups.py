@@ -1,11 +1,13 @@
 """«My groups» on a manager's home page (SPEC §5.4.1).
 
 One row per running group (not archived, not finished) with: seats, debtors,
-students with absences in a row, and whether this month is still unopened.
-Every figure comes from a fixed number of queries whatever the number of
-groups: annotations on the groups query, plus one grouped query for debtors
-and one for the latest marks. Debtors are money: they are computed only for
-who may see money (``billing.policy.can_see_money``).
+students with absences in a row, whether this month is still unopened, and
+active enrollments whose contract is not signed yet. Every figure comes from
+a fixed number of queries whatever the number of groups: annotations on the
+groups query, plus grouped queries for debtors, the latest marks and unsigned
+contracts. Debtors are money and contracts are numbers: they are computed
+only for who may see them (both are administrators and managers, the same
+roles, so the rows never reach a teacher or a supporter).
 
 This module is the top of the dependency chain (nobody imports ``dashboard``).
 """
@@ -31,6 +33,7 @@ from apps.attendance.models import (
     effective_time_expr,
 )
 from apps.billing.balances import with_balance
+from apps.contracts.models import Contract, ContractStatus
 from apps.groups.models import Enrollment, Group, GroupStatus
 from apps.groups.policy import visible_groups
 from apps.groups.seats import is_full, seats_label, with_enrolled_count
@@ -71,8 +74,8 @@ class GroupRow:
     debtors: int
     absences_in_a_row_count: int
     month_unopened: bool
-    # Contracts without a signature: arrives with task 08 (contracts); no model yet.
-    unsigned_contracts: int | None = None
+    # Active enrollments whose (student, contract number) has no signed contract.
+    unsigned_contracts: int = 0
 
 
 def my_groups_rows(
@@ -90,6 +93,7 @@ def my_groups_rows(
     ids = [group.pk for group in groups]
     debtors = _debtors_by_group(ids)
     absences = _absences_by_group(ids)
+    unsigned = _unsigned_contracts_by_group(ids)
     return [
         GroupRow(
             group=group,
@@ -98,6 +102,7 @@ def my_groups_rows(
             debtors=debtors.get(group.pk, 0),
             absences_in_a_row_count=absences.get(group.pk, 0),
             month_unopened=_overlaps(group, month) and not group.has_month_lessons,
+            unsigned_contracts=unsigned.get(group.pk, 0),
         )
         for group in groups
     ]
@@ -145,6 +150,36 @@ def _debtors_by_group(group_ids: list[int]) -> dict[int, int]:
         .values_list("group", "total")
     )
     return dict(rows)
+
+
+def _unsigned_contracts_by_group(group_ids: list[int]) -> dict[int, int]:
+    """Per group: active enrollments whose contract is not signed.
+
+    An enrollment counts unless the student has a live contract with the
+    status «Signed» under the same number (a transfer keeps the number, so the
+    contract stays in force). An enrollment without a number counts too: there
+    is no contract to sign. Two grouped queries, whatever the number of rows.
+    """
+    if not group_ids:
+        return {}
+    enrollments = list(
+        Enrollment.objects.active()
+        .filter(group__in=group_ids)
+        .values_list("group_id", "student_id", "contract_number")
+    )
+    students = {student_id for _group, student_id, _number in enrollments}
+    signed = {
+        (student_id, number.strip().upper())
+        for student_id, number in Contract.objects.filter(
+            student_id__in=students, status=ContractStatus.SIGNED
+        ).values_list("student_id", "number")
+        if number and number.strip()
+    }
+    per_group: Counter[int] = Counter()
+    for group_id, student_id, number in enrollments:
+        if not (number or "").strip() or (student_id, number.strip().upper()) not in signed:
+            per_group[group_id] += 1
+    return dict(per_group)
 
 
 def _absences_by_group(group_ids: list[int]) -> dict[int, int]:

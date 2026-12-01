@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:03+0500\n"
+"POT-Creation-Date: 2026-12-01 14:56+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -102,7 +102,7 @@ msgstr "Перенесено"
 msgid "group"
 msgstr "группа"
 
-#: apps/attendance/models.py:104 apps/billing/models.py:245
+#: apps/attendance/models.py:104 apps/billing/models.py:231
 #: apps/groups/models.py:308
 msgid "date"
 msgstr "дата"
@@ -117,7 +117,8 @@ msgid "duration, minutes"
 msgstr "длительность, минут"
 
 #: apps/attendance/models.py:112 apps/attendance/models.py:226
-#: apps/groups/models.py:115 apps/groups/models.py:453
+#: apps/contracts/models.py:74 apps/groups/models.py:115
+#: apps/groups/models.py:453
 msgid "status"
 msgstr "статус"
 
@@ -129,7 +130,7 @@ msgstr "перенесено на дату"
 msgid "rescheduled to time"
 msgstr "перенесено на время"
 
-#: apps/attendance/models.py:118 apps/billing/models.py:164
+#: apps/attendance/models.py:118 apps/billing/models.py:150
 msgid "billing month"
 msgstr "расчётный месяц"
 
@@ -178,7 +179,7 @@ msgid "Excused"
 msgstr "Отпросился"
 
 #: apps/attendance/models.py:222 apps/billing/models.py:63
-#: apps/billing/models.py:162 apps/groups/models.py:475
+#: apps/billing/models.py:148 apps/groups/models.py:475
 msgid "enrollment"
 msgstr "зачисление"
 
@@ -307,7 +308,8 @@ msgid "Debtors"
 msgstr "Должники"
 
 #: apps/billing/forms.py:30 apps/billing/forms.py:48 apps/billing/forms.py:71
-#: apps/schedule/views.py:183 templates/schedule/booking_detail.html:13
+#: apps/contracts/forms.py:37 apps/schedule/views.py:183
+#: templates/schedule/booking_detail.html:13
 msgid "Reason"
 msgstr "Причина"
 
@@ -391,7 +393,7 @@ msgid "Other: fixed price"
 msgstr "Другая: фиксированная цена"
 
 #: apps/billing/models.py:65 apps/billing/models.py:80
-#: apps/billing/models.py:171
+#: apps/billing/models.py:157
 msgid "discount"
 msgstr "скидка"
 
@@ -399,7 +401,7 @@ msgstr "скидка"
 msgid "percent"
 msgstr "процент"
 
-#: apps/billing/models.py:73 apps/billing/models.py:165
+#: apps/billing/models.py:73 apps/billing/models.py:151
 #: apps/groups/models.py:112
 msgid "price per month, UZS"
 msgstr "цена за месяц, сум"
@@ -441,93 +443,90 @@ msgstr "Укажите цену месяца со скидкой."
 msgid "Say why the discount is given."
 msgstr "Укажите причину скидки."
 
-#: apps/billing/models.py:142
-msgid "reason for cancelling"
-msgstr "причина отмены"
-
-#: apps/billing/models.py:167
+#: apps/billing/models.py:153
 msgid "lessons paid"
 msgstr "оплачиваемых занятий"
 
-#: apps/billing/models.py:169
+#: apps/billing/models.py:155
 msgid "trial lesson"
 msgstr "пробное занятие"
 
-#: apps/billing/models.py:173
+#: apps/billing/models.py:159
 msgid "discount, %"
 msgstr "скидка, %"
 
-#: apps/billing/models.py:175
+#: apps/billing/models.py:161
 msgid "discount price, UZS"
 msgstr "цена со скидкой, сум"
 
-#: apps/billing/models.py:177
+#: apps/billing/models.py:163
 msgid "calculated sum, UZS"
 msgstr "расчётная сумма, сум"
 
-#: apps/billing/models.py:178 apps/billing/models.py:244
+#: apps/billing/models.py:164 apps/billing/models.py:230
 msgid "sum, UZS"
 msgstr "сумма, сум"
 
-#: apps/billing/models.py:179
+#: apps/billing/models.py:165
 msgid "reason for recalculation"
 msgstr "причина перерасчёта"
 
-#: apps/billing/models.py:190
+#: apps/billing/models.py:176
 msgid "charge"
 msgstr "начисление"
 
-#: apps/billing/models.py:191
+#: apps/billing/models.py:177
 msgid "charges"
 msgstr "начисления"
 
-#: apps/billing/models.py:198 apps/billing/services.py:170
+#: apps/billing/models.py:184 apps/billing/services.py:170
 msgid "This month is already charged for the enrollment."
 msgstr "За этот месяц по зачислению уже есть начисление."
 
-#: apps/billing/models.py:230
+#: apps/billing/models.py:216
 msgctxt "payment method"
 msgid "Cash"
 msgstr "Наличные"
 
-#: apps/billing/models.py:231
+#: apps/billing/models.py:217
 msgctxt "payment method"
 msgid "Card"
 msgstr "Карта"
 
-#: apps/billing/models.py:232
+#: apps/billing/models.py:218
 msgctxt "payment method"
 msgid "Bank transfer"
 msgstr "Перечисление"
 
-#: apps/billing/models.py:233
+#: apps/billing/models.py:219
 msgctxt "payment method"
 msgid "QR"
 msgstr "QR"
 
-#: apps/billing/models.py:242 apps/groups/models.py:440
-#: apps/students/models.py:105 apps/students/models.py:153
+#: apps/billing/models.py:228 apps/contracts/models.py:70
+#: apps/groups/models.py:440 apps/students/models.py:105
+#: apps/students/models.py:153
 msgid "student"
 msgstr "ученик"
 
-#: apps/billing/models.py:246
+#: apps/billing/models.py:232
 msgid "payment method"
 msgstr "способ оплаты"
 
-#: apps/billing/models.py:249
+#: apps/billing/models.py:235
 msgid "received by"
 msgstr "принял"
 
-#: apps/billing/models.py:253 apps/comments/models.py:41
-#: apps/comments/models.py:44
+#: apps/billing/models.py:239 apps/comments/models.py:41
+#: apps/comments/models.py:44 apps/contracts/models.py:78
 msgid "comment"
 msgstr "комментарий"
 
-#: apps/billing/models.py:259
+#: apps/billing/models.py:245
 msgid "payment"
 msgstr "оплата"
 
-#: apps/billing/models.py:260
+#: apps/billing/models.py:246
 msgid "payments"
 msgstr "оплаты"
 
@@ -578,7 +577,7 @@ msgstr ""
 "Сначала откройте %(month)s в посещаемости: начисление считается по занятиям "
 "месяца."
 
-#: apps/billing/services.py:427
+#: apps/billing/services.py:427 apps/contracts/services.py:144
 msgid "Say why it is cancelled."
 msgstr "Укажите причину отмены."
 
@@ -619,7 +618,7 @@ msgctxt "money row action"
 msgid "Cancel"
 msgstr "Отменить"
 
-#: apps/billing/tables.py:73 apps/ui/views.py:368
+#: apps/billing/tables.py:73 apps/contracts/tables.py:35 apps/ui/views.py:368
 #: templates/ui/detail_actions.html:19
 msgid "Restore"
 msgstr "Восстановить"
@@ -723,6 +722,7 @@ msgid "Cancel the charge"
 msgstr "Отменить начисление"
 
 #: apps/billing/views.py:420 apps/billing/views.py:570
+#: apps/contracts/views.py:227
 msgid "Back"
 msgstr "Назад"
 
@@ -965,6 +965,133 @@ msgstr "Комментарий добавлен."
 msgid "Comment moved to the archive."
 msgstr "Комментарий перенесён в архив."
 
+#: apps/contracts/apps.py:8 templates/contracts/student_contracts_region.html:5
+msgid "Contracts"
+msgstr "Договоры"
+
+#: apps/contracts/models.py:37
+msgid "The scan is larger than 10 MB."
+msgstr "Скан больше 10 МБ."
+
+#: apps/contracts/models.py:54
+msgid "Formed"
+msgstr "Сформирован"
+
+#: apps/contracts/models.py:55
+msgid "Signed"
+msgstr "Подписан"
+
+#: apps/contracts/models.py:56
+msgid "Terminated"
+msgstr "Расторгнут"
+
+#: apps/contracts/models.py:72 apps/groups/models.py:446
+msgid "contract number"
+msgstr "номер договора"
+
+#: apps/contracts/models.py:72 apps/groups/forms.py:161
+#: apps/groups/models.py:446
+msgid "E.g. LS5-598."
+msgstr "Например, LS5-598."
+
+#: apps/contracts/models.py:76
+msgid "signed on"
+msgstr "дата подписания"
+
+#: apps/contracts/models.py:77
+msgid "terminated on"
+msgstr "дата расторжения"
+
+#: apps/contracts/models.py:80
+msgid "scan"
+msgstr "скан"
+
+#: apps/contracts/models.py:84
+msgid "A PDF, JPG or PNG file, up to 10 MB."
+msgstr "Файл PDF, JPG или PNG, до 10 МБ."
+
+#: apps/contracts/models.py:90
+msgid "contract"
+msgstr "договор"
+
+#: apps/contracts/models.py:91
+msgid "contracts"
+msgstr "договоры"
+
+#: apps/contracts/models.py:98
+msgid "The student already has a contract with this number."
+msgstr "У ученика уже есть договор с таким номером."
+
+#: apps/contracts/models.py:115
+msgid "Enter the date the contract was signed."
+msgstr "Укажите дату подписания договора."
+
+#: apps/contracts/models.py:117
+msgid "Enter the date the contract was terminated."
+msgstr "Укажите дату расторжения договора."
+
+#: apps/contracts/models.py:124
+msgid "The termination date cannot be before the signing date."
+msgstr "Дата расторжения не может быть раньше даты подписания."
+
+#: apps/contracts/services.py:72
+msgid "No enrollment of the student has this contract number."
+msgstr "Ни у одного зачисления ученика нет такого номера договора."
+
+#: apps/contracts/services.py:152
+msgid "The contract no longer exists."
+msgstr "Такого договора больше нет."
+
+#: apps/contracts/services.py:164
+msgid "The contract is already cancelled."
+msgstr "Договор уже отменён."
+
+#: apps/contracts/tables.py:29
+msgctxt "contract row action"
+msgid "Cancel"
+msgstr "Отменить"
+
+#: apps/contracts/tables.py:38
+msgid "Restore this contract? It becomes live again."
+msgstr "Восстановить договор? Он снова станет действующим."
+
+#: apps/contracts/tables.py:48 apps/staff/views.py:106 apps/ui/views.py:357
+#: templates/ui/detail_actions.html:6
+msgid "Edit"
+msgstr "Изменить"
+
+#: apps/contracts/views.py:127 apps/contracts/views.py:174
+msgid "Contract saved."
+msgstr "Договор сохранён."
+
+#: apps/contracts/views.py:133
+#, python-format
+msgid "Draw up a contract: %(student)s"
+msgstr "Оформить договор: %(student)s"
+
+#: apps/contracts/views.py:181
+#, python-format
+msgid "Edit contract: %(contract)s"
+msgstr "Изменить договор: %(contract)s"
+
+#: apps/contracts/views.py:212
+msgid "Contract cancelled."
+msgstr "Договор отменён."
+
+#: apps/contracts/views.py:219
+#, python-format
+msgid "Cancel contract %(number)s"
+msgstr "Отменить договор %(number)s"
+
+#: apps/contracts/views.py:222
+#, python-format
+msgid "Contract %(number)s is now «%(status)s»."
+msgstr "Договор %(number)s теперь «%(status)s»."
+
+#: apps/contracts/views.py:225
+msgid "Cancel the contract"
+msgstr "Отменить договор"
+
 #: apps/core/admin.py:15
 msgid "archived"
 msgstr "в архиве"
@@ -1037,6 +1164,10 @@ msgstr "перенёс в архив"
 msgid "This record clashes with an existing one."
 msgstr "Запись конфликтует с уже существующей."
 
+#: apps/core/models.py:259
+msgid "reason for cancelling"
+msgstr "причина отмены"
+
 #: apps/core/money.py:11
 #, python-format
 msgid "%(amount)s UZS"
@@ -1105,10 +1236,6 @@ msgstr "Чтобы выбрать дни вручную, выберите «Др
 #: apps/groups/forms.py:161
 msgid "Contract number"
 msgstr "Номер договора"
-
-#: apps/groups/forms.py:161 apps/groups/models.py:446
-msgid "E.g. LS5-598."
-msgstr "Например, LS5-598."
 
 #: apps/groups/forms.py:170
 msgid "First lesson"
@@ -1294,10 +1421,6 @@ msgctxt "enrollment status"
 msgid "Left"
 msgstr "Ушёл"
 
-#: apps/groups/models.py:446
-msgid "contract number"
-msgstr "номер договора"
-
 #: apps/groups/models.py:449
 msgid "first lesson"
 msgstr "первое занятие"
@@ -1399,6 +1522,7 @@ msgid "Only mine"
 msgstr "Только мои"
 
 #: apps/groups/views.py:124 apps/groups/views.py:151 apps/staff/views.py:82
+#: templates/contracts/student_contracts_region.html:26
 #: templates/groups/enrollments_table.html:11
 #: templates/groups/group_detail.html:27
 msgid "Status"
@@ -1572,11 +1696,6 @@ msgstr "Телефон"
 #: apps/staff/views.py:99
 msgid "No staff yet."
 msgstr "Пока нет сотрудников."
-
-#: apps/staff/views.py:106 apps/ui/views.py:357
-#: templates/ui/detail_actions.html:6
-msgid "Edit"
-msgstr "Изменить"
 
 #: apps/staff/views.py:107
 msgid "Set password"
@@ -1894,11 +2013,11 @@ msgstr "«%(obj)s» перенесено в архив."
 msgid "“%(obj)s” restored."
 msgstr "«%(obj)s» восстановлено."
 
-#: config/settings/base.py:96
+#: config/settings/base.py:97
 msgid "Russian"
 msgstr "Русский"
 
-#: config/settings/base.py:97
+#: config/settings/base.py:98
 msgid "English"
 msgstr "English"
 
@@ -1970,6 +2089,7 @@ msgstr "Действия с занятием %(date)s"
 #: templates/attendance/group_attendance.html:64
 #: templates/billing/student_billing_region.html:70
 #: templates/billing/student_billing_region.html:107
+#: templates/contracts/student_contracts_region.html:38
 msgid "Cancelled"
 msgstr "Отменено"
 
@@ -2064,6 +2184,7 @@ msgstr "Сумма"
 #: templates/billing/student_billing_region.html:29
 #: templates/billing/student_billing_region.html:63
 #: templates/billing/student_billing_region.html:100
+#: templates/contracts/student_contracts_region.html:29
 #: templates/groups/enrollments_table.html:12 templates/ui/list.html:44
 msgid "Actions"
 msgstr "Действия"
@@ -2252,6 +2373,31 @@ msgstr "Учебники"
 msgid "%(count)s of %(capacity)s"
 msgstr "%(count)s из %(capacity)s"
 
+#: templates/contracts/student_contracts_region.html:10
+msgid "Enrollment numbers without a contract:"
+msgstr "Номера зачислений без договора:"
+
+#: templates/contracts/student_contracts_region.html:14
+msgid "Draw up a contract"
+msgstr "Оформить договор"
+
+#: templates/contracts/student_contracts_region.html:25
+msgid "Number"
+msgstr "Номер"
+
+#: templates/contracts/student_contracts_region.html:27
+msgid "Signed on"
+msgstr "Дата подписания"
+
+#: templates/contracts/student_contracts_region.html:28
+#: templates/contracts/student_contracts_region.html:47
+msgid "Scan"
+msgstr "Скан"
+
+#: templates/contracts/student_contracts_region.html:59
+msgid "No contracts yet."
+msgstr "Договоров пока нет."
+
 #: templates/dashboard/_my_groups.html:11
 msgid "Absences in a row"
 msgstr "Пропуски подряд"
@@ -2268,15 +2414,11 @@ msgstr "Договоры без подписи"
 msgid "Not opened"
 msgstr "Не открыт"
 
-#: templates/dashboard/_my_groups.html:26
-msgid "Will appear with contracts"
-msgstr "Появится с договорами"
-
-#: templates/dashboard/_my_groups.html:36
+#: templates/dashboard/_my_groups.html:31
 msgid "No groups are running."
 msgstr "Нет групп в работе."
 
-#: templates/dashboard/_my_groups.html:39
+#: templates/dashboard/_my_groups.html:34
 msgid "You are not responsible for any running group."
 msgstr "Вы не ведёте ни одной группы в работе."
 
@@ -2488,3 +2630,4 @@ msgstr "Далее"
 #: templates/ui/list.html:75
 msgid "Nothing matches these filters."
 msgstr "По этим фильтрам ничего не найдено."
+

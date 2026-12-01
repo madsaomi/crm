@@ -121,7 +121,13 @@ def history_entries(
     by_model: dict[type[models.Model], list[Any]] = defaultdict(list)
     for record in records:
         by_model[type(record)].append(record.pk)
-    versions = {model: _load_versions(model, pks) for model, pks in by_model.items()}
+    versions = {
+        model: _load_versions(model, pks)
+        for model, pks in by_model.items()
+        # A model whose every shown field is withheld is not the reader's to
+        # know at all: its subject ("Contract · LS-101") would leak on its own.
+        if not _hidden_entirely(model, withheld.get(model, frozenset()))
+    }
     related = _load_related(versions)
     formatter = _ValueFormatter(related)
     entries = [
@@ -145,6 +151,12 @@ def shown_fields(model: type[models.Model]) -> list[models.Field]:
         for field in model._meta.concrete_fields
         if field.editable and not field.primary_key and field.name not in hidden
     ]
+
+
+def _hidden_entirely(model: type[models.Model], withheld: frozenset[str]) -> bool:
+    """Whether ``withheld`` covers every field the history would show: then not
+    even the entry's subject may be shown."""
+    return bool(withheld) and all(field.name in withheld for field in shown_fields(model))
 
 
 def _foreign_keys(model: type[models.Model]) -> list[models.Field]:

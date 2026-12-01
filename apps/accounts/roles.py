@@ -70,3 +70,14 @@ MONEY_ROLES: tuple[Role, ...] = (Role.ADMIN, Role.MANAGER)
 def can_handle_money(user: AnyUser) -> bool:
     """Whether ``user`` sees and handles money (administrators and managers)."""
     return can_act_as(user, *MONEY_ROLES)
+
+
+# Who handles contracts — their numbers, statuses and scans (SPEC §4, §5.10):
+# administrators and managers, the same roles as money, but named apart so the
+# contract rule can change without changing who sees money.
+CONTRACT_ROLES: tuple[Role, ...] = (Role.ADMIN, Role.MANAGER)
+
+
+def can_handle_contracts(user: AnyUser) -> bool:
+    """Whether ``user`` sees and handles contracts (administrators and managers)."""
+    return can_act_as(user, *CONTRACT_ROLES)
