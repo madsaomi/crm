@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.accounts.roles import Role
 from apps.catalog.models import Branch, Direction, Level, Room
+from apps.core.versions import record_version
 from apps.groups import events
 from apps.groups.models import Enrollment, Group, GroupStatus
 from apps.groups.services import archive_group, enroll, save_group
@@ -755,6 +756,8 @@ def test_the_form_archives_a_removed_score(world, client):
             "scores-0-score": "16",
             "scores-0-max_score": "50",
             "scores-0-DELETE": "on",
+            "record_version": record_version(application),
+            "scores-0-record_version": record_version(score),
         }
     )
     response = client.post(reverse("waitlist:application_update", args=[application.pk]), data)
@@ -771,6 +774,8 @@ def test_an_enrolled_application_keeps_its_status_and_link(world, client):
     services.mark_enrolled(application, enrollment, by=world["manager"])
     client.force_login(world["manager"])
     data = _form_data(world, application.student, status=ApplicationStatus.WAITING)
+    application.refresh_from_db()
+    data["record_version"] = record_version(application)
     response = client.post(reverse("waitlist:application_update", args=[application.pk]), data)
     assert response.status_code == 302
     application.refresh_from_db()
