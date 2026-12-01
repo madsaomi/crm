@@ -35,6 +35,7 @@
   let presenceSocket;
   let stopped = false;
   const sockets = new Set();
+  const intentionalCloses = new WeakSet();
   const retryTimers = new Set();
   const pendingWrites = new WeakMap();
 
@@ -86,8 +87,11 @@
     socket.addEventListener("close", event => {
       sockets.delete(socket);
       clearInterval(heartbeat);
-      if (participates) renderPresence([]);
-      if (stopped || event.code === 4403) return;
+      if (presenceSocket === socket) {
+        presenceSocket = undefined;
+        renderPresence([]);
+      }
+      if (stopped || intentionalCloses.has(socket) || event.code === 4403) return;
       const step = opened ? 0 : attempt;
       const retry = setTimeout(() => {
         retryTimers.delete(retry);
@@ -146,7 +150,10 @@
     stopped = true;
     for (const retry of retryTimers) clearTimeout(retry);
     retryTimers.clear();
-    for (const socket of sockets) socket.close();
+    for (const socket of sockets) {
+      intentionalCloses.add(socket);
+      socket.close();
+    }
   });
   window.addEventListener("pageshow", event => {
     if (event.persisted) {
