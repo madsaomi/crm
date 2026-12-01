@@ -27,6 +27,12 @@ MARK_DONE = RowAction(
     visible=lambda c, _u: not c.is_archived and c.status == CatchUpStatus.PLANNED,
 )
 
+EDIT = RowAction(
+    label=_("Edit"),
+    url_for=lambda c: links.update_url(c.pk),
+    visible=lambda c, _u: not c.is_archived and c.status == CatchUpStatus.PLANNED,
+)
+
 MARK_NO_SHOW = RowAction(
     label=CatchUpStatus.NO_SHOW.label,
     url_for=lambda c: links.mark_no_show_url(c.pk),
@@ -57,7 +63,7 @@ RESTORE = RowAction(
     visible=lambda c, _u: c.is_archived,
 )
 
-ALL_ACTIONS = (MARK_DONE, MARK_NO_SHOW, CANCEL, ARCHIVE, RESTORE)
+ALL_ACTIONS = (EDIT, MARK_DONE, MARK_NO_SHOW, CANCEL, ARCHIVE, RESTORE)
 
 
 def actions_for(catchup: CatchUp, *, can_change: bool, can_restore: bool) -> list[Action]:

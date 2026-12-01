@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from functools import cached_property
 from typing import Any
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -48,7 +49,7 @@ from apps.ui.views import (
 )
 
 from . import links, queue, services
-from .forms import CancelForm, CatchUpForm
+from .forms import CancelForm, CatchUpForm, CatchUpUpdateForm
 from .models import CatchUp, CatchUpStatus
 from .policy import READ_ROLES, RESTORE_ROLES, WRITE_ROLES
 from .tables import ALL_ACTIONS
@@ -117,15 +118,14 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
                 "status": mark.status,
                 "days_ago": (today - mark.lesson.effective_date).days,
             }
-            for mark in queue.absence_queue(branch=branch, group=group).order_by(
-                "lesson__date", "pk"
-            )
+            for mark in queue.absence_queue(branch=branch, group=group)
         ]
         context.update(
             page_title=_("Catch-ups"),
             rows=rows,
             can_change=self.can_write(user),
             assign_url=links.assign_url(),
+            reset_url=links.queue_url(),
             branch_options=branches,
             group_options=groups,
             selected_branch=branch or "",
@@ -146,7 +146,7 @@ class AssignView(CatchUpSection, WriteRequiredMixin, View):
         branch = request.POST.get("branch") or None
         group = request.POST.get("group") or None
         back = links.queue_url(branch=branch, group=group)
-        pks = [int(pk) for pk in request.POST.getlist("missed") if pk.isdigit()]
+        pks = [int(pk) for pk in request.POST.getlist("missed") if pk.isdecimal()]
         if not pks:
             messages.error(request, _("Choose at least one missed lesson."))
             return _go_back(request, back)
@@ -170,7 +170,7 @@ def _slot(catchup: CatchUp) -> str:
 
 
 def _missed_dates(catchup: CatchUp) -> str:
-    dates = [f"{mark.lesson.date:%d.%m}" for mark in catchup.missed.all()]
+    dates = [f"{mark.lesson.effective_date:%d.%m}" for mark in catchup.missed.all()]
     return ", ".join(dates) if dates else "—"
 
 
@@ -331,7 +331,7 @@ class CatchUpCreateView(CatchUpFormView):
 
     def selected_student_pk(self) -> int | None:
         value = self.request.POST.get("student") or self.request.GET.get("student")
-        return int(value) if value and value.isdigit() else None
+        return int(value) if value and value.isdecimal() else None
 
     def absences_for(self, student_pk: int | None) -> QuerySet:
         if student_pk is None:
@@ -346,7 +346,24 @@ class CatchUpCreateView(CatchUpFormView):
             **super().get_form_kwargs(),
             "students": self.student_choices(),
             "absences": self.absences_for(self.selected_student_pk()),
+            "student_select_url": self.student_select_url(),
         }
+
+    def student_select_url(self) -> str:
+        """The URL the student dropdown reloads to when a student is picked: the
+        form's own address with the search term and ``next`` kept, ready for
+        ``?student=<pk>`` (the dropdown's ``onchange`` appends it)."""
+        params: dict[str, str] = {}
+        next_url = self.request.GET.get("next")
+        if next_url:
+            params["next"] = next_url
+        search = self.get_search_term()
+        if search:
+            params["q"] = search
+        url = self.request.path
+        if params:
+            url += "?" + urlencode(params)
+        return url
 
     def get_initial(self) -> dict[str, Any]:
         initial = super().get_initial()
@@ -355,11 +372,11 @@ class CatchUpCreateView(CatchUpFormView):
         if user_role(user) == Role.SUPPORTER:
             initial["supporter"] = user.pk
         student_pk = self.request.GET.get("student")
-        if student_pk and student_pk.isdigit():
+        if student_pk and student_pk.isdecimal():
             initial["student"] = student_pk
         missed = self.request.GET.get("missed", "")
         if missed:
-            initial["missed"] = [pk for pk in missed.split(",") if pk.isdigit()]
+            initial["missed"] = [pk for pk in missed.split(",") if pk.isdecimal()]
         return initial
 
     def form_valid(self, form: CatchUpForm) -> HttpResponse:
@@ -396,6 +413,53 @@ class CatchUpCreateView(CatchUpFormView):
             next=next_url,
             reset_url=reset_url,
             has_matches=bool(search) and context["form"].fields["student"].queryset.exists(),
+        )
+        return context
+
+
+class CatchUpUpdateView(CatchUpFormView):
+    """Edit a planned catch-up: only its slot (date, time, room, supporter)
+    may move; the student and the missed marks stay as they are. Other statuses
+    are refused by the service."""
+
+    form_class = CatchUpUpdateForm
+
+    @cached_property
+    def catchup(self) -> CatchUp:
+        return get_object_or_404(CatchUp.objects.select_related("student"), pk=self.kwargs["pk"])
+
+    def load(self) -> CatchUp:
+        return self.catchup
+
+    def get_form_kwargs(self) -> dict[str, Any]:
+        return {**super().get_form_kwargs(), "instance": self.catchup}
+
+    def form_valid(self, form: CatchUpUpdateForm) -> HttpResponse:
+        data = form.cleaned_data
+        try:
+            services.update_catchup(
+                self.catchup,
+                date=data["date"],
+                start_time=data["start_time"],
+                duration_minutes=data["duration_minutes"],
+                room=data["room"],
+                supporter=data["supporter"],
+                reason=data["reason"],
+                note=data["note"],
+                by=self.request.user,
+            )
+        except ValidationError as error:
+            add_validation_error(form, error)
+            return self.form_invalid(form)
+        messages.success(self.request, _("Catch-up updated."))
+        return HttpResponseRedirect(self.get_success_url())
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        catchup = self.catchup
+        context.update(
+            page_title=_("Edit catch-up: %(catchup)s") % {"catchup": catchup},
+            intro=[str(catchup.student)],
         )
         return context
 

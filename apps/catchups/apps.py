@@ -10,13 +10,19 @@ class CatchUpsConfig(AppConfig):
     def ready(self) -> None:
         # Students do not import this app: it plugs into the student card and
         # adds the «Catch-ups» link to the header (administrators, managers and
-        # supporters).
+        # supporters). It also registers its room-occupancy checker with
+        # ``groups``, so a group or a booking saved over a future catch-up is
+        # refused without ``groups`` ever importing this app.
+        from apps.groups import occupancy
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.navigation import HeaderLink, register_header_link
 
         from .card_regions import student_catchups_region
         from .policy import READ_ROLES
+        from .services import catchup_clash_messages
+
+        occupancy.register_room_occupancy_checker(catchup_clash_messages)
 
         register_header_link(
             HeaderLink(

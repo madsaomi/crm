@@ -13,7 +13,7 @@
     <ul class="mt-2 space-y-1 text-sm">
       {% for mark in region.absences %}
         <li class="flex items-center gap-2">
-          <span class="tabular-nums">{{ mark.lesson.date|date:"d.m.Y" }}</span>
+          <span class="tabular-nums">{{ mark.lesson.effective_date|date:"d.m.Y" }}</span>
           {% include "attendance/_mark.html" with status=mark.status %}
           <span class="text-muted">{{ mark.enrollment.group }}</span>
         </li>

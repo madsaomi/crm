@@ -20,10 +20,17 @@ marks):
   supporter's other catch-ups) are checked. A catch-up for a past date is
   history: it neither blocks nor is blocked (as a past booking). Enrollments,
   lessons and groups are read, never locked.
+* ``update_catchup``: a planned catch-up moved to another slot (date, time,
+  room, supporter); the same occupancy rules under the same room/supporter
+  locks, excluding the catch-up itself. Only a planned catch-up can be edited.
 * ``mark_catchup`` / ``cancel_catchup``: the catch-up row (a live, planned /
   cancellable one).
 * ``archive_catchup`` / ``restore_catchup``: the catch-up row. Restoring a
-  planned catch-up re-checks its marks are still unclaimed.
+  live catch-up re-checks its marks are still unclaimed, under the project's
+  lock order (attendance marks, then the catch-up).
+* ``catchup_clash_messages``: the checker registered with
+  ``apps.groups.occupancy`` so that saving a group or a booking refuses to sit
+  on a future catch-up.
 
 Refusals are ``ValidationError`` keyed by the model field they are about
 (``student``, ``enrollment``, ``missed``, ``room``, ``supporter``,
@@ -39,15 +46,18 @@ from collections.abc import Sequence
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.functions import ExtractIsoWeekDay
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.accounts.models import User
+from apps.accounts.roles import Role
 from apps.attendance.models import Attendance, AttendanceStatus, LessonStatus
 from apps.catalog.models import Room
 from apps.groups import occupancy
 from apps.groups.models import Enrollment, EnrollmentStatus, RoomBooking
-from apps.groups.timespans import spans_overlap
+from apps.groups.timespans import MINUTES_PER_DAY, minutes_of, spans_overlap
+from apps.groups.weekdays import from_mask
 from apps.students.models import Student
 
 from .models import CatchUp, CatchUpStatus
@@ -89,12 +99,13 @@ def create_catchup(
         _validate_marks(marks, locked_student)
         enrollment = _resolve_enrollment(enrollment, marks, student)
         _lock_room(room.pk)
-        _lock_user(supporter.pk)
-        _check_occupancy(room, supporter, date, start_time, duration_minutes, today=today)
+        locked_supporter = _lock_user(supporter.pk)
+        _validate_supporter(locked_supporter)
+        _check_occupancy(room, locked_supporter, date, start_time, duration_minutes, today=today)
         catchup = CatchUp(
             student=locked_student,
             enrollment=enrollment,
-            supporter=supporter,
+            supporter=locked_supporter,
             date=date,
             start_time=start_time,
             duration_minutes=duration_minutes,
@@ -111,8 +122,64 @@ def create_catchup(
     return catchup
 
 
+def update_catchup(
+    catchup: CatchUp,
+    *,
+    date: datetime.date,
+    start_time: datetime.time,
+    duration_minutes: int,
+    room: Room,
+    supporter: User,
+    reason: str = "",
+    note: str = "",
+    by: Actor,
+) -> CatchUp:
+    """Move a planned catch-up to another slot (date, time, room, supporter).
+
+    The same occupancy rules as ``create_catchup`` run under the same room and
+    supporter locks, with the catch-up itself excluded from the overlap check
+    (it is the row being moved). Only a planned catch-up can be edited; the
+    student and the missed marks stay as they are.
+    """
+    today = timezone.localdate()
+    with transaction.atomic():
+        locked = _lock_catchup(catchup.pk)
+        if locked.is_archived:
+            raise ValidationError(_("The catch-up is in the archive."))
+        if locked.status != CatchUpStatus.PLANNED:
+            raise ValidationError({"status": _("Only a planned catch-up can be edited.")})
+        locked_room = _lock_room(room.pk)
+        locked_supporter = _lock_user(supporter.pk)
+        _validate_supporter(locked_supporter)
+        _check_occupancy(
+            locked_room,
+            locked_supporter,
+            date,
+            start_time,
+            duration_minutes,
+            today=today,
+            exclude_pk=locked.pk,
+        )
+        locked.date = date
+        locked.start_time = start_time
+        locked.duration_minutes = duration_minutes
+        locked.room = locked_room
+        locked.supporter = locked_supporter
+        locked.reason = (reason or "").strip()
+        locked.note = note
+        if not locked.missed.exists() and not locked.reason:
+            raise ValidationError({"reason": _("Say why the student needs a catch-up.")})
+        locked.full_clean()
+        locked.save_as(by)
+    return locked
+
+
 def mark_catchup(catchup: CatchUp, *, status: CatchUpStatus, by: Actor) -> CatchUp:
-    """Record the result of a planned catch-up: done, or the student did not come."""
+    """Record the result of a planned catch-up: done, or the student did not come.
+
+    The result may be recorded before the catch-up's date (a supporter marking
+    ahead); no date is checked here.
+    """
     with transaction.atomic():
         locked = _lock_catchup(catchup.pk)
         if locked.is_archived:
@@ -127,7 +194,9 @@ def mark_catchup(catchup: CatchUp, *, status: CatchUpStatus, by: Actor) -> Catch
 
 def cancel_catchup(catchup: CatchUp, *, reason: str, by: Actor) -> CatchUp:
     """Cancel a catch-up; ``reason`` is required, and its absences are freed
-    (they return to the queue). A cancelled catch-up cannot be cancelled again."""
+    (they return to the queue). A done or no-show catch-up can be cancelled
+    too (not only a planned one); a cancelled catch-up cannot be cancelled
+    again."""
     reason = (reason or "").strip()
     if not reason:
         raise ValidationError({"cancel_reason": _("Say why the catch-up is cancelled.")})
@@ -151,14 +220,18 @@ def archive_catchup(catchup: CatchUp, *, by: Actor) -> bool:
 
 
 def restore_catchup(catchup: CatchUp, *, by: Actor) -> bool:
-    """Bring an archived catch-up back (administrators). A planned catch-up is
-    restored only while none of its marks has been claimed by another catch-up
-    meanwhile."""
+    """Bring an archived catch-up back (administrators). A live catch-up
+    (planned, done or no-show — ``_LIVE``) is restored only while none of its
+    marks has been claimed by another catch-up meanwhile; the marks are locked
+    before the catch-up (attendance → catch-up, the project's lock order) so
+    the check cannot race with a concurrent scheduling."""
     with transaction.atomic():
+        missed_pks = list(catchup.missed.values_list("pk", flat=True))
+        _lock_marks(missed_pks)
         locked = _lock_catchup(catchup.pk)
         if not locked.is_archived:
             return False
-        if locked.status == CatchUpStatus.PLANNED:
+        if locked.status in _LIVE:
             _ensure_marks_free(locked)
         return locked.restore(by=by)
 
@@ -214,11 +287,17 @@ def _validate_marks(marks: list[Attendance], student: Student) -> None:
 def _resolve_enrollment(
     enrollment: Enrollment | None, marks: list[Attendance], student: Student
 ) -> Enrollment | None:
-    """The catch-up's enrollment: the one given (must belong to ``student``), else
-    the single enrollment all the marks share."""
+    """The catch-up's enrollment: the one given (must belong to ``student`` and
+    be the one the marks come from), else the single enrollment all the marks
+    share."""
     if enrollment is not None:
         if enrollment.student_id != student.pk:
             raise ValidationError({"enrollment": _("The enrollment belongs to another student.")})
+        mark_enrollment_ids = {mark.enrollment_id for mark in marks}
+        if mark_enrollment_ids - {enrollment.pk}:
+            raise ValidationError(
+                {"enrollment": _("The enrollment is not the one the missed lessons belong to.")}
+            )
         return enrollment
     enrollment_ids = {mark.enrollment_id for mark in marks}
     if len(enrollment_ids) == 1:
@@ -234,23 +313,27 @@ def _check_occupancy(
     duration_minutes: int,
     *,
     today: datetime.date,
+    exclude_pk: int | None = None,
 ) -> None:
     """Refuse a catch-up whose room or supporter is taken at that time.
 
     A catch-up for a past date is history: it neither blocks nor is blocked.
-    The room rules are the shared ones of ``apps.groups.occupancy`` (groups
-    and bookings), plus the other planned catch-ups in the room; the supporter
-    may not run two catch-ups at once. ASSUMPTION(Q-12) does not apply here:
-    the catch-up is refused, not warned.
+    A catch-up that would end after midnight is refused by the model's own
+    rule, so it is not checked here (the shared rules are single-day). The
+    room rules are the shared ones of ``apps.groups.occupancy`` (groups and
+    bookings), plus the other live catch-ups in the room; the supporter may
+    not run two catch-ups at once. ASSUMPTION(Q-12) does not apply here: the
+    catch-up is refused, not warned. ``exclude_pk`` keeps the catch-up being
+    edited out of its own overlap check.
     """
     if date < today:
         return
-    start_minute = start_time.hour * 60 + start_time.minute
+    start_minute = minutes_of(start_time)
     end_minute = start_minute + duration_minutes
-    end = datetime.datetime.combine(date, start_time) + datetime.timedelta(minutes=duration_minutes)
-    if end.date() != date:  # spans midnight: the shared rules do not apply
+    if end_minute > MINUTES_PER_DAY:  # ends after midnight: no single-day check
         return
-    slot = RoomBooking(room_id=room.pk, date=date, start_time=start_time, end_time=end.time())
+    end_time = datetime.time(end_minute // 60 % 24, end_minute % 60)
+    slot = RoomBooking(room_id=room.pk, date=date, start_time=start_time, end_time=end_time)
     messages = [
         occupancy.room_taken_message(group)
         for group in occupancy.groups_clashing_with_booking(slot, today=today)
@@ -259,7 +342,9 @@ def _check_occupancy(
         _("The room is already booked at this time: %(booking)s.") % {"booking": booking}
         for booking in occupancy.bookings_clashing_with_booking(slot, today=today)
     ]
-    others = list(CatchUp.objects.filter(room=room, date=date, status=CatchUpStatus.PLANNED))
+    others = CatchUp.objects.filter(room=room, date=date, status__in=_LIVE)
+    if exclude_pk is not None:
+        others = others.exclude(pk=exclude_pk)
     messages += [
         _("The room is taken by another catch-up: %(other)s.") % {"other": other}
         for other in others
@@ -267,15 +352,68 @@ def _check_occupancy(
     ]
     if messages:
         raise ValidationError({"room": messages})
-    busy = [
+    busy = CatchUp.objects.filter(supporter=supporter, date=date, status__in=_LIVE)
+    if exclude_pk is not None:
+        busy = busy.exclude(pk=exclude_pk)
+    overlaps = [
         other
-        for other in CatchUp.objects.filter(
-            supporter=supporter, date=date, status=CatchUpStatus.PLANNED
-        )
+        for other in busy
         if spans_overlap(start_minute, end_minute, other.start_minute, other.end_minute)
     ]
-    if busy:
+    if overlaps:
         raise ValidationError({"supporter": _("The supporter is busy at this time.")})
+
+
+def _validate_supporter(supporter: User) -> None:
+    """The supporter must be an active staff member with the supporter role."""
+    if not supporter.is_active or supporter.role != Role.SUPPORTER:
+        raise ValidationError(
+            {"supporter": _("Choose an active staff member with the supporter role.")}
+        )
+
+
+def catchup_clash_messages(
+    *,
+    room: Room,
+    today: datetime.date,
+    date: datetime.date | None = None,
+    weekdays: int | None = None,
+    start_date: datetime.date | None = None,
+    end_date: datetime.date | None = None,
+    start_time: datetime.time | None = None,
+    end_time: datetime.time | None = None,
+) -> list[str]:
+    """The live catch-ups (planned, done, no-show) from ``today`` on that take
+    ``room`` at the proposed slot — as refusal messages.
+
+    Registered with ``apps.groups.occupancy.register_room_occupancy_checker``
+    so that saving a group (weekly: ``weekdays``/``start_date``/``end_date``)
+    or a booking (``date``) refuses to sit on a future catch-up. Past catch-ups
+    block nothing, like past bookings.
+    """
+    if room is None or start_time is None or end_time is None:
+        return []
+    if date is None and weekdays is None:
+        return []
+    start_minute = minutes_of(start_time)
+    end_minute = minutes_of(end_time)
+    queryset = CatchUp.objects.filter(room=room, status__in=_LIVE, date__gte=today)
+    if date is not None:
+        queryset = queryset.filter(date=date)
+    else:
+        if start_date is not None:
+            queryset = queryset.filter(date__gte=max(today, start_date))
+        if end_date is not None:
+            queryset = queryset.filter(date__lte=end_date)
+        iso_weekdays = [day + 1 for day in from_mask(weekdays)]
+        queryset = queryset.annotate(iso_weekday=ExtractIsoWeekDay("date")).filter(
+            iso_weekday__in=iso_weekdays
+        )
+    return [
+        _("A catch-up takes the room at this time: %(catchup)s.") % {"catchup": catchup}
+        for catchup in queryset.select_related("student")
+        if spans_overlap(start_minute, end_minute, catchup.start_minute, catchup.end_minute)
+    ]
 
 
 def _ensure_marks_free(catchup: CatchUp) -> None:

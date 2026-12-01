@@ -25,7 +25,7 @@
     </select>
   </div>
   <button type="submit" class="btn">{% translate "Apply" %}</button>
-  {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+  {% if is_filtered %}<a href="{{ reset_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
 </form>
 
 {% if rows %}

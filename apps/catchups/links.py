@@ -48,6 +48,10 @@ def mark_done_url(catchup_pk: int) -> str:
     return reverse("catchups:catchup_done", args=[catchup_pk])
 
 
+def update_url(catchup_pk: int, next_url: str | None = None) -> str:
+    return _query(reverse("catchups:catchup_update", args=[catchup_pk]), next=next_url)
+
+
 def mark_no_show_url(catchup_pk: int) -> str:
     return reverse("catchups:catchup_no_show", args=[catchup_pk])
 

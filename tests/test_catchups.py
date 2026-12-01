@@ -281,24 +281,35 @@ def test_queue_filters_by_branch_and_group(world, make_user):
 
 
 def test_queue_query_count_does_not_grow(world, client):
-    lessons = open_september(world)
-    for i in range(5):
-        student = Student.objects.create(last_name=f"Ф{i}", first_name="У")
-        enrollment = enroll(
-            student,
-            world["group"],
-            contract_number=f"LS5-9{i}",
-            start_date=D(2026, 9, 1),
-            by=world["manager"],
-        )
-        attendance_services.set_attendance(
-            lessons[0], enrollment, status=AttendanceStatus.ABSENT, by=world["manager"]
-        )
+    counter = 0
+
+    def _add_absences(n: int) -> None:
+        nonlocal counter
+        lessons = open_september(world)
+        for _ in range(n):
+            student = Student.objects.create(last_name=f"Ф{counter}", first_name="У")
+            enrollment = enroll(
+                student,
+                world["group"],
+                contract_number=f"LS5-9{counter}",
+                start_date=D(2026, 9, 1),
+                by=world["manager"],
+            )
+            attendance_services.set_attendance(
+                lessons[0], enrollment, status=AttendanceStatus.ABSENT, by=world["manager"]
+            )
+            counter += 1
+
     client.force_login(world["supporter"])
-    with CaptureQueriesContext(connection) as captured:
+    _add_absences(2)
+    with CaptureQueriesContext(connection) as small:
         response = client.get(url("queue"))
     assert response.status_code == 200
-    assert len(captured.captured_queries) < 20
+    _add_absences(5)
+    with CaptureQueriesContext(connection) as large:
+        response = client.get(url("queue"))
+    assert response.status_code == 200
+    assert len(large.captured_queries) == len(small.captured_queries)
 
 
 # --- overlaps ------------------------------------------------------------------
@@ -358,7 +369,9 @@ def test_refuses_supporter_busy(world):
 
 def test_past_catchup_blocks_nothing(world):
     past = _prev_mwf(timezone.localdate())
-    schedule(world, date=past, start_time=T(9, 30))  # the group runs then, but it is past
+    catchup = schedule(world, date=past, start_time=T(9, 30))  # the group runs then, but it is past
+    assert catchup.status == CatchUpStatus.PLANNED
+    assert catchup.pk is not None
 
 
 def test_free_slot_is_accepted(world):
@@ -396,8 +409,11 @@ def test_cancel_frees_the_mark(world):
 def test_cancel_is_idempotent_refusal(world):
     catchup = schedule(world)
     services.cancel_catchup(catchup, reason="перенесли", by=world["supporter"])
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as caught:
         services.cancel_catchup(catchup, reason="ещё раз", by=world["supporter"])
+    assert caught.value.messages  # an actual refusal, not a silent no-op
+    catchup.refresh_from_db()
+    assert catchup.status == CatchUpStatus.CANCELLED
 
 
 def test_archive_and_restore(world):
@@ -517,3 +533,361 @@ def test_no_phone_leaks_in_queue_and_list(world, client):
     for name in ("queue", "list"):
         response = client.get(url(name))
         assert "901234567" not in response.content.decode()
+
+
+# --- S10-01: a behind-student catch-up must not empty the queue ----------------
+
+
+def test_behind_catchup_does_not_empty_queue(world):
+    mark = make_absence(world)
+    schedule(world, student=world["behind"], missed=[], reason="отстаёт")
+    assert list(queue.absence_queue()) == [mark]
+
+
+# --- S10-02: restoring a live catch-up re-checks its marks ---------------------
+
+
+def test_restore_done_catchup_refuses_claimed_mark(world):
+    mark = make_absence(world)
+    catchup = schedule(world, missed=[mark])
+    services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+    assert services.archive_catchup(catchup, by=world["supporter"])
+    assert list(queue.absence_queue()) == [mark]  # archived → the mark is free
+    schedule(world, missed=[mark])  # another catch-up takes it
+    with pytest.raises(ValidationError):
+        services.restore_catchup(catchup, by=world["admin"])
+
+
+# --- S10-04: editing a catch-up -------------------------------------------------
+
+
+def test_update_catchup_moves_slot(world):
+    mark = make_absence(world)
+    catchup = schedule(world, missed=[mark], start_time=T(15, 0))
+    new_day = _next_mwf(timezone.localdate()) + datetime.timedelta(days=1)
+    updated = services.update_catchup(
+        catchup,
+        date=new_day,
+        start_time=T(16, 0),
+        duration_minutes=90,
+        room=world["other_room"],
+        supporter=world["other_supporter"],
+        reason="",
+        note="перенесли",
+        by=world["supporter"],
+    )
+    updated.refresh_from_db()
+    assert updated.date == new_day
+    assert updated.start_time == T(16, 0)
+    assert updated.duration_minutes == 90
+    assert updated.room_id == world["other_room"].pk
+    assert updated.supporter_id == world["other_supporter"].pk
+
+
+def test_update_catchup_refuses_non_planned(world):
+    catchup = schedule(world)
+    services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+    with pytest.raises(ValidationError) as caught:
+        services.update_catchup(
+            catchup,
+            date=_next_mwf(timezone.localdate()),
+            start_time=T(16, 0),
+            duration_minutes=60,
+            room=world["room"],
+            supporter=world["supporter"],
+            by=world["supporter"],
+        )
+    assert "status" in caught.value.message_dict
+
+
+def test_update_catchup_refuses_room_clash(world):
+    catchup = schedule(world, start_time=T(15, 0))
+    with pytest.raises(ValidationError) as caught:
+        services.update_catchup(
+            catchup,
+            date=_next_mwf(timezone.localdate()),
+            start_time=T(9, 30),
+            duration_minutes=60,
+            room=world["room"],
+            supporter=world["supporter"],
+            by=world["supporter"],
+        )
+    assert "room" in caught.value.message_dict
+
+
+def test_update_catchup_ignores_itself(world):
+    mark = make_absence(world)
+    catchup = schedule(world, missed=[mark], start_time=T(15, 0))
+    services.update_catchup(
+        catchup,
+        date=catchup.date,
+        start_time=catchup.start_time,
+        duration_minutes=catchup.duration_minutes,
+        room=catchup.room,
+        supporter=catchup.supporter,
+        by=world["supporter"],
+    )
+    catchup.refresh_from_db()
+    assert catchup.status == CatchUpStatus.PLANNED
+
+
+def test_update_catchup_edit_screen_for_planned_only(world, client):
+    catchup = schedule(world)
+    client.force_login(world["supporter"])
+    assert client.get(reverse("catchups:catchup_update", args=[catchup.pk])).status_code == 200
+    services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+    response = client.post(
+        reverse("catchups:catchup_update", args=[catchup.pk]),
+        {
+            "date": "2026-12-07",
+            "start_time": "16:00",
+            "duration_minutes": "60",
+            "room": world["room"].pk,
+            "supporter": world["supporter"].pk,
+            "reason": "",
+            "note": "",
+        },
+    )
+    assert response.status_code == 200  # re-rendered with the refusal
+    catchup.refresh_from_db()
+    assert catchup.status == CatchUpStatus.DONE
+
+
+# --- S10-05: groups and bookings refuse future catch-ups -----------------------
+
+
+def _new_group(world, *, room, teacher, start_time=None):
+    return Group(
+        direction=world["group"].direction,
+        level=world["group"].level,
+        teacher=teacher,
+        room=room,
+        weekdays=MWF,
+        start_time=start_time or T(9, 0),
+        duration_minutes=90,
+        start_date=COURSE_START,
+        end_date=COURSE_END,
+        capacity=10,
+        monthly_price=690_000,
+    )
+
+
+def test_group_refuses_future_catchup(world, make_user):
+    day = _next_mwf(timezone.localdate())
+    schedule(world, date=day, start_time=T(9, 0), room=world["other_room"])
+    other_teacher = make_user("kate", Role.TEACHER, first_name="Kate")
+    with pytest.raises(ValidationError) as caught:
+        save_group(
+            _new_group(world, room=world["other_room"], teacher=other_teacher),
+            by=world["manager"],
+        )
+    assert "room" in caught.value.message_dict
+
+
+def test_past_catchup_does_not_block_group(world, make_user):
+    past = _prev_mwf(timezone.localdate())
+    schedule(world, date=past, start_time=T(9, 0), room=world["other_room"])
+    other_teacher = make_user("kate", Role.TEACHER, first_name="Kate")
+    group = _new_group(world, room=world["other_room"], teacher=other_teacher)
+    save_group(group, by=world["manager"])
+    assert group.pk is not None
+
+
+def test_booking_refuses_future_catchup(world):
+    day = _next_mwf(timezone.localdate())
+    schedule(world, date=day, start_time=T(12, 0), room=world["room"])
+    booking = RoomBooking(
+        room=world["room"], date=day, start_time=T(12, 0), end_time=T(13, 0), reason="собрание"
+    )
+    with pytest.raises(ValidationError) as caught:
+        save_booking(booking, by=world["manager"])
+    assert "room" in caught.value.message_dict
+
+
+# --- S10-07: the supporter and the enrollment are validated --------------------
+
+
+def test_supporter_must_be_active(world, make_user):
+    inactive = make_user("inactive", Role.SUPPORTER, is_active=False)
+    with pytest.raises(ValidationError) as caught:
+        schedule(world, supporter=inactive)
+    assert "supporter" in caught.value.message_dict
+
+
+def test_supporter_must_have_supporter_role(world):
+    with pytest.raises(ValidationError) as caught:
+        schedule(world, supporter=world["manager"])
+    assert "supporter" in caught.value.message_dict
+
+
+def test_enrollment_must_match_the_marks(world, make_user):
+    mark = make_absence(world)
+    other_teacher = make_user("kate", Role.TEACHER, first_name="Kate")
+    other_group = _new_group(world, room=world["other_room"], teacher=other_teacher)
+    save_group(other_group, by=world["manager"])
+    other_enrollment = enroll(
+        world["student"],
+        other_group,
+        contract_number="LS5-X",
+        start_date=D(2026, 9, 1),
+        by=world["manager"],
+    )
+    with pytest.raises(ValidationError) as caught:
+        schedule(world, missed=[mark], enrollment=other_enrollment)
+    assert "enrollment" in caught.value.message_dict
+
+
+# --- S10-08: a forged non-decimal id must not 500 ------------------------------
+
+
+def test_assign_ignores_non_decimal_ids(world, client):
+    make_absence(world)
+    client.force_login(world["supporter"])
+    response = client.post(url("assign"), {"missed": ["²"]})
+    assert response.status_code == 302
+
+
+# --- S10-09: the queue's «Reset» goes back to the queue ------------------------
+
+
+def test_queue_reset_links_to_queue(world, client):
+    make_absence(world)
+    client.force_login(world["supporter"])
+    response = client.get(reverse("catchups:queue") + f"?group={world['group'].pk}")
+    body = response.content.decode()
+    assert f'href="{reverse("catchups:queue")}" class="btn"' in body
+    assert f'href="{reverse("catchups:catchup_list")}" class="btn"' not in body
+
+
+# --- S10-03: the form loads the selected student's absences --------------------
+
+
+def test_create_form_loads_selected_student_absences(world, client):
+    mark = make_absence(world)
+    client.force_login(world["supporter"])
+    response = client.get(reverse("catchups:catchup_create") + f"?student={world['student'].pk}")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert f'name="missed" value="{mark.pk}"' in body
+    # The dropdown reloads the page with ``?student=`` so the checkboxes update.
+    assert "data-select-url" in body
+    assert "onchange" in body
+
+
+# --- access gaps (review item 13) ----------------------------------------------
+
+
+def test_manager_and_teacher_cannot_cancel(world, client):
+    catchup = schedule(world)
+    for user in (world["manager"], world["teacher"]):
+        client.force_login(user)
+        assert client.post(url("cancel", catchup.pk), {"cancel_reason": "x"}).status_code == 403
+
+
+def test_teacher_has_no_catchups_header_link(world, client):
+    client.force_login(world["teacher"])
+    response = client.get(reverse("dashboard:home"))
+    assert reverse("catchups:queue") not in response.content.decode()
+
+
+def test_supporter_has_catchups_header_link(world, client):
+    client.force_login(world["supporter"])
+    response = client.get(reverse("dashboard:home"))
+    assert reverse("catchups:queue") in response.content.decode()
+
+
+def test_create_form_rejects_foreign_missed(world, client):
+    lessons = open_september(world)
+    other = Student.objects.create(last_name="Петров", first_name="Пётр")
+    other_enrollment = enroll(
+        other,
+        world["group"],
+        contract_number="LS5-9",
+        start_date=D(2026, 9, 1),
+        by=world["manager"],
+    )
+    other_mark = attendance_services.set_attendance(
+        lessons[0], other_enrollment, status=AttendanceStatus.ABSENT, by=world["manager"]
+    )
+    client.force_login(world["supporter"])
+    response = client.post(
+        reverse("catchups:catchup_create"),
+        {
+            "student": world["student"].pk,
+            "missed": [other_mark.pk],
+            "date": "2026-12-07",
+            "start_time": "15:00",
+            "duration_minutes": "60",
+            "room": world["room"].pk,
+            "supporter": world["supporter"].pk,
+            "reason": "",
+            "note": "",
+        },
+    )
+    assert response.status_code == 200
+    assert CatchUp.objects.count() == 0
+
+
+# --- S10-10: one lesson date everywhere — the actual one -----------------------
+
+
+def test_list_shows_effective_lesson_date(world, client):
+    lessons = open_september(world)
+    mark = attendance_services.set_attendance(
+        lessons[0], world["enrollment"], status=AttendanceStatus.ABSENT, by=world["manager"]
+    )
+    schedule(world, missed=[mark])
+    new_day = lessons[0].date + datetime.timedelta(days=1)  # never an MWF day
+    attendance_services.reschedule_lesson(
+        lessons[0], rescheduled_to_date=new_day, by=world["manager"]
+    )
+    client.force_login(world["supporter"])
+    response = client.get(url("list"))
+    assert f"{new_day:%d.%m}" in response.content.decode()
+
+
+# --- query counts: the list and the card region stay flat ----------------------
+
+
+def test_list_query_count_does_not_grow(world, client):
+    def _add_behind(n: int, day: D) -> None:
+        for i in range(n):
+            student = Student.objects.create(last_name=f"О{i}", first_name="У")
+            schedule(
+                world,
+                student=student,
+                missed=[],
+                reason="отстаёт",
+                date=day + datetime.timedelta(days=i),
+                start_time=T(15, 0),
+            )
+
+    base = _next_mwf(timezone.localdate())
+    _add_behind(3, base)
+    client.force_login(world["supporter"])
+    with CaptureQueriesContext(connection) as small:
+        response = client.get(url("list"))
+    assert response.status_code == 200
+    _add_behind(5, base + datetime.timedelta(days=10))
+    with CaptureQueriesContext(connection) as large:
+        response = client.get(url("list"))
+    assert response.status_code == 200
+    assert len(large.captured_queries) == len(small.captured_queries)
+
+
+def test_student_region_query_count_does_not_grow(world):
+    lessons = open_september(world)
+
+    def _mark(n: int) -> None:
+        for i in range(n):
+            attendance_services.set_attendance(
+                lessons[i], world["enrollment"], status=AttendanceStatus.ABSENT, by=world["manager"]
+            )
+
+    _mark(3)
+    with CaptureQueriesContext(connection) as small:
+        student_catchups_region(world["student"], world["supporter"])
+    _mark(3)
+    with CaptureQueriesContext(connection) as large:
+        student_catchups_region(world["student"], world["supporter"])
+    assert len(large.captured_queries) == len(small.captured_queries)

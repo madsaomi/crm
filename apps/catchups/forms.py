@@ -65,10 +65,49 @@ class CatchUpForm(StyledFormMixin, forms.ModelForm):
             "note": forms.Textarea(attrs={"rows": 3}),
         }
 
-    def __init__(self, *args, students, absences, **kwargs) -> None:
+    def __init__(self, *args, students, absences, student_select_url="", **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.fields["student"].queryset = students
         self.fields["missed"].queryset = absences.select_related("lesson")
+        self.fields["room"].queryset = Room.objects.select_related("branch")
+        self.fields["supporter"].queryset = active_supporters()
+        if student_select_url:
+            self.fields["student"].widget.attrs.update(
+                {
+                    "data-select-url": student_select_url,
+                    "onchange": (
+                        "var u=this.dataset.selectUrl;"
+                        "if(this.value)location.href=u+(u.indexOf('?')===-1?'?':'&')"
+                        "+'student='+this.value;"
+                    ),
+                }
+            )
+
+
+class CatchUpUpdateForm(StyledFormMixin, forms.ModelForm):
+    """Editing a planned catch-up: only its slot may move (date, time, room,
+    supporter); the student and the missed marks stay as they are."""
+
+    class Meta:
+        model = CatchUp
+        fields = (
+            "date",
+            "start_time",
+            "duration_minutes",
+            "room",
+            "supporter",
+            "reason",
+            "note",
+        )
+        widgets = {
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "start_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+            "reason": forms.Textarea(attrs={"rows": 2}),
+            "note": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
         self.fields["room"].queryset = Room.objects.select_related("branch")
         self.fields["supporter"].queryset = active_supporters()
 
