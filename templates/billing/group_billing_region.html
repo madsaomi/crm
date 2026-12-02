@@ -14,7 +14,7 @@
           <button type="submit" class="btn btn-sm">{% translate "Charge the month" %}</button>
         </form>
       {% endif %}
-      {% if region.table.transfers_missing %}<span class="badge badge-alert">{% blocktranslate count count=region.table.transfers_missing %}{{ count }} transfer waits: charge it in its row{% plural %}{{ count }} transfers wait: charge them in their rows{% endblocktranslate %}</span>{% endif %}
+      {% if region.table.transfers_missing %}<span class="badge badge-alert max-w-full whitespace-normal">{% blocktranslate count count=region.table.transfers_missing %}{{ count }} transfer waits: charge it in its row{% plural %}{{ count }} transfers wait: charge them in their rows{% endblocktranslate %}</span>{% endif %}
       <a href="{{ region.charges_url }}" class="btn btn-primary btn-sm">{% translate "Charges by month" %}</a>
     </div>
   </div>

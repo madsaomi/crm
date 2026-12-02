@@ -4,7 +4,7 @@
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 id="student-attendance-title" class="text-lg font-semibold">{% translate "Attendance" %}</h2>
     {% if region.marks %}
-      <div class="flex items-center gap-2 text-xs text-muted">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         <span>{% blocktranslate with count=region.recent_limit %}Last {{ count }} marks{% endblocktranslate %}:</span>
         <span>{% translate "Present" %}: {{ region.counts.present }}</span>
         <span>·</span>
