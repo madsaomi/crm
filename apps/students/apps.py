@@ -9,10 +9,23 @@ class StudentsConfig(AppConfig):
     def ready(self) -> None:
         from apps.realtime.topics import record_access, register_topic_access
         from apps.ui.navigation import PEOPLE, HeaderLink, register_header_link
+        from apps.ui.search import SearchProvider, register_search_provider
 
         from .models import Student
         from .policy import visible_students
+        from .quick_search import search_students
         from .views import StudentSection
+
+        register_search_provider(
+            SearchProvider(
+                key="students",
+                label=_("Students"),
+                roles=StudentSection.read_roles,
+                search=search_students,
+                order=10,
+                icon="users",
+            )
+        )
 
         register_topic_access(Student._meta.label_lower, record_access(Student, visible_students))
         register_header_link(

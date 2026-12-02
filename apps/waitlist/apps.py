@@ -14,12 +14,25 @@ class WaitlistConfig(AppConfig):
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.home import HomeStat, register_home_stat
         from apps.ui.navigation import PEOPLE, HeaderLink, register_header_link
+        from apps.ui.search import SearchProvider, register_search_provider
 
         from . import realtime
         from .card_regions import student_applications_region
         from .home import active_applications_stat
         from .hooks import mark_application_enrolled
+        from .quick_search import search_applications
         from .views import ApplicationSection
+
+        register_search_provider(
+            SearchProvider(
+                key="applications",
+                label=_("Applications"),
+                roles=ApplicationSection.read_roles,
+                search=search_applications,
+                order=40,
+                icon="clipboard-list",
+            )
+        )
 
         register_home_stat(
             HomeStat(

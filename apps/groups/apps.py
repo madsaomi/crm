@@ -40,6 +40,31 @@ class GroupsConfig(AppConfig):
                 icon="users-group",
             )
         )
+        from apps.accounts.roles import Role
+        from apps.ui.search import SearchProvider, register_search_provider
+
+        from .quick_search import search_contracts, search_groups
+
+        register_search_provider(
+            SearchProvider(
+                key="groups",
+                label=_("Groups"),
+                roles=GroupSection.read_roles,
+                search=search_groups,
+                order=20,
+                icon="users-group",
+            )
+        )
+        register_search_provider(
+            SearchProvider(
+                key="contracts",
+                label=_("Contract numbers"),
+                roles=(Role.MANAGER, Role.SUPPORTER),  # policy.can_see_contracts
+                search=search_contracts,
+                order=30,
+                icon="clipboard-list",
+            )
+        )
         register_teacher_student_scope(teacher_students)
         register_archive_guard(refuse_archiving_enrolled_student)
         register_card_region(

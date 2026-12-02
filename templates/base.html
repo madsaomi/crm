@@ -9,17 +9,24 @@
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
+  <script src="{% static 'js/search.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% if user.is_authenticated and nav_sections %}
   {# One menu for the whole CRM: a sidebar from 1024px; below that the same menu opens from «Меню». #}
   <div class="min-h-screen lg:flex" x-data="{ menuOpen: false }">
+    {% include "components/quick_search.html" %}
     <aside class="app-sidebar">
       <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 px-5 pt-4 pb-1 font-semibold">
         <span class="logo-mark">{% icon "school" "size-5" %}</span>
         <span>{% translate "Learning Center CRM" %}</span>
       </a>
+      <div class="px-3 pt-3">
+        <button type="button" class="search-trigger" @click="$dispatch('open-search')">
+          {% icon "search" %}<span class="flex-1 text-left">{% translate "Search" %}</span><kbd class="kbd">Ctrl K</kbd>
+        </button>
+      </div>
       {% include "components/app_nav.html" with nav_id="sidebar" %}
     </aside>
     <div class="min-w-0 flex-1">
@@ -28,7 +35,9 @@
           <span class="logo-mark">{% icon "school" "size-5" %}</span>
           <span>{% translate "Learning Center CRM" %}</span>
         </a>
-        <button type="button" class="btn btn-sm ml-auto" @click="menuOpen = !menuOpen"
+        <button type="button" class="btn btn-sm btn-icon ml-auto" @click="$dispatch('open-search')"
+                aria-label="{% translate 'Search' %}">{% icon "search" %}</button>
+        <button type="button" class="btn btn-sm" @click="menuOpen = !menuOpen"
                 :aria-expanded="menuOpen.toString()" aria-expanded="false" aria-controls="app-menu">
           <span x-show="!menuOpen">{% icon "menu-2" %}</span><span x-show="menuOpen" x-cloak>{% icon "x" %}</span>{% translate "Menu" %}
         </button>
