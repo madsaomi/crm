@@ -128,7 +128,8 @@ def test_student_card_history_names_the_editor(client, make_user):
         {**data, "record_version": record_version(student)},
     )
 
-    content = client.get(student.get_absolute_url()).content.decode()
+    timeline = reverse("students:student_timeline", args=[student.pk])
+    content = client.get(timeline, {"kind": "changes"}).content.decode()
 
     assert "Айсулу Каримова" in content
     assert "37 шк → КГУ" in content

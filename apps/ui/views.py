@@ -42,9 +42,9 @@ from apps.core.archiving import restore_record
 from apps.realtime.topics import topic_for
 
 from .bulk import bulk_actions_for
-from .card_regions import card_regions_for
+from .card_regions import RenderedRegion, card_regions_for
 from .forms import ArchivingInlineFormSet, add_validation_error
-from .history import Withheld, field_names, history_entries
+from .history import HistoryEntry, Withheld, field_names, history_entries
 from .listing import Access, BulkAction, Column, ListFilter, Option, RowAction, render_row
 from .routing import screen_url_name
 from .saved_views import change_saved_view, saved_view_context
@@ -517,6 +517,14 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
         """Fields whose changes this user may not see, per model (default: none)."""
         return {}
 
+    def get_card_history(self, regions: list[RenderedRegion]) -> list[HistoryEntry]:
+        region_records = [record for region in regions for record in region.content.history_records]
+        withheld = _merge_withheld(
+            self.get_history_withheld_fields(),
+            *(region.content.withheld_fields for region in regions),
+        )
+        return history_entries(*self.get_history_records(), *region_records, withheld=withheld)
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         obj = self.object
@@ -529,11 +537,6 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
         if live_target:
             context["card_regions"] = regions
             return context
-        region_records = [record for region in regions for record in region.content.history_records]
-        withheld = _merge_withheld(
-            self.get_history_withheld_fields(),
-            *(region.content.withheld_fields for region in regions),
-        )
         context.update(
             card_regions=regions,
             page_title=str(obj),
@@ -541,11 +544,7 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
             edit_url=self._url("update", can_write and not obj.is_archived),
             archive_url=self._url("archive", can_write and not obj.is_archived),
             restore_url=self._url("restore", obj.is_archived and self.can_restore(user)),
-            history=history_entries(
-                *self.get_history_records(),
-                *region_records,
-                withheld=withheld,
-            ),
+            history=self.get_card_history(regions),
         )
         return context
 

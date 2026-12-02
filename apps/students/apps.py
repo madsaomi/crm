@@ -50,6 +50,5 @@ class StudentsConfig(AppConfig):
                 fragment_id="student-timeline",
                 build=student_timeline_region,
                 order=200,
-                full_width=True,
             )
         )

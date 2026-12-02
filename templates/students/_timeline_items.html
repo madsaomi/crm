@@ -1,9 +1,9 @@
 {% load i18n ui %}
 {% for day in region.days %}
-  <h3 class="mt-4 first:mt-0 text-xs font-semibold tracking-wide text-muted uppercase">{{ day.label }}</h3>
-  <ol class="mt-2 divide-y divide-line">
+  <h3 class="activity-day mt-4 first:mt-0">{{ day.label }}</h3>
+  <ol class="mt-2 space-y-2">
     {% for event in day.events %}
-      <li class="flex items-start gap-3 py-3 text-sm">
+      <li class="{% if event.is_comment %}activity-note{% else %}activity-change py-2{% endif %} flex-wrap text-sm">
         <span class="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-hover text-ink-soft">
           {% icon event.icon "size-4" %}
         </span>
@@ -16,12 +16,24 @@
             {% endif %}
           </p>
           {% if event.details %}
-            <p class="mt-0.5 break-words text-muted">{{ event.details }}</p>
+            <p class="mt-0.5 whitespace-pre-line break-words text-muted">{{ event.details }}</p>
           {% endif %}
           <p class="mt-0.5 text-xs text-muted tabular-nums">
             <time datetime="{{ event.at|date:'c' }}">{{ event.at|date:"H:i" }}</time>{% if event.actor %} · {{ event.actor }}{% endif %}
           </p>
         </div>
+        {% if event.archive_url %}
+          <form method="post" action="{{ event.archive_url }}" class="print:hidden"
+                hx-post="{{ event.archive_url }}" hx-target="#{{ event.archive_target }}"
+                {% if event.is_comment %}
+                  hx-swap="outerHTML" hx-confirm="{% translate 'Move this comment to the archive?' %}"
+                {% else %}
+                  hx-swap="innerHTML settle:0ms" hx-confirm="{% translate 'Move this interaction to the archive?' %}"
+                {% endif %}>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">{% translate "Archive" %}</button>
+          </form>
+        {% endif %}
       </li>
     {% endfor %}
   </ol>

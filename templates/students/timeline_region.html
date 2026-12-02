@@ -1,14 +1,16 @@
 {% load i18n %}
-{# The full-width «Timeline» region at the bottom of the student card, loaded lazily via HTMX. #}
-<section id="student-timeline" class="card card-padded" aria-labelledby="timeline-title">
-  <h2 id="timeline-title" class="text-lg font-semibold">{% translate "Timeline" %}</h2>
+{# The chronological part of the student feed, loaded lazily via HTMX. #}
+<section id="student-timeline" class="mt-5" aria-labelledby="timeline-title"
+         {% if student_interaction_topic %}
+           hx-get="{{ region.timeline_url }}" hx-target="#student-timeline-body" hx-swap="innerHTML"
+           hx-trigger="student-timeline-changed from:body, realtime:{{ student_interaction_topic }} from:body"
+         {% endif %}>
+  <h3 id="timeline-title" class="sr-only">{% translate "Timeline" %}</h3>
   <div
     id="student-timeline-body"
-    class="mt-4"
     hx-get="{{ region.timeline_url }}"
     hx-trigger="load"
     hx-swap="innerHTML"
-    aria-busy="true"
   >
     <p class="text-sm text-muted" data-lazy-placeholder>{% translate "Loading…" %}</p>
   </div>

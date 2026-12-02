@@ -1,0 +1,11 @@
+{% load i18n %}
+<section id="student-activity" class="card card-padded" aria-labelledby="activity-title">
+  <h2 id="activity-title" class="text-lg font-semibold">{% translate "Feed" %}</h2>
+  {% include "students/comment_form.html" with feed=comment_feed %}
+  {% for card_region in card_regions %}{% if card_region.fragment_id == "record-tasks" or card_region.fragment_id == "interaction-feed" %}
+    <div class="mt-5">{% include card_region.template_name with region=card_region.content.context embedded=True %}</div>
+  {% endif %}{% endfor %}
+  {% for card_region in card_regions %}{% if card_region.fragment_id == "student-timeline" %}
+    {% include card_region.template_name with region=card_region.content.context %}
+  {% endif %}{% endfor %}
+</section>

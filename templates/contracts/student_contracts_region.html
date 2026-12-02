@@ -10,7 +10,7 @@
       <p class="text-sm text-muted">{% translate "Enrollment numbers without a contract:" %}</p>
       {% for item in region.contracts.missing %}
         <p class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="badge tabular-nums">{{ item.number }}</span>
+          <span class="badge min-w-0 whitespace-normal break-words tabular-nums">{{ item.number }}</span>
           <a href="{{ item.url }}" class="btn btn-sm">{% translate "Draw up a contract" %}</a>
         </p>
       {% endfor %}
@@ -19,7 +19,7 @@
 
   {% if region.contracts.rows %}
     <div class="sheet-boxed mt-3">
-      <table class="sheet">
+      <table class="sheet sheet-compact">
         <thead>
           <tr>
             <th scope="col">{% translate "Number" %}</th>
@@ -33,9 +33,9 @@
           {% for row in region.contracts.rows %}
             {% with contract=row.contract %}
             <tr class="{% if contract.is_archived %}text-muted{% endif %}">
-              <td class="whitespace-nowrap tabular-nums">
+              <td class="tabular-nums">
                 <a class="link" href="{{ contract.get_absolute_url }}">{{ contract.number }}</a>
-                {% if contract.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}
+                {% if contract.is_archived %}<div><span class="badge">{% translate "Cancelled" %}</span></div>{% endif %}
               </td>
               <td>
                 <span class="badge{% if contract.status == 'terminated' %} badge-alert{% endif %}">{{ contract.get_status_display }}</span>
@@ -47,7 +47,7 @@
                 {% if row.scan_url %}<a href="{{ row.scan_url }}" class="link">{% translate "Scan" %}</a>{% else %}—{% endif %}
               </td>
               {% if region.contracts.has_actions %}
-                <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+                <td class="w-px [&>div]:flex-col [&>div]:items-end">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
               {% endif %}
             </tr>
             {% endwith %}

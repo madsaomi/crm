@@ -31,7 +31,10 @@ def _host(user, host, pk):
 def _respond(request, record, form=None, *, message=""):
     if request.headers.get("HX-Request") == "true":
         region = feed_context(record, request.user, form=form)
-        return render(request, FEED_TEMPLATE, {"region": region})
+        response = render(request, FEED_TEMPLATE, {"region": region})
+        if region["in_student_feed"] and form is None:
+            response["HX-Trigger-After-Swap"] = "student-timeline-changed"
+        return response
     if form is not None:
         errors = (error for field_errors in form.errors.values() for error in field_errors)
         messages.error(request, " ".join(errors))

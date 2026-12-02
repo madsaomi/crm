@@ -85,7 +85,7 @@ class BillingConfig(AppConfig):
                 template_name="billing/student_billing_region.html",
                 fragment_id="student-billing",
                 build=student_billing_region,
-                order=30,
+                order=12,
             )
         )
         register_billing_timeline()

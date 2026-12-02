@@ -10,39 +10,54 @@
       <a href="{{ region.payment_url }}" class="btn btn-primary btn-sm" data-modal>{% translate "Receive payment" %}</a>
     {% endif %}
   </div>
-  <p class="mt-3 text-sm">
-    {% if region.for_enrollment %}{% translate "Student balance" %}{% else %}{% translate "Balance" %}{% endif %}:
-    {% if money.balance.is_debt %}
-      <span class="badge badge-alert">{% blocktranslate with sum=money.balance.debt_display %}Debt {{ sum }}{% endblocktranslate %}</span>
-    {% else %}
-      <span class="font-medium tabular-nums">{{ money.balance.amount_display }}</span>
-    {% endif %}
-    <span class="text-muted">· {% translate "paid" %} {{ money.balance.paid_display }} · {% translate "charged" %} {{ money.balance.charged_display }}</span>
-  </p>
+  <dl class="facts mt-3">
+    <div class="fact">
+      <dt>{% if region.for_enrollment %}{% translate "Student balance" %}{% else %}{% translate "Balance" %}{% endif %}</dt>
+      <dd class="whitespace-nowrap tabular-nums">
+        {% if money.balance.is_debt %}
+          <span class="badge badge-alert">{% blocktranslate with sum=money.balance.debt_display %}Debt {{ sum }}{% endblocktranslate %}</span>
+        {% else %}
+          {{ money.balance.amount_display }}
+        {% endif %}
+      </dd>
+    </div>
+    <div class="fact">
+      <dt class="capitalize">{% translate "paid" %}</dt>
+      <dd class="whitespace-nowrap tabular-nums">{{ money.balance.paid_display }}</dd>
+    </div>
+    <div class="fact">
+      <dt class="capitalize">{% translate "charged" %}</dt>
+      <dd class="whitespace-nowrap tabular-nums">{{ money.balance.charged_display }}</dd>
+    </div>
+  </dl>
 
   <h3 class="mt-4 text-sm font-semibold">{% translate "Discounts" %}</h3>
   {% if money.enrollments %}
     <div class="sheet-boxed mt-2">
-      <table class="sheet">
+      <table class="sheet sheet-compact">
         <thead>
           <tr>
             <th scope="col">{% translate "Group" %}</th>
-            <th scope="col">{% translate "Discount" %}</th>
+            <th scope="col" class="sheet-num">{% translate "Discount" %}</th>
             {% if region.can_change %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
           </tr>
         </thead>
         <tbody>
           {% for row in money.enrollments %}
             <tr>
-              <td>{{ row.enrollment.group }}</td>
-              <td>
-                {{ row.discount|default:"—" }}
+              <td class="break-words">{{ row.enrollment.group }}</td>
+              <td class="sheet-num break-words">
+                {% if row.discount.kind == "fixed_price" and row.discount.fixed_price_display %}
+                  {{ row.discount.get_kind_display }}: <span class="whitespace-nowrap">{{ row.discount.fixed_price_display }}</span>
+                {% else %}
+                  {{ row.discount|default:"—" }}
+                {% endif %}
                 {% if row.discount.reason %}<div class="text-xs text-muted">{{ row.discount.reason }}</div>{% endif %}
-                {% if row.notice == "hint" %}<div><span class="badge">{% translate "Qualifies for 15%" %}</span></div>{% endif %}
-                {% if row.notice == "warning" %}<div><span class="badge badge-alert">{% translate "15% no longer applies" %}</span></div>{% endif %}
+                {% if row.notice == "hint" %}<div><span class="badge whitespace-normal">{% translate "Qualifies for 15%" %}</span></div>{% endif %}
+                {% if row.notice == "warning" %}<div><span class="badge badge-alert whitespace-normal">{% translate "15% no longer applies" %}</span></div>{% endif %}
               </td>
               {% if region.can_change %}
-                <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+                <td class="w-px [&>div]:flex-col [&>div]:items-end">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
               {% endif %}
             </tr>
           {% endfor %}
@@ -56,7 +71,7 @@
   <h3 class="mt-4 text-sm font-semibold">{% translate "Charges" %}</h3>
   {% if money.charges %}
     <div class="sheet-boxed mt-2">
-      <table class="sheet">
+      <table class="sheet sheet-compact">
         <thead>
           <tr>
             <th scope="col">{% translate "Month" %}</th>
@@ -69,15 +84,19 @@
           {% for row in money.charges %}
             {% with charge=row.charge %}
             <tr class="{% if charge.is_archived %}text-muted{% endif %}">
-              <td class="whitespace-nowrap tabular-nums">{{ charge.billing_month|date:"m.Y" }}{% if charge.trial %} <span class="badge ml-1">{% translate "trial" %}</span>{% endif %}{% if charge.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}</td>
-              <td>{{ charge.enrollment.group }}</td>
-              <td class="sheet-num">
-                {{ charge.amount_display }}
+              <td class="tabular-nums">
+                <span class="whitespace-nowrap">{{ charge.billing_month|date:"m.Y" }}</span>
+                {% if charge.trial %}<div><span class="badge ml-1">{% translate "trial" %}</span></div>{% endif %}
+                {% if charge.is_archived %}<div><span class="badge">{% translate "Cancelled" %}</span></div>{% endif %}
+              </td>
+              <td class="break-words">{{ charge.enrollment.group }}</td>
+              <td class="sheet-num break-words">
+                <span class="whitespace-nowrap">{{ charge.amount_display }}</span>
                 {% if charge.is_archived %}{% if charge.archive_reason %}<div class="text-xs">{{ charge.archive_reason }}</div>{% endif %}
                 {% elif charge.is_recalculated %}<div class="text-xs text-muted">{% translate "recalculated" %}{% if charge.reason %}: {{ charge.reason }}{% endif %}</div>{% endif %}
               </td>
               {% if money.has_actions %}
-                <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+                <td class="w-px [&>div]:flex-col [&>div]:items-end">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
               {% endif %}
             </tr>
             {% endwith %}
@@ -92,13 +111,12 @@
   <h3 class="mt-4 text-sm font-semibold">{% translate "Payments" %}</h3>
   {% if money.payments %}
     <div class="sheet-boxed mt-2">
-      <table class="sheet">
+      <table class="sheet sheet-compact">
         <thead>
           <tr>
             <th scope="col">{% translate "Date" %}</th>
-            <th scope="col">{% translate "Payment method" %}</th>
-            <th scope="col" class="sheet-num">{% translate "Sum" %}</th>
             <th scope="col">{% translate "Received by" %}</th>
+            <th scope="col" class="sheet-num">{% translate "Sum" %}</th>
             {% if money.has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
           </tr>
         </thead>
@@ -106,16 +124,20 @@
           {% for row in money.payments %}
             {% with payment=row.payment %}
             <tr class="{% if payment.is_archived %}text-muted{% endif %}">
-              <td class="whitespace-nowrap tabular-nums">{{ payment.paid_on|date:"d.m.Y" }}{% if payment.is_archived %} <span class="badge ml-1">{% translate "Cancelled" %}</span>{% endif %}</td>
-              <td>
-                {{ payment.get_method_display }}
+              <td class="tabular-nums">
+                <span class="whitespace-nowrap">{{ payment.paid_on|date:"d.m.Y" }}</span>
+                {% if payment.is_archived %}<div><span class="badge">{% translate "Cancelled" %}</span></div>{% endif %}
+                <div class="text-xs text-muted">
+                  <span class="sr-only">{% translate "Payment method" %}:</span>
+                  {{ payment.get_method_display }}
+                </div>
                 {% if payment.comment %}<div class="text-xs text-muted">{{ payment.comment }}</div>{% endif %}
                 {% if payment.is_archived and payment.archive_reason %}<div class="text-xs">{{ payment.archive_reason }}</div>{% endif %}
               </td>
-              <td class="sheet-num">{{ payment.amount_display }}</td>
-              <td>{{ payment.received_by }}</td>
+              <td class="break-words">{{ payment.received_by }}</td>
+              <td class="sheet-num whitespace-nowrap">{{ payment.amount_display }}</td>
               {% if money.has_actions %}
-                <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
+                <td class="w-px [&>div]:flex-col [&>div]:items-end">{% include "components/row_actions.html" with actions=row.actions next=region.next %}</td>
               {% endif %}
             </tr>
             {% endwith %}

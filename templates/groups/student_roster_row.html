@@ -1,0 +1,14 @@
+{% with enrollment=row.enrollment %}
+<tr{% if row.muted %} class="text-muted"{% endif %}>
+  <td class="font-medium break-words"><a href="{{ row.subject_url }}" class="{% if row.muted %}hover:underline{% else %}link{% endif %}">{{ row.subject }}</a></td>
+  {% if table.show_contract %}<td class="break-words">{{ enrollment.contract_number }}</td>{% endif %}
+  <td class="whitespace-nowrap tabular-nums">
+    {{ enrollment.start_date|date:"d.m.Y" }} – {{ enrollment.end_date|date:"d.m.Y"|default:"…" }}
+  </td>
+  <td class="break-words">
+    <a class="{% if row.muted %}hover:underline{% else %}link{% endif %}" href="{{ enrollment.get_absolute_url }}">{{ enrollment.get_status_display }}</a>
+    {% if enrollment.left_reason %}<div class="text-xs text-muted">{{ enrollment.left_reason }}</div>{% endif %}
+  </td>
+  {% for value in row.extras %}<td class="sheet-num whitespace-nowrap{% if value.alert %} text-danger{% endif %}">{{ value.text|default:"—" }}</td>{% endfor %}
+</tr>
+{% endwith %}

@@ -1,8 +1,7 @@
 """The enrollments table shown on a group card and on a student card.
 
-One template (``groups/enrollments_table.html``) renders both; only the
-first column differs: the group card lists students, the student card
-lists groups. Links point only at records the reader may open, and the row
+The group card lists students and the student card lists groups.
+Links point only at records the reader may open, and the row
 actions ("Transfer", "Mark as left") are offered only to who may change
 groups, on active enrollments of groups not in the archive. The contract
 column is left out for who may not see contract numbers (teachers); the
@@ -90,6 +89,10 @@ class EnrollmentTable:
         """Transferred and left students, listed under the current ones."""
         return [row for row in self.rows if row.muted]
 
+    @property
+    def student_roster_columns(self) -> int:
+        return 3 + self.show_contract + len(self.extra_columns)
+
 
 def _ordered(enrollments: QuerySet) -> list[Enrollment]:
     """Active enrollments first, then the closed ones, newest first within each."""
@@ -156,9 +159,16 @@ def student_enrollments(student: Student, user, *, include_archived: bool) -> Qu
 
 def student_enrollments_table(student: Student, user) -> EnrollmentTable:
     """The student card's groups (read-only: changes are made on the group card)."""
+    enrollments = _ordered(student_enrollments(student, user, include_archived=False))
+    extra = roster_columns_for(None, enrollments, user) if enrollments else []
     rows = [
-        EnrollmentRow(enrollment=e, subject=str(e.group), subject_url=e.group.get_absolute_url())
-        for e in _ordered(student_enrollments(student, user, include_archived=False))
+        EnrollmentRow(
+            enrollment=e,
+            subject=str(e.group),
+            subject_url=e.group.get_absolute_url(),
+            extras=tuple(values.get(e.pk) for _column, values in extra),
+        )
+        for e in enrollments
     ]
     return EnrollmentTable(
         subject_label=_("Group"),
@@ -166,4 +176,5 @@ def student_enrollments_table(student: Student, user) -> EnrollmentTable:
         next=student.get_absolute_url(),
         empty_text=_("Not enrolled in any group yet."),
         show_contract=can_see_contracts(user),
+        extra_columns=tuple(column for column, _values in extra),
     )

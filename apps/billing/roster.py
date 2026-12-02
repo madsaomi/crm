@@ -1,4 +1,4 @@
-"""Money columns of the group card's list of students (apps.groups.roster):
+"""Money columns of the group and student cards (apps.groups.roster):
 this month's charge and the student's balance; only for who may see money."""
 
 from __future__ import annotations
@@ -41,8 +41,16 @@ def balances(group, enrollments, user):
 
 def register() -> None:
     register_roster_column(
-        RosterColumn(key="month_sum", label=_("This month"), values=month_sums, order=10)
+        RosterColumn(
+            key="month_sum",
+            label=_("This month"),
+            values=month_sums,
+            order=10,
+            on_student_card=True,
+        )
     )
     register_roster_column(
-        RosterColumn(key="balance", label=_("Balance"), values=balances, order=20)
+        RosterColumn(
+            key="balance", label=_("Balance"), values=balances, order=20, on_student_card=True
+        )
     )

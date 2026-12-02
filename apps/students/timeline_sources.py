@@ -102,7 +102,7 @@ def timeline_context(
 
 
 def student_timeline_region(student, user) -> RegionContent | None:
-    """The «Timeline» full-width region at the bottom of the student card (lazy-loaded)."""
+    """The lazy timeline in the student card's feed."""
     return RegionContent(
         context={"timeline_url": reverse("students:student_timeline", args=[student.pk])}
     )

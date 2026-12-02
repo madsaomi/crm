@@ -8,7 +8,7 @@
   </div>
   {% if region.tasks %}
     <div class="sheet-boxed">
-      <table class="sheet">
+      <table class="sheet{% if embedded %} sheet-compact{% endif %}">
         <thead><tr><th scope="col">{% translate "Task" %}</th><th scope="col">{% translate "Assignee" %}</th><th scope="col">{% translate "Due" %}</th></tr></thead>
         <tbody>{% for task in region.tasks %}
           <tr><td><a href="{{ task.get_absolute_url }}" class="link">{{ task.title }}</a></td><td>{{ task.assignee }}</td><td>{% include "tasks/due.html" with value=task %}</td></tr>

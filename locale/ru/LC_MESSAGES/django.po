@@ -4631,3 +4631,15 @@ msgstr "Сменить ученика"
 #. forms
 msgid "Load missed lessons"
 msgstr "Показать пропущенные занятия"
+
+#. student-card
+#, python-format
+msgid "%(years)s year old"
+msgid_plural "%(years)s years old"
+msgstr[0] "%(years)s год"
+msgstr[1] "%(years)s года"
+msgstr[2] "%(years)s лет"
+
+#. student-card
+msgid "Former groups"
+msgstr "Прежние группы"

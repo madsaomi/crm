@@ -28,9 +28,11 @@ class RosterColumn:
     label: str | Promise
     #: ``values(group, enrollments, user)`` -> ``{enrollment pk: RosterValue}``,
     #: or ``None`` when ``user`` may not see the column.
+    #: For a student roster, ``group`` is None and the rows can span groups.
     values: Callable[[Any, Sequence[Any], Any], dict[int, RosterValue] | None]
     numeric: bool = True
     order: int = 100
+    on_student_card: bool = False
 
 
 _columns: dict[str, RosterColumn] = {}
@@ -47,6 +49,8 @@ def roster_columns_for(
     """The registered columns ``user`` may see, in order, with their values."""
     shown = []
     for column in sorted(_columns.values(), key=lambda c: (c.order, c.key)):
+        if group is None and not column.on_student_card:
+            continue
         values = column.values(group, enrollments, user)
         if values is not None:
             shown.append((column, values))

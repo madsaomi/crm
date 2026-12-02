@@ -57,7 +57,7 @@ class AttendanceConfig(AppConfig):
                 model=Student,
                 template_name="attendance/student_attendance_region.html",
                 build=student_attendance_region,
-                order=20,
+                order=36,
             )
         )
         register_attendance_timeline()

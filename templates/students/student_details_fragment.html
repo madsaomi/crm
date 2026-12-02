@@ -1,0 +1,74 @@
+{% load i18n %}
+<section class="card card-padded break-words" aria-labelledby="details-title">
+  <h2 id="details-title" class="sr-only">{% translate "Details" %}</h2>
+  <dl class="facts">
+    {% if student.occupation_type or student.institution or student.grade_label %}
+      <div class="fact min-w-0">
+        <dt>{% translate "Occupation" %}</dt>
+        <dd>
+          {{ student.get_occupation_type_display }}
+          {% if student.institution or student.grade_label %}
+            <span class="block text-muted">{{ student.institution }}{% if student.institution and student.grade_label %}, {% endif %}{{ student.grade_label }}</span>
+          {% endif %}
+        </dd>
+      </div>
+    {% endif %}
+    {% if student.birth_date %}
+      <div class="fact">
+        <dt>{% translate "Date of birth" %}</dt>
+        <dd class="tabular-nums">
+          {{ student.birth_date|date:"d.m.Y" }}
+          {% if age != None %}<span class="text-muted">({% blocktranslate count years=age %}{{ years }} year old{% plural %}{{ years }} years old{% endblocktranslate %})</span>{% endif %}
+        </dd>
+      </div>
+    {% endif %}
+    {% if student.family %}
+      <div class="fact min-w-0">
+        <dt>{% translate "Family" %}</dt>
+        <dd>
+          {{ student.family }}
+          {% if siblings %}
+            <ul class="mt-1 space-y-1">
+              {% for sibling in siblings %}
+                <li><a href="{{ sibling.get_absolute_url }}" class="link">{{ sibling.full_name }}</a></li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </dd>
+      </div>
+    {% endif %}
+    {% if student.source %}
+      <div class="fact">
+        <dt>{% translate "How they found us" %}</dt>
+        <dd>{{ student.get_source_display }}</dd>
+      </div>
+    {% endif %}
+    <div class="fact">
+      <dt>{% translate "Studied at the centre before" %}</dt>
+      <dd>{% if student.studied_before %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</dd>
+    </div>
+    {% if show_contacts and contacts %}
+      <div class="fact min-w-0">
+        <dt id="contacts-title">{% translate "Contacts" %}</dt>
+        <dd>
+          <ul class="space-y-1" aria-labelledby="contacts-title">
+            {% for contact in contacts %}
+              <li class="flex flex-wrap items-baseline gap-x-2">
+                <a href="{{ contact.phone_uri }}" class="link whitespace-nowrap tabular-nums">{{ contact.phone_display }}</a>
+                <span class="min-w-0 text-muted">{{ contact.who }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </dd>
+      </div>
+    {% endif %}
+  </dl>
+  {% if student.note %}
+    <dl class="facts-more">
+      <div class="basis-full min-w-0">
+        <dt>{% translate "Note" %}:</dt>
+        <dd class="min-w-0 whitespace-pre-line">{{ student.note }}</dd>
+      </div>
+    </dl>
+  {% endif %}
+</section>

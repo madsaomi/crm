@@ -10,11 +10,11 @@ from django.utils import timezone
 
 from apps.accounts.roles import Role
 from apps.attendance.models import Attendance, AttendanceStatus, Lesson
-from apps.billing.models import Payment, PaymentMethod
+from apps.billing.models import Charge, Payment, PaymentMethod
 from apps.catchups.models import CatchUp
 from apps.comments.models import Comment
 from apps.contracts.models import Contract
-from apps.groups.models import Enrollment
+from apps.groups.models import Enrollment, EnrollmentStatus
 from apps.students.models import Contact, ContactKind, Student
 from apps.students.timeline import (
     KIND_ATTENDANCE,
@@ -303,3 +303,73 @@ def test_student_card_opens_with_timeline_for_all_roles(client, world, make_user
     assert resp.status_code == 200
     assert b'id="student-timeline"' in resp.content
     assert b'hx-trigger="load"' in resp.content
+
+
+def test_student_card_facts_and_money_columns_follow_role_policies(client, world):
+    group = make_group(world)
+    student = _make_student(birth_date=datetime.date(2014, 1, 23))
+    contact = Contact.objects.create(student=student, phone="998901234567", kind=ContactKind.MOTHER)
+    enrollment = Enrollment.objects.create(
+        student=student, group=group, contract_number="LS-301", start_date=group.start_date
+    )
+    Charge.objects.create(
+        enrollment=enrollment,
+        billing_month=timezone.localdate().replace(day=1),
+        base_price=690_000,
+        lessons=12,
+        calculated_amount=690_000,
+        amount=690_000,
+    )
+
+    client.force_login(world["manager"])
+    html = client.get(student.get_absolute_url()).content.decode()
+    assert "23.01.2014" in html
+    assert f'href="{contact.phone_uri}"' in html.partition('id="student-groups"')[0]
+    groups = html.partition('id="student-groups"')[2].partition("</section>")[0]
+    assert "За месяц" in groups and "Баланс" in groups and "690 000" in groups
+    assert enrollment.contract_number in groups
+
+    client.force_login(world["aysulu"])
+    reply = client.get(student.get_absolute_url())
+    assert reply.status_code == 200
+    html = reply.content.decode()
+    assert "23.01.2014" in html and 'class="facts"' in html
+    groups = html.partition('id="student-groups"')[2].partition("</section>")[0]
+    assert group.get_absolute_url() in groups
+    for hidden in (contact.phone_uri, contact.phone_display, enrollment.contract_number, "690 000"):
+        assert hidden not in html
+    for hidden in ("За месяц", "Баланс", "Договор"):
+        assert hidden not in groups
+    assert 'id="student-billing"' not in html
+
+
+def test_student_card_orders_groups_and_uses_one_activity_feed(client, world):
+    group = make_group(world)
+    student = _make_student()
+    current = Enrollment.objects.create(
+        student=student, group=group, contract_number="LS-302", start_date=group.start_date
+    )
+    former_start = group.start_date + datetime.timedelta(days=7)
+    former = Enrollment.objects.create(
+        student=student,
+        group=group,
+        contract_number="LS-303",
+        start_date=former_start,
+        end_date=former_start,
+        status=EnrollmentStatus.LEFT,
+        left_reason="Moved to another city",
+    )
+    manager = world["manager"]
+    Comment.objects.create(target=student, author=manager, text="Followed up with the family")
+    client.force_login(manager)
+
+    html = client.get(student.get_absolute_url()).content.decode()
+    assert html.index(current.contract_number) < html.index("Прежние группы")
+    assert html.index("Прежние группы") < html.index(former.contract_number)
+    assert "Moved to another city" in html
+    assert 'id="student-activity"' in html and 'id="history-title"' not in html
+    assert html.index('id="comments"') < html.index('id="record-tasks"')
+    assert html.index('id="record-tasks"') < html.index('id="student-timeline"')
+    assert "Followed up with the family" not in html
+    timeline = client.get(reverse("students:student_timeline", args=[student.pk]))
+    assert timeline.content.count(b"Followed up with the family") == 1
