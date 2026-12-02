@@ -12,6 +12,56 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: apps/tasks/bulk.py
+msgid "Assign tasks"
+msgstr "Поставить задачу"
+
+#: apps/tasks/bulk.py
+msgid "Remind about payment"
+msgstr "Напомнить об оплате"
+
+#: apps/tasks/bulk.py
+msgid "Call back"
+msgstr "Перезвонить"
+
+#: apps/tasks/bulk.py
+#, python-format
+msgid "Select between 1 and %(limit)d valid rows."
+msgstr "Выберите от 1 до %(limit)d строк."
+
+#: apps/tasks/bulk.py
+msgid "None of the selected rows are available."
+msgstr "Выбранные строки недоступны."
+
+#: apps/tasks/bulk.py
+#, python-format
+msgid "Task for %(count)d student"
+msgid_plural "Task for %(count)d students"
+msgstr[0] "Задача для %(count)d ученика"
+msgstr[1] "Задача для %(count)d учеников"
+msgstr[2] "Задача для %(count)d учеников"
+
+#: apps/tasks/bulk.py
+#, python-format
+msgid "Task for %(count)d application"
+msgid_plural "Task for %(count)d applications"
+msgstr[0] "Задача для %(count)d заявки"
+msgstr[1] "Задача для %(count)d заявок"
+msgstr[2] "Задача для %(count)d заявок"
+
+#: apps/tasks/bulk.py
+#, python-format
+msgid "Tasks created: %(count)d"
+msgstr "Поставлено задач: %(count)d"
+
+#: templates/tasks/bulk_form.html
+msgid "Selected records"
+msgstr "Выбранные записи"
+
+#: templates/tasks/bulk_selection_error.html
+msgid "Close"
+msgstr "Закрыть"
+
 #: apps/accounts/admin.py:17 apps/accounts/admin.py:21
 msgid "CRM"
 msgstr "CRM"

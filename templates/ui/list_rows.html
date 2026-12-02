@@ -6,14 +6,7 @@
 {% if rows %}
 {% if bulk_actions %}
 <div x-data="{ selected: [] }">
-  <form method="post" class="mb-3 flex flex-wrap items-center gap-2" x-cloak x-show="selected.length">
-    {% csrf_token %}
-    <input type="hidden" name="ids" :value="selected.join(',')">
-    <span class="text-sm whitespace-nowrap" role="status">{% translate "Selected:" %} <span x-text="selected.length"></span></span>
-    {% for action in bulk_actions %}
-      <button type="submit" formaction="{{ action.url }}" class="btn btn-sm" :disabled="!selected.length">{{ action.label }}</button>
-    {% endfor %}
-  </form>
+  {% include "ui/bulk_actions.html" %}
 {% endif %}
 <div class="card sheet-frame">
   <table class="sheet">

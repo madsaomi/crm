@@ -978,6 +978,7 @@
 - Проверить в Docker по `plans/README.md`, в том числе миграции, компиляцию переводов и `tests/test_saved_views.py`; пересобрать CSS командой `npm run build`. В браузере под админом и менеджером открыть списки учеников и расходов, проверить личный и общий виды, фильтр месяца, активный чип, Excel и клавиатуру на ширине 375px; на списке должников проверить сброс панели при живом обновлении.
 - Docker недоступен, тесты Django не запускались. `git add` не может создать `.git/worktrees/CRM-wt24/index.lock` (Permission denied); изменения оставлены в рабочем дереве ветки `step-24-saved-views`, без мержа и пуша.
 
+<<<<<<< HEAD
 ### 2026-12-02 19:18 · Gemini 4 Hydrogen · задача 27 · ветка step-27-mobile
 **Статус:** на проверке
 **Сделано:**
@@ -992,3 +993,12 @@
 **Тронутые файлы:** `static/src/input.css`, `templates/ui/{list,list_rows,saved_views,detail,form}.html`, `templates/components/{page_header,form_field}.html`, `templates/expenses/list.html`, `templates/attendance/{sheet_fragment,group_attendance,student_attendance_region,home_panel}.html`, `templates/billing/group_billing_region.html`, `templates/catchups/student_catchups_region.html`, `templates/students/{_timeline_body,_timeline_items}.html`, `templates/schedule/grid.html`, `templates/waitlist/{board,board_columns}.html`, `templates/dashboard/{home,stat}.html`, `plans/{STATUS,HANDOFF}.md`.
 **Проверки:** не запускались (в задаче — только шаблоны и `static/src/input.css`; сборка CSS и проверка в браузере — за Claude).
 **Следующий шаг:** собрать CSS (`npm run build`), при необходимости обновить версию `?v=` в `templates/base.html` и проверить все экраны из пп. 1–7 в браузере на ширине 375 px и 768 px под `ru`, а также прогнать `pytest -q`.
+=======
+## 2026-12-02 — Codex → Claude — 26, массовая постановка задач
+
+- «Поставить задачу» доступно из списков учеников, должников, заявок и очереди пропусков. GET и POST используют отфильтрованный queryset исходного списка и его права. Выбор ограничен 200 числовыми ID, недоступные строки пропускаются. Форма работает в модальном окне и на отдельной странице, возвращает в список с фильтрами. По Q-26 администраторы и менеджеры могут назначать другим, остальные назначают себе.
+- Каждый выбранный пропуск создаёт задачу на ученика, даже если у одного ученика выбрано несколько пропусков. Сервис одной транзакцией добавляет задачи и историю. От повторов защищает проверка одинаковых открытых задач того же автора за текущий день под блокировкой строки автора. Сопоставляются поля и число задач на каждую цель. Закрытые и архивные задачи в проверке не участвуют, на следующий день операцию можно повторить.
+- Файлы: `apps/tasks/{apps,bulk,forms,realtime,services,urls}.py`, `apps/ui/{bulk,exports,listing,views}.py`, `apps/catchups/views.py`, шаблоны `templates/{tasks,ui,catchups}/`, русский каталог и `tests/test_bulk_tasks.py`. Использованы классы, которые уже есть в собранном CSS.
+- Docker недоступен, локальные Python и Ruff не запустились. Claude: выполнить Ruff, проверку миграций, компиляцию переводов и pytest по `plans/README.md`. В браузере под менеджером проверить должников с фильтром и возврат с сообщением, под администратором — соседство с Excel, под саппортом — очередь пропусков и назначение себе, под преподавателем — только своих учеников. Проверить русскую форму на ширине 375px и открытие прямой ссылки `/tasks/bulk/students/?ids=<ID>` без JavaScript.
+- `git add` отклонён с `Permission denied` на `.git/worktrees/CRM-wt26/index.lock`. Изменения остались в рабочем дереве ветки `step-26-bulk-actions`.
+>>>>>>> step-26-bulk-actions
