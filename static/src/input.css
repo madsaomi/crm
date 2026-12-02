@@ -90,7 +90,7 @@
 @layer components {
   /* --- buttons ------------------------------------------------------------ */
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-ink shadow-xs hover:bg-hover;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-ink shadow-xs hover:bg-hover sm:h-9;
   }
   .btn-primary {
     @apply border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover;
@@ -113,7 +113,7 @@
 
   /* --- forms -------------------------------------------------------------- */
   .input {
-    @apply h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink shadow-xs;
+    @apply h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink shadow-xs sm:h-9;
   }
   textarea.input {
     @apply h-auto min-h-24 py-2;
