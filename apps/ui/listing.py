@@ -39,6 +39,7 @@ def render_row(obj, columns, actions, user, *, badge=None) -> dict:
                 "badge": column.badge_for(obj),
                 "badge_style": column.badge_style_for(obj),
                 "template_name": column.template_name,
+                "numeric": column.numeric,
             }
             for column in columns
         ],
@@ -75,6 +76,7 @@ class Column:
     badge_style: Callable[[Any], str] | None = None
     template_name: str | None = None
     sort: str | None = None
+    numeric: bool = False
 
     def sort_field(self, model: type[Model]) -> str | None:
         """What a click on the header orders by, or ``None`` (not sortable)."""
