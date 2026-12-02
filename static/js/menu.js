@@ -14,7 +14,7 @@
 // popupMenu(true) focuses the trigger once started: a cell swapped in by htmx
 // after a choice keeps the keyboard where it was.
 document.addEventListener("alpine:init", () => {
-  window.Alpine.data("popupMenu", (refocus = false) => ({
+  window.Alpine.data("popupMenu", (refocus = false, dialog = false) => ({
     open: false,
     top: 0,
     left: 0,
@@ -36,7 +36,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     trigger: {
-      "aria-haspopup": "menu",
+      "aria-haspopup": dialog ? "dialog" : "menu",
       ":aria-expanded"() {
         return this.open.toString();
       },
@@ -55,21 +55,23 @@ document.addEventListener("alpine:init", () => {
       ":style"() {
         return `top: ${this.top}px; left: ${this.left}px`;
       },
-      "@keydown.down.prevent"() {
-        this.move(1);
-      },
-      "@keydown.up.prevent"() {
-        this.move(-1);
-      },
-      "@keydown.home.prevent"() {
-        this.edge(false);
-      },
-      "@keydown.end.prevent"() {
-        this.edge(true);
-      },
-      "@keydown.tab"() {
-        this.close(false);
-      },
+      ...(dialog ? {} : {
+        "@keydown.down.prevent"() {
+          this.move(1);
+        },
+        "@keydown.up.prevent"() {
+          this.move(-1);
+        },
+        "@keydown.home.prevent"() {
+          this.edge(false);
+        },
+        "@keydown.end.prevent"() {
+          this.edge(true);
+        },
+        "@keydown.tab"() {
+          this.close(false);
+        },
+      }),
     },
 
     toggle() {
@@ -93,8 +95,12 @@ document.addEventListener("alpine:init", () => {
         }
         this.left = left;
         this.top = top;
-        const items = this.items();
-        (items.find((item) => item.getAttribute("aria-checked") === "true") || items[0])?.focus();
+        if (dialog) {
+          menu.querySelector("[data-popup-focus]")?.focus();
+        } else {
+          const items = this.items();
+          (items.find((item) => item.getAttribute("aria-checked") === "true") || items[0])?.focus();
+        }
       });
     },
 

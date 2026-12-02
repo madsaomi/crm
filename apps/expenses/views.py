@@ -107,6 +107,9 @@ class ExpenseListView(ExpenseSection, ExcelExportMixin, ArchivableListView):
                 pass
         return timezone.localdate().replace(day=1)
 
+    def get_saved_view_extra_params(self):
+        return {**super().get_saved_view_extra_params(), "month": self.month.isoformat()[:7]}
+
     def get_base_queryset(self):
         start, end = month_bounds(self.month)
         return super().get_base_queryset().filter(spent_on__gte=start, spent_on__lt=end)

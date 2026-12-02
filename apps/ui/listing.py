@@ -1,4 +1,4 @@
-"""Declarative pieces a list screen is built from: columns, filters, row actions."""
+"""Declarative pieces a list screen is built from: columns, filters and actions."""
 
 from __future__ import annotations
 
@@ -133,6 +133,12 @@ class ListFilter:
         if callable(self.lookup):
             return queryset.filter(self.lookup(raw_value))
         return queryset.filter(**{self.lookup: raw_value})
+
+
+@dataclass(frozen=True, kw_only=True)
+class BulkAction:
+    label: Label
+    url: str
 
 
 @dataclass(frozen=True, kw_only=True)

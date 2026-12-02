@@ -4143,3 +4143,40 @@ msgstr "Показать ещё"
 
 msgid "Loading…"
 msgstr "Загрузка…"
+msgid "Saved views"
+msgstr "Сохранённые виды"
+
+msgid "Save view"
+msgstr "Сохранить вид"
+
+msgid "View name"
+msgstr "Название вида"
+
+msgid "For everyone"
+msgstr "Для всех"
+
+#, python-format
+msgid "Remove saved view: %(name)s"
+msgstr "Удалить сохранённый вид: %(name)s"
+
+msgid "View saved."
+msgstr "Вид сохранён."
+
+msgid "View removed."
+msgstr "Вид удалён."
+
+msgid "You already have a view with this name."
+msgstr "У вас уже есть вид с таким названием."
+
+msgid "Export selected to Excel"
+msgstr "Экспорт выбранных в Excel"
+
+msgid "Selected:"
+msgstr "Выбрано:"
+
+msgid "Select all rows on this page"
+msgstr "Выбрать все строки на странице"
+
+#, python-format
+msgid "Select row %(number)s"
+msgstr "Выбрать строку %(number)s"

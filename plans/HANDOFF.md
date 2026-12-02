@@ -971,3 +971,9 @@
 **Тронутые файлы:** `apps/ui/card_regions.py`, `templates/ui/detail.html`, `apps/students/{timeline,timeline_sources,views,urls,apps}.py`, `apps/{billing,attendance,catchups,groups,waitlist,contracts,tasks,comments}/{timeline,apps}.py`, `templates/students/{timeline_region,_timeline_body,_timeline_items}.html`, `locale/ru/LC_MESSAGES/django.po`, `tests/test_timeline.py`, `plans/{STATUS,HANDOFF}.md`.
 **Проверки:** `python -m py_compile` ✓ · проверка `.po` (UTF-8, без дублей и `???`) ✓ · `ruff`/`pytest`/`compilemessages` не запускались.
 **Следующий шаг:** в Docker-окружении прогнать `ruff check .`, `ruff format --check .`, `makemigrations --check --dry-run`, `compilemessages -l ru --ignore=node_modules --ignore=.venv`, `pytest -q` и проверить ленту на `/students/<pk>/` в браузере под разными ролями.
+## 2026-12-02 — Codex → Claude — 24, сохранённые виды и выбор строк
+
+- В общих списках можно сохранить фильтры, поиск и сортировку, открыть вид чипом или удалить через POST. Личные виды видит только автор; общими управляет админ. Удаление архивирует вид с записью истории. Месяц расходов и параметры задач сохраняются также.
+- Администратор может выбрать отдельные строки или всю страницу и выгрузить их в Excel. Выгрузка использует прежние права, колонки и отфильтрованный queryset списка. После живого обновления выбор и панель сбрасываются вместе.
+- Проверить в Docker по `plans/README.md`, в том числе миграции, компиляцию переводов и `tests/test_saved_views.py`; пересобрать CSS командой `npm run build`. В браузере под админом и менеджером открыть списки учеников и расходов, проверить личный и общий виды, фильтр месяца, активный чип, Excel и клавиатуру на ширине 375px; на списке должников проверить сброс панели при живом обновлении.
+- Docker недоступен, тесты Django не запускались. `git add` не может создать `.git/worktrees/CRM-wt24/index.lock` (Permission denied); изменения оставлены в рабочем дереве ветки `step-24-saved-views`, без мержа и пуша.
