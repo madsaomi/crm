@@ -9,7 +9,7 @@
           {% if table.show_contract %}<th scope="col">{% translate "Contract" %}</th>{% endif %}
           <th scope="col">{% translate "Dates" %}</th>
           <th scope="col">{% translate "Status" %}</th>
-          {% if table.has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+          {% if table.has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -24,7 +24,7 @@
             </td>
             {% if table.has_actions %}
               {# The buttons stack when the card column is narrow, so the table fits instead of scrolling sideways. #}
-              <td class="w-px [&>div]:flex-wrap">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
+              <td class="w-px [&>div]:flex-wrap print:hidden">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
             {% endif %}
           </tr>
         {% endfor %}

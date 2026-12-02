@@ -3,11 +3,12 @@
 {# The schedule grid (apps.schedule.views.ScheduleGridView). Every link is a GET query of the same page. #}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
-{% include "components/page_header.html" with title=page_title add_url=book_url add_label=book_label %}
+<div class="print-landscape">
+{% include "components/page_header.html" with title=page_title add_url=book_url add_label=book_label printable=True %}
 {% include "ui/presence.html" %}
 {% include "components/messages.html" %}
 
-<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4" role="search">
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4 print:hidden" role="search">
   <input type="hidden" name="mode" value="{{ selection.mode }}">
   <input type="hidden" name="days" value="{{ selection.day_set.value }}">
   <input type="hidden" name="layout" value="{{ selection.layout }}">
@@ -39,12 +40,12 @@
 
 <div class="mb-4 flex flex-wrap items-center gap-3 sm:gap-4 text-sm">
   <nav class="flex flex-wrap items-center gap-2" aria-label="{% translate 'Dates' %}">
-    <a href="{{ selection.previous_query }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Earlier' %}">{% icon "chevron-left" %}</a>
-    <a href="{{ today_query }}" class="btn btn-sm" {% if is_today %}aria-current="date"{% endif %}>{% translate "Today" %}</a>
-    <a href="{{ selection.next_query }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Later' %}">{% icon "chevron-right" %}</a>
+    <a href="{{ selection.previous_query }}" class="btn btn-sm btn-icon print:hidden" aria-label="{% translate 'Earlier' %}">{% icon "chevron-left" %}</a>
+    <a href="{{ today_query }}" class="btn btn-sm print:hidden" {% if is_today %}aria-current="date"{% endif %}>{% translate "Today" %}</a>
+    <a href="{{ selection.next_query }}" class="btn btn-sm btn-icon print:hidden" aria-label="{% translate 'Later' %}">{% icon "chevron-right" %}</a>
     <span class="text-muted">{{ selection.date|date:"D, d.m.Y" }}</span>
   </nav>
-  <nav class="flex flex-wrap items-center gap-1" aria-label="{% translate 'Days' %}">
+  <nav class="flex flex-wrap items-center gap-1 print:hidden" aria-label="{% translate 'Days' %}">
     {% for tab in selection.set_tabs %}
       <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
@@ -53,7 +54,7 @@
       <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
   </nav>
-  <nav class="flex flex-wrap items-center gap-1" aria-label="{% translate 'Layout' %}">
+  <nav class="flex flex-wrap items-center gap-1 print:hidden" aria-label="{% translate 'Layout' %}">
     {% for tab in layout_tabs %}
       <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
@@ -104,4 +105,5 @@
   {% translate "This branch has no rooms yet." as no_rooms %}
   {% include "components/empty_state.html" with text=no_rooms %}
 {% endif %}
+</div>
 {% endblock %}

@@ -13,7 +13,7 @@
     <thead>
       <tr>
         {% if bulk_actions %}
-          <th scope="col" class="w-px">
+          <th scope="col" class="w-px print:hidden">
             <input type="checkbox" aria-label="{% translate 'Select all rows on this page' %}"
                    :checked="selected.length === {{ rows|length|unlocalize }}"
                    :indeterminate="selected.length > 0 && selected.length < {{ rows|length|unlocalize }}"
@@ -29,20 +29,20 @@
         {% else %}
           {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
         {% endif %}
-        {% if has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        {% if has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
       </tr>
     </thead>
     <tbody>
       {% for row in rows %}
         <tr class="{% if row.muted %}text-muted{% endif %}">
           {% if bulk_actions %}
-            <td><input type="checkbox" data-select-row x-model="selected" value="{{ row.object.pk|unlocalize }}" aria-label="{% blocktranslate with number=forloop.counter %}Select row {{ number }}{% endblocktranslate %}"></td>
+            <td class="print:hidden"><input type="checkbox" data-select-row x-model="selected" value="{{ row.object.pk|unlocalize }}" aria-label="{% blocktranslate with number=forloop.counter %}Select row {{ number }}{% endblocktranslate %}"></td>
           {% endif %}
           {% for cell in row.cells %}
             <td>{% if cell.template_name %}{% include cell.template_name with value=cell.value %}{% elif cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge {{ cell.badge_style }} ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
-            <td class="w-px whitespace-nowrap">
+            <td class="w-px whitespace-nowrap print:hidden">
               {% include "components/row_actions.html" with actions=row.actions record=row.object %}
             </td>
           {% endif %}
@@ -55,7 +55,7 @@
 {% if bulk_actions %}</div>{% endif %}
 
 {% if is_paginated %}
-<nav class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="{% translate 'Pages' %}">
+<nav class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm print:hidden" aria-label="{% translate 'Pages' %}">
   <span class="text-muted">{% blocktranslate with number=page_obj.number total=paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
   <div class="flex gap-2">
     {% if page_obj.has_previous %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}

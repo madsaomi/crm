@@ -3,9 +3,10 @@
 {# Archive / Restore post "next" so the user comes back to this card. #}
 <div class="flex flex-wrap items-center gap-2">
   {% if is_archived %}<span class="badge">{% translate "Archived" %}</span>{% endif %}
-  {% if edit_url %}<a href="{{ edit_url }}" class="btn">{% translate "Edit" %}</a>{% endif %}
+  {% if edit_url %}<a href="{{ edit_url }}" class="btn print:hidden">{% translate "Edit" %}</a>{% endif %}
   {% if archive_url %}
     <form method="post" action="{{ archive_url }}" hx-post="{{ archive_url }}"
+          class="print:hidden"
           hx-confirm="{% translate 'Move this record to the archive?' %}">
       {% csrf_token %}
       {% if version_actions %}{% record_version_input object %}{% endif %}
@@ -14,7 +15,7 @@
     </form>
   {% endif %}
   {% if restore_url %}
-    <form method="post" action="{{ restore_url }}" hx-post="{{ restore_url }}">
+    <form method="post" action="{{ restore_url }}" hx-post="{{ restore_url }}" class="print:hidden">
       {% csrf_token %}
       {% if version_actions %}{% record_version_input object %}{% endif %}
       <input type="hidden" name="next" value="{{ request.path }}">

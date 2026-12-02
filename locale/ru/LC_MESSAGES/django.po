@@ -4236,3 +4236,6 @@ msgstr "Свернуть меню"
 
 msgid "Expand menu"
 msgstr "Развернуть меню"
+
+msgid "Print"
+msgstr "Печать"

@@ -1,5 +1,5 @@
 {% load i18n %}
-<nav class="flex flex-wrap gap-2 sm:gap-1.5" aria-label="{% translate 'Timeline filters' %}">
+<nav class="flex flex-wrap gap-2 sm:gap-1.5 print:hidden" aria-label="{% translate 'Timeline filters' %}">
   <button
     type="button"
     class="tab {% if not region.selected_kind %}tab-current{% endif %}"
