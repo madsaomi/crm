@@ -140,7 +140,7 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
             for mark in self.get_queryset()
         ]
         context.update(
-            page_title=_("Catch-ups"),
+            page_title=_("Absence queue"),
             rows=rows,
             bulk_actions=bulk_actions_for(self.get_list_url_name(), user),
             can_change=self.can_write(user),

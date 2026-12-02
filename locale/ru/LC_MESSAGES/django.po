@@ -4524,3 +4524,22 @@ msgstr "есть"
 #. Attendance legend
 msgid "Click a cell to mark it."
 msgstr "Нажмите на ячейку, чтобы поставить отметку."
+
+#. Saved view fields
+msgid "owner"
+msgstr "владелец"
+
+msgid "list"
+msgstr "список"
+
+msgid "filters"
+msgstr "фильтры"
+
+msgid "shared"
+msgstr "общий"
+
+msgid "saved view"
+msgstr "сохранённый вид"
+
+msgid "saved views"
+msgstr "сохранённые виды"
