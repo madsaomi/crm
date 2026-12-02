@@ -494,9 +494,25 @@
   }
   /* --- the attendance sheet, laid out like the centre's sheet -------------- */
   /* Narrow rows and one narrow column per lesson, so a month fits on a screen. */
+  /* As wide as its columns: one student and a few lessons stay a small table
+     instead of a stretched name column. */
+  .sheet.att-sheet {
+    @apply w-auto;
+  }
   .att-sheet th,
   .att-sheet td {
     @apply py-0.5;
+  }
+  .att-sheet tbody th:first-child {
+    @apply min-w-48 pr-6;
+  }
+  /* A cell that can be marked but is not yet: a faint dot shows it is a button. */
+  .att-sheet .mark-trigger .mark:empty::before {
+    content: "·";
+    @apply text-base leading-none text-line-strong;
+  }
+  .att-sheet .mark-trigger:hover .mark:empty::before {
+    @apply text-muted;
   }
   .att-sheet tr > :first-child {
     @apply px-2;

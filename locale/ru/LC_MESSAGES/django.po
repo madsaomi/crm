@@ -4520,3 +4520,7 @@ msgstr "Ушли из группы"
 msgctxt "textbook"
 msgid "given"
 msgstr "есть"
+
+#. Attendance legend
+msgid "Click a cell to mark it."
+msgstr "Нажмите на ячейку, чтобы поставить отметку."

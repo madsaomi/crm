@@ -3,7 +3,7 @@
      {% include "ui/live_attrs.html" with fragment="attendance-sheet" topic=realtime_topic other_topic=group_topic %}>
 {% include "ui/live_notice.html" %}
 {% if lessons and rows %}
-  <div class="card sheet-frame">
+  <div class="card sheet-frame w-fit max-w-full">
     {# Laid out like the centre's sheet: № and name down the side, the lesson's number over its date, one narrow column per lesson. The weekday and the lesson menu («⋯», shown on hover or focus) stay out of the way. #}
     <table class="sheet sheet-sticky-col att-sheet">
       <thead>
@@ -68,6 +68,13 @@
       </tbody>
     </table>
   </div>
+  {# What the letters mean, and how to mark: the sheet's own legend. #}
+  <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted print:hidden">
+    <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="present" %} {% translate "Present" %}</span>
+    <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="absent" %} {% translate "Absent" %}</span>
+    <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="excused" %} {% translate "Excused" %}</span>
+    {% if can_mark %}<span>{% translate "Click a cell to mark it." %}</span>{% endif %}
+  </p>
 {% elif not lessons %}
   <div class="card card-padded">
     <p class="text-sm text-muted">{% translate "No lessons have been opened for this month yet." %}</p>
