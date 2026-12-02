@@ -1,7 +1,7 @@
 {% load i18n %}
 {# Home page panel registered by apps.attendance for teachers (and administrators): today's lessons with their marks, then the teacher's own groups. Context: panel.today, panel.rows, panel.own_groups. #}
 <section class="card mb-6" aria-labelledby="lessons-today-title">
-  <div class="flex items-center justify-between gap-3 px-6 pt-5 pb-3">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
     <h2 id="lessons-today-title" class="text-lg font-semibold">{% translate "Lessons today" %}</h2>
     <span class="text-sm text-muted">{{ panel.today|date:"d.m.Y" }}</span>
   </div>
