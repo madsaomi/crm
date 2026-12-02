@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 10:03+0500\n"
+"POT-Creation-Date: 2026-12-02 10:29+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -360,7 +360,7 @@ msgstr "Действие"
 msgid "Sign-in and sign-out"
 msgstr "Вход и выход"
 
-#: apps/audit/journal.py:26 apps/billing/apps.py:36 apps/billing/views.py:719
+#: apps/audit/journal.py:26 apps/billing/apps.py:35 apps/billing/views.py:719
 #: templates/dashboard/_my_groups.html:10
 msgid "Debtors"
 msgstr "Должники"
@@ -466,11 +466,11 @@ msgstr "Блокировка входа снята."
 msgid "Money"
 msgstr "Деньги"
 
-#: apps/billing/apps.py:31
+#: apps/billing/apps.py:30
 msgid "Debts"
 msgstr "Долги"
 
-#: apps/billing/apps.py:48 templates/billing/student_billing_region.html:92
+#: apps/billing/apps.py:47 templates/billing/student_billing_region.html:92
 msgid "Payments"
 msgstr "Оплаты"
 
@@ -991,7 +991,7 @@ msgstr "Ученик"
 
 # --- groups (step 4) ---
 #: apps/billing/views.py:700 apps/groups/apps.py:7 apps/groups/apps.py:36
-#: templates/groups/student_groups_region.html:6
+#: apps/groups/apps.py:51 templates/groups/student_groups_region.html:6
 msgid "Groups"
 msgstr "Группы"
 
@@ -1158,17 +1158,17 @@ msgstr "Пока нет уровней."
 msgid "No textbooks yet."
 msgstr "Пока нет учебников."
 
-#: apps/catchups/apps.py:8 apps/catchups/apps.py:74 apps/catchups/views.py:126
+#: apps/catchups/apps.py:8 apps/catchups/apps.py:72 apps/catchups/views.py:126
 #: apps/catchups/views.py:288 templates/catchups/queue.html:3
 #: templates/catchups/student_catchups_region.html:7
 msgid "Catch-ups"
 msgstr "Отработки"
 
-#: apps/catchups/apps.py:42
+#: apps/catchups/apps.py:40
 msgid "Absences without a catch-up"
 msgstr "Пропуски без отработки"
 
-#: apps/catchups/apps.py:63
+#: apps/catchups/apps.py:61
 msgid "Absence queue"
 msgstr "Очередь пропусков"
 
@@ -1736,6 +1736,10 @@ msgstr "Все группы"
 msgid "My groups"
 msgstr "Мои группы"
 
+#: apps/groups/apps.py:61
+msgid "Contract numbers"
+msgstr "Номера договоров"
+
 #: apps/groups/enrollment_table.py:43
 msgid "Transfer"
 msgstr "Перевести"
@@ -2266,7 +2270,7 @@ msgid "%(who)s deactivated."
 msgstr "%(who)s: учётная запись отключена."
 
 # --- Students, contacts, families, comments, history (step 3) ---
-#: apps/students/apps.py:7 apps/students/apps.py:21
+#: apps/students/apps.py:7 apps/students/apps.py:22 apps/students/apps.py:34
 #: templates/attendance/home_panel.html:48
 msgid "Students"
 msgstr "Ученики"
@@ -2441,6 +2445,10 @@ msgstr "Укажите, чей это номер."
 msgid "Enter a phone number, e.g. 93 485 60 80 or +998 93 485 60 80."
 msgstr "Введите номер телефона, например 93 485 60 80 или +998 93 485 60 80."
 
+#: apps/students/quick_search.py:26
+msgid "Studied before"
+msgstr "Раньше занимался"
+
 #: apps/students/views.py:69 templates/students/student_detail.html:41
 #: templates/students/student_form.html:5
 #: templates/waitlist/application_detail.html:11
@@ -2475,7 +2483,8 @@ msgstr "Учеников пока нет."
 msgid "Interface"
 msgstr "Интерфейс"
 
-#: apps/ui/exports.py:76 templates/ui/list.html:12
+#: apps/ui/exports.py:76 templates/base.html:27 templates/base.html:39
+#: templates/components/quick_search.html:8 templates/ui/list.html:12
 msgid "Search"
 msgstr "Поиск"
 
@@ -2563,12 +2572,12 @@ msgstr "«%(obj)s» перенесено в архив."
 msgid "“%(obj)s” restored."
 msgstr "«%(obj)s» восстановлено."
 
-#: apps/waitlist/apps.py:7 apps/waitlist/apps.py:38
+#: apps/waitlist/apps.py:7 apps/waitlist/apps.py:29 apps/waitlist/apps.py:50
 #: templates/waitlist/student_applications_region.html:5
 msgid "Applications"
 msgstr "Заявки"
 
-#: apps/waitlist/apps.py:28
+#: apps/waitlist/apps.py:40
 msgid "Applications in work"
 msgstr "Заявки в работе"
 
@@ -3023,16 +3032,16 @@ msgstr "Назад"
 msgid "Next"
 msgstr "Далее"
 
-#: templates/base.html:7 templates/base.html:21 templates/base.html:29
-#: templates/base.html:45
+#: templates/base.html:7 templates/base.html:23 templates/base.html:36
+#: templates/base.html:54
 msgid "Learning Center CRM"
 msgstr "CRM учебного центра"
 
-#: templates/base.html:33
+#: templates/base.html:42
 msgid "Menu"
 msgstr "Меню"
 
-#: templates/base.html:50 templates/components/app_nav.html:29
+#: templates/base.html:59 templates/components/app_nav.html:29
 msgid "Language"
 msgstr "Язык"
 
@@ -3250,7 +3259,7 @@ msgstr "По этим фильтрам ничего не найдено."
 msgid "Missed without a catch-up"
 msgstr "Пропуски без отработки"
 
-#: templates/components/app_nav.html:3
+#: templates/components/app_nav.html:3 templates/ui/search_results.html:11
 msgid "Sections"
 msgstr "Разделы"
 
@@ -3283,6 +3292,19 @@ msgstr "История изменений"
 #: templates/components/history.html:28
 msgid "No changes recorded yet."
 msgstr "Изменений пока нет."
+
+#: templates/components/quick_search.html:15
+msgid "Student, phone, group, contract number…"
+msgstr "Ученик, телефон, группа, номер договора…"
+
+#: templates/components/quick_search.html:21
+msgid "Results"
+msgstr "Результаты"
+
+#: templates/components/quick_search.html:23 templates/ui/search_results.html:4
+msgid ""
+"Type a student's name or phone, a group, a contract number or a section."
+msgstr "Введите имя или телефон ученика, группу, номер договора или раздел."
 
 #: templates/components/references_tabs.html:7
 msgid "Rooms"
@@ -3369,7 +3391,7 @@ msgstr "Вы не ведёте ни одной группы в работе."
 msgid "Hello, %(user)s"
 msgstr "Здравствуйте, %(user)s"
 
-#: templates/dashboard/home.html:31
+#: templates/dashboard/home.html:35
 msgid "Choose a section in the menu."
 msgstr "Выберите раздел в меню."
 
@@ -3525,6 +3547,15 @@ msgstr "отмечает посещаемость"
 #: templates/ui/presence.html:7
 msgid "Here now"
 msgstr "Сейчас здесь"
+
+#: templates/ui/search_results.html:6
+msgid "Type at least two characters."
+msgstr "Введите хотя бы два символа."
+
+#: templates/ui/search_results.html:8
+#, python-format
+msgid "Nothing found for «%(term)s»."
+msgstr "По запросу «%(term)s» ничего не найдено."
 
 #: templates/waitlist/application_details_fragment.html:20
 msgid "Days of the week"

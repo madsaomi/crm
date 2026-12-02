@@ -151,6 +151,27 @@
     @apply text-2xl font-semibold tabular-nums;
   }
 
+  /* --- quick search (Ctrl+K) --------------------------------------------- */
+  /* The button at the top of the menu that opens the search dialog. */
+  .search-trigger {
+    @apply flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-canvas px-3 text-sm text-muted hover:border-line-strong hover:text-ink;
+  }
+  .kbd {
+    @apply rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px] text-muted;
+  }
+  .search-dialog {
+    @apply relative w-full max-w-xl overflow-hidden rounded-xl border border-line bg-surface shadow-lg;
+  }
+  .search-group-label {
+    @apply px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase;
+  }
+  .search-hit {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-ink hover:bg-hover aria-selected:bg-accent-soft aria-selected:text-accent;
+  }
+  .search-hint {
+    @apply px-3 py-6 text-center text-sm text-muted;
+  }
+
   /* --- badges, avatars, seats -------------------------------------------- */
   /* Pill marking a record that is out of use (archived, deactivated). */
   .badge {

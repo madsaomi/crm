@@ -38,6 +38,7 @@ const icons = [
   "receipt", // payments
   "rotate-clockwise", // catch-ups (retakes)
   "school", // product mark
+  "search", // quick search (Ctrl+K)
   "stairs", // levels
   "trash", // archived records
   "users", // students

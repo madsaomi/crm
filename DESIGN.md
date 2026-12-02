@@ -102,6 +102,7 @@ contrast: "Every text/background pair is WCAG AA (4.5:1). One visible focus ring
 - **Отметки посещаемости:** `.mark` + `.mark-present` (Б, зелёная), `.mark-absent` (Н, красная), `.mark-excused` (О, синяя); `.mark-note` — значок «отработано»; `.cell-off` — ячейка вне дат.
 - **Расписание:** `.grid-block` + `tint-N` (направление), `.tint-booking` (бронь), `.tint-catchup` (отработка).
 - **Ссылка на запись:** `.link`.
+- **Быстрый поиск (Ctrl+K):** кнопка `.search-trigger` вверху меню (и иконка в шапке телефона), окно `components/quick_search.html` (`.search-dialog`, `.search-hit`, `.search-group-label`, `.search-hint`, клавиши — `.kbd`); стрелки, Enter, Esc — `static/js/search.js`. Новый тип результатов — `register_search_provider` (`apps/ui/search.py`), с теми же правами, что и список раздела.
 - **Иконки:** `{% load ui %}{% icon "name" "size-4" %}` — Tabler outline, локальные файлы `static/icons/` (новую добавить в `scripts/copy-vendor.mjs`). Иконка декоративна; у кнопки без текста — `aria-label`.
 
 ## Состояния и поведение
