@@ -206,9 +206,11 @@
   .stat-grid .card-padded {
     @apply p-4 sm:p-5;
   }
-  /* Home panels: today's lessons across the page, the rest two in a row from xl. */
+  /* Home panels: the narrow ones two in a row from xl, a wide one (today's
+     lessons) across the page; dense packing fills a half row left beside a
+     wide panel, so no hole stays while the reading order stays as registered. */
   .home-panels {
-    @apply grid items-start gap-6 xl:grid-cols-2;
+    @apply grid grid-flow-row-dense items-start gap-6 xl:grid-cols-2;
   }
   .home-panels > div > section {
     @apply mb-0;

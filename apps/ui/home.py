@@ -91,5 +91,4 @@ def panels_for(user, today: datetime.date) -> list[ShownPanel]:
     for panel in sorted(_panels.values(), key=lambda p: (p.order, p.key)):
         if can_act_as(user, *panel.roles) and (context := panel.build(user, today)) is not None:
             shown.append(ShownPanel(panel.template_name, context, wide=panel.wide))
-    # Wide panels (today's lessons) lead; the narrow ones follow two in a row.
-    return sorted(shown, key=lambda panel: not panel.wide)
+    return shown

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats), the panels other apps register (lessons today across the page, then tasks and catch-ups two in a row), then «My groups» for managers and administrators. #}
+{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats), the panels other apps register (two in a row; lessons today across the page), then «My groups» for managers and administrators. #}
 {% block content %}
 {% blocktranslate asvar welcome %}Hello, {{ user }}{% endblocktranslate %}
 <div class="mb-5">
