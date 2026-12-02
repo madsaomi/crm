@@ -78,9 +78,12 @@ class ApplicationSection(SectionAccessMixin, ScreenMixin):
     read_roles = WAITLIST_ROLES
     write_roles = WAITLIST_WRITE_ROLES
     restore_roles = RESTORE_ROLES
+    # The list and the board (task 21) are two tabs of the section.
+    section_tabs = "waitlist/tabs.html"
 
 
 class ApplicationListView(ApplicationSection, ArchivableListView):
+    nav_key = "list"
     live_fragments = {"live-list": "ui/list_rows.html"}
     select_related = ("student", "direction", "level", "branch", "enrollment")
     prefetch_related = ("scores", "student__contacts")
@@ -115,9 +118,14 @@ class ApplicationListView(ApplicationSection, ArchivableListView):
         Column(
             label=_("Student"),
             value=lambda a: a.student.full_name,
+            sort="student__last_name",
             link=Application.get_absolute_url,
         ),
-        Column(label=_("Direction · level"), value=lambda a: a.direction_level_label),
+        Column(
+            label=_("Direction · level"),
+            value=lambda a: a.direction_level_label,
+            sort="direction__name",
+        ),
         Column(label=_("Preferences"), value=lambda a: a.preferences_label),
         LIST_PHONE,
         Column(label=_("Test results"), value=lambda a: a.scores_label),
@@ -126,8 +134,9 @@ class ApplicationListView(ApplicationSection, ArchivableListView):
             value=lambda a: "",
             badge=lambda a: a.get_status_display(),
             badge_style=_status_style,
+            sort="status",
         ),
-        Column(label=_("Date"), value=lambda a: f"{a.created_at:%d.%m.%Y}"),
+        Column(label=_("Date"), value=lambda a: f"{a.created_at:%d.%m.%Y}", sort="created_at"),
     )
     empty_text = _("No applications yet.")
 

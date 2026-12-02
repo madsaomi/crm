@@ -93,6 +93,7 @@ contrast: "Every text/background pair is WCAG AA (4.5:1). One visible focus ring
 - **Кнопки:** `.btn` (h-9, белая, рамка `line-strong`), `.btn-primary` (синяя — одна главная на экране/блоке), `.btn-danger` (красный текст), `.btn-sm` (h-7, в таблицах и блоках), `.btn-ghost` (без рамки, в заголовке столбца), `.btn-icon` (только иконка — обязательно `aria-label`).
 - **Поля:** `.input` (h-9; `textarea.input` выше), `.input-sm`, подпись `.field-label`, ошибка `.field-error`. Фокус — синяя рамка + мягкое кольцо.
 - **Карточки:** `.card` (+ `.card-padded` для содержимого). Таблица на всю карточку — без padding.
+- **Сортировка:** заголовок столбца списка — ссылка `.sort-link` со стрелкой `.sort-mark` (↕ можно, ↑/↓ текущая) и `aria-sort`; поле — `Column(sort=...)`, обычное поле модели сортируется само, вычисляемый столбец без `sort` — нет.
 - **Таблицы:** `.sheet` внутри `.sheet-frame` (свой скролл, липкий заголовок) или `.sheet-boxed` (короткая таблица в карточке). Числа — `.sheet-num`. Первый столбец липкий — `.sheet-sticky-col`.
 - **Бейджи:** `.badge` (нейтральный: архив, «вы»), `.badge-alert` (внимание: группа полная, накладка).
 - **Аватар:** `components/avatar.html` (`.avatar` + `tint-N` по имени).
@@ -102,6 +103,7 @@ contrast: "Every text/background pair is WCAG AA (4.5:1). One visible focus ring
 - **Отметки посещаемости:** `.mark` + `.mark-present` (Б, зелёная), `.mark-absent` (Н, красная), `.mark-excused` (О, синяя); `.mark-note` — значок «отработано»; `.cell-off` — ячейка вне дат.
 - **Расписание:** `.grid-block` + `tint-N` (направление), `.tint-booking` (бронь), `.tint-catchup` (отработка).
 - **Ссылка на запись:** `.link`.
+- **Доска (канбан):** `.board` (столбцы в ряд, прокрутка внутри), `.board-column` (+ `.board-column-over` при наведении перетаскиваемой карточки), `.board-column-title`, `.board-card`, `.board-empty`; перетаскивание — `static/js/board.js`, у каждой карточки то же самое в меню «⋯» (клавиатура, телефон). Пример — заявки (`waitlist/board_columns.html`).
 - **Быстрый поиск (Ctrl+K):** кнопка `.search-trigger` вверху меню (и иконка в шапке телефона), окно `components/quick_search.html` (`.search-dialog`, `.search-hit`, `.search-group-label`, `.search-hint`, клавиши — `.kbd`); стрелки, Enter, Esc — `static/js/search.js`. Новый тип результатов — `register_search_provider` (`apps/ui/search.py`), с теми же правами, что и список раздела.
 - **Иконки:** `{% load ui %}{% icon "name" "size-4" %}` — Tabler outline, локальные файлы `static/icons/` (новую добавить в `scripts/copy-vendor.mjs`). Иконка декоративна; у кнопки без текста — `aria-label`.
 

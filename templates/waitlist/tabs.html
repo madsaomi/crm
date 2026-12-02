@@ -1,0 +1,10 @@
+{% load i18n ui %}
+{# Tabs of the applications section: the list and the board (task 21). Compares each key with nav_key. #}
+<nav aria-label="{% translate 'Applications' %}" class="mb-5 border-b border-line pb-2">
+  <ul class="flex flex-wrap gap-1">
+    {% url 'waitlist:application_list' as url %}{% translate "List" as label %}
+    {% include "components/nav_item.html" with key="list" icon="list-check" %}
+    {% url 'waitlist:application_board' as url %}{% translate "Board" as label %}
+    {% include "components/nav_item.html" with key="board" icon="layout-kanban" %}
+  </ul>
+</nav>

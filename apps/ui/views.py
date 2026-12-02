@@ -295,7 +295,47 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
                 self.request.GET.get(list_filter.param),
                 self.filter_options[list_filter.param],
             )
-        return queryset.distinct()
+        queryset = queryset.distinct()
+        if sorting := self.chosen_sort():
+            # A plain lookup string: a relation sorts by its model's own ordering
+            # (a teacher by name, not by id).
+            field, descending = sorting
+            queryset = queryset.order_by(
+                f"-{field}" if descending else field, "-pk" if descending else "pk"
+            )
+        return queryset
+
+    def chosen_sort(self) -> tuple[str, bool] | None:
+        """``(field, descending)`` from ``?sort=<column>`` / ``?sort=-<column>``
+        (a column's position in ``get_columns()``), or ``None``: the list's own order."""
+        raw = self.request.GET.get("sort", "")
+        descending = raw.startswith("-")
+        index = raw.lstrip("-")
+        if not index.isdecimal():
+            return None
+        columns = self.get_columns()
+        if int(index) >= len(columns):
+            return None
+        field = columns[int(index)].sort_field(self.model)
+        return (field, descending) if field else None
+
+    def sort_headers(self, columns) -> list[dict[str, Any]]:
+        """Each column's header: label, the link that sorts by it (or ``None``)
+        and the current direction (``"ascending"`` / ``"descending"`` / ``""``)."""
+        raw = self.request.GET.get("sort", "")
+        query = self.request.GET.copy()
+        query.pop("page", None)
+        headers = []
+        for index, column in enumerate(columns):
+            current = ""
+            if raw.lstrip("-") == str(index):
+                current = "descending" if raw.startswith("-") else "ascending"
+            url = None
+            if column.sort_field(self.model):
+                query["sort"] = f"-{index}" if current == "ascending" else str(index)
+                url = "?" + query.urlencode()
+            headers.append({"label": column.label, "url": url, "direction": current})
+        return headers
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
@@ -308,6 +348,7 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
         context.update(
             page_title=self.model._meta.verbose_name_plural,
             columns=columns,
+            headers=self.sort_headers(columns),
             rows=[self._row(obj, columns, actions, user) for obj in context["object_list"]],
             has_actions=bool(actions),
             search=self.get_search_term(),

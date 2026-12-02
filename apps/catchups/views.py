@@ -253,14 +253,15 @@ class CatchUpListView(CatchUpSection, ArchivableListView):
         ),
     )
     columns = (
-        Column(label=gettext_lazy("Date and time"), value=_slot),
+        Column(label=gettext_lazy("Date and time"), value=_slot, sort="date"),
         Column(label=gettext_lazy("Student"), value="student", link=Student.get_absolute_url),
         Column(label=gettext_lazy("Room"), value="room"),
-        Column(label=gettext_lazy("Supporter"), value="supporter"),
+        Column(label=gettext_lazy("Supporter"), value="supporter", sort="supporter__last_name"),
         Column(label=gettext_lazy("Missed"), value=_missed_dates),
         Column(
             label=gettext_lazy("Status"),
             value=lambda catchup: catchup.get_status_display(),
+            sort="status",
             badge=_status_badge,
         ),
     )

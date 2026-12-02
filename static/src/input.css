@@ -172,6 +172,30 @@
     @apply px-3 py-6 text-center text-sm text-muted;
   }
 
+  /* --- applications board (task 21) -------------------------------------- */
+  /* Columns side by side; the row scrolls sideways inside itself on a narrow screen. */
+  .board {
+    @apply relative flex gap-4 overflow-x-auto pb-2;
+  }
+  .board-column {
+    @apply flex w-64 shrink-0 flex-col rounded-xl border border-line bg-hover p-2 transition;
+  }
+  .board-column-over {
+    @apply border-accent bg-accent-soft;
+  }
+  .board-column-title {
+    @apply flex items-center justify-between px-1 pb-2 text-sm font-semibold;
+  }
+  .board-card {
+    @apply rounded-lg border border-line bg-surface p-3 text-sm shadow-card;
+  }
+  .board-card[draggable="true"] {
+    @apply cursor-grab active:cursor-grabbing;
+  }
+  .board-empty {
+    @apply rounded-lg border border-dashed border-line-strong p-3 text-center text-xs text-muted;
+  }
+
   /* --- badges, avatars, seats -------------------------------------------- */
   /* Pill marking a record that is out of use (archived, deactivated). */
   .badge {
@@ -286,6 +310,17 @@
   }
   .sheet-sticky-col tbody th:first-child {
     @apply z-[5];
+  }
+  /* A sortable column header: the whole label is the link; the arrow shows the
+     direction (↑ / ↓) or, faintly, that it can be sorted (↕). */
+  .sort-link {
+    @apply inline-flex items-center gap-1 hover:text-ink;
+  }
+  .sort-mark {
+    @apply text-xs text-muted;
+  }
+  th:not([aria-sort]) .sort-mark {
+    @apply opacity-40;
   }
   .sheet-num {
     @apply text-right tabular-nums;

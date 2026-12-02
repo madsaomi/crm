@@ -13,6 +13,7 @@
       <input id="list-search" type="search" name="q" value="{{ search }}" class="input">
     </div>
   {% endif %}
+  {% block extra_filters %}{% endblock %}
   {% for list_filter, options, current in filters %}
     <div>
       <label for="filter-{{ list_filter.param }}" class="field-label">{{ list_filter.label }}</label>

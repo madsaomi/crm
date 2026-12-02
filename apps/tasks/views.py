@@ -116,8 +116,13 @@ class TaskListView(TaskSection, ArchivableListView):
 
         return (
             Column(label=_("Task"), value="title", link=Task.get_absolute_url),
-            Column(label=_("Due"), value=lambda task: task, template_name="tasks/due.html"),
-            Column(label=_("Assignee"), value="assignee"),
+            Column(
+                label=_("Due"),
+                value=lambda task: task,
+                template_name="tasks/due.html",
+                sort="due_date",
+            ),
+            Column(label=_("Assignee"), value="assignee", sort="assignee__last_name"),
             Column(
                 label=_("Related record"),
                 value=lambda task: related(task) or "—",

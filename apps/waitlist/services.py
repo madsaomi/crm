@@ -22,11 +22,14 @@ record as a whole. History rows are attributed to ``by``.
 
 from __future__ import annotations
 
+import datetime
+
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 
+from apps.core.versions import EditVersion
 from apps.groups.models import Enrollment
 from apps.students.models import Student
 
@@ -126,6 +129,55 @@ def mark_enrolled(application: Application, enrollment: Enrollment, *, by: Actor
         locked.save_as(by)
         application_changed(locked, by=by)
     application.refresh_from_db()
+    return locked
+
+
+# Statuses the board (task 21) may move an application to. «Enrolled» comes only
+# from an enrollment (``mark_enrolled``); an enrolled application stays as it is.
+BOARD_STATUSES = (
+    ApplicationStatus.NEW,
+    ApplicationStatus.TESTED,
+    ApplicationStatus.WAITING,
+    ApplicationStatus.POSTPONED,
+    ApplicationStatus.DECLINED,
+)
+NEEDS_REASON = (ApplicationStatus.POSTPONED, ApplicationStatus.DECLINED)
+
+
+def change_status(
+    application: Application,
+    *,
+    status: str,
+    by: Actor,
+    reason: str = "",
+    contact_after: datetime.date | None = None,
+    version: EditVersion | None = None,
+) -> Application:
+    """Move an application to another stage of the board (SPEC §5.3).
+
+    A refusal and a postponement need a reason, a postponement also the date to
+    call back (the model's rules). «Enrolled» is never set here and an enrolled
+    application cannot be moved (S9-07). Locks: the application only — the last
+    link of the order in ``plans/CONVENTIONS.md``.
+    """
+    if status not in BOARD_STATUSES:
+        raise ValidationError({"status": _("An application cannot be moved there.")})
+    with transaction.atomic():
+        locked = _lock_one(Application, application.pk)
+        if version is not None and version.value:
+            version.check(locked)
+        if locked.is_archived:
+            raise ValidationError(_("The application is in the archive: restore it first."))
+        if locked.status == ApplicationStatus.ENROLLED:
+            raise ValidationError({"status": _("An enrolled application cannot be moved.")})
+        if locked.status == status and status not in NEEDS_REASON:
+            return locked
+        locked.status = status
+        locked.status_reason = reason if status in NEEDS_REASON else ""
+        locked.contact_after = contact_after if status == ApplicationStatus.POSTPONED else None
+        locked.full_clean()
+        locked.save_as(by)
+        application_changed(locked, by=by)
     return locked
 
 

@@ -150,16 +150,16 @@ class GroupListView(ExcelExportMixin, GroupSection, ArchivableListView):
         ),
     )
     columns = (
-        Column(label=_("Group"), value="name", link=Group.get_absolute_url),
+        Column(label=_("Group"), value="name", link=Group.get_absolute_url, sort="direction__name"),
         Column(label=_("Branch · room"), value="room"),
-        Column(label=_("Days and time"), value=_slot),
-        Column(label=_("Teacher"), value="teacher"),
+        Column(label=_("Days and time"), value=_slot, sort="start_time"),
+        Column(label=_("Teacher"), value="teacher", sort="teacher__last_name"),
         Column(
             label=_("Students / seats"),
             value=seats_label,
             badge=lambda group: _("No seats") if is_full(group) else None,
         ),
-        Column(label=_("Status"), value=lambda group: group.get_status_display()),
+        Column(label=_("Status"), value=lambda group: group.get_status_display(), sort="status"),
     )
     empty_text = _("No groups yet.")
 

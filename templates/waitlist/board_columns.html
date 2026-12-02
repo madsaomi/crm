@@ -1,0 +1,47 @@
+{% load i18n ui %}
+{# The columns of the applications board. A card is draggable for who may move it (not an enrolled one); its «⋯» menu offers the same moves for the keyboard and phones. static/js/board.js does the drop. #}
+<div id="application-board" {% include "ui/live_attrs.html" with fragment="application-board" topic=realtime_list_topic %}>
+{% include "ui/live_notice.html" %}
+<div class="board" x-data="applicationBoard()">
+  {% for column in columns %}
+    <section class="board-column" aria-labelledby="board-col-{{ column.status }}"
+             {% if column.accepts %}data-status="{{ column.status }}" @dragover.prevent="over = '{{ column.status }}'" @dragleave="over = null" @drop.prevent="drop($event, '{{ column.status }}')" :class="{ 'board-column-over': over === '{{ column.status }}' }"{% endif %}>
+      <h2 id="board-col-{{ column.status }}" class="board-column-title">
+        <span>{{ column.label }}</span><span class="badge">{{ column.cards|length }}</span>
+      </h2>
+      {% if column.closed %}<p class="px-1 pb-2 text-xs text-muted">{% blocktranslate with days=closed_days %}Last {{ days }} days{% endblocktranslate %}</p>{% endif %}
+      <ul class="space-y-2">
+        {% for card in column.cards %}
+          {% with application=card.application %}
+          <li class="board-card" {% if card.move_url %}draggable="true" @dragstart="drag($event)" data-move-url="{{ card.move_url }}" data-version="{{ card.version }}" data-status="{{ application.status }}"{% endif %}>
+            <div class="flex items-start justify-between gap-2">
+              <a href="{{ application.get_absolute_url }}" class="link min-w-0">{{ application.student.full_name }}</a>
+              {% if card.moves %}
+                <div x-data="popupMenu()" x-bind="root" class="-mt-1 -mr-1">
+                  <button type="button" id="board-card-{{ application.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="btn btn-sm btn-icon btn-ghost"
+                          aria-label="{% blocktranslate with name=application.student.full_name %}Move {{ name }}{% endblocktranslate %}">{% icon "dots" %}</button>
+                  <div id="board-card-{{ application.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="board-card-{{ application.pk }}-trigger" class="menu">
+                    {% for label, url in card.moves %}
+                      <a role="menuitem" tabindex="-1" class="menu-item" href="{{ url }}">{% blocktranslate %}To «{{ label }}»{% endblocktranslate %}</a>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+            </div>
+            <p class="mt-1 text-xs text-muted">{{ application.direction_level_label }}</p>
+            {% if application.preferences_label %}<p class="text-xs text-muted">{{ application.preferences_label }}</p>{% endif %}
+            {% if application.scores_label %}<p class="mt-1 text-xs">{{ application.scores_label }}</p>{% endif %}
+            {% if application.status_reason %}<p class="mt-1 text-xs text-ink-soft">{{ application.status_reason }}</p>{% endif %}
+            {% if application.contact_after %}
+              <p class="mt-1 text-xs {% if card.overdue_call %}font-medium text-danger{% else %}text-muted{% endif %}">{% blocktranslate with date=application.contact_after|date:"d.m.Y" %}Call back {{ date }}{% endblocktranslate %}</p>
+            {% endif %}
+          </li>
+          {% endwith %}
+        {% empty %}
+          <li class="board-empty">{% translate "Empty" %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+</div>
+</div>

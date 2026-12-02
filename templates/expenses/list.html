@@ -1,0 +1,12 @@
+{% extends "ui/list.html" %}
+{% load i18n %}
+{% block extra_filters %}
+<div>
+  <label for="expense-month" class="field-label">{% translate "Month" %}</label>
+  <input id="expense-month" name="month" type="month" value="{{ expense_month }}" class="input" required>
+</div>
+{% endblock %}
+{% block section_content %}
+{{ block.super }}
+{% if not rows %}<p class="mt-4 text-sm text-muted">{% translate "Total for the selected filters" %}: {{ expense_total }}</p>{% endif %}
+{% endblock %}

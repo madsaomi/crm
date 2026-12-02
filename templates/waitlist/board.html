@@ -1,0 +1,33 @@
+{% extends "ui/section.html" %}
+{% load i18n %}
+{# The applications board (task 21): filters, then the columns (live: refreshed when an application changes anywhere). #}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% translate "New application" as add_label %}
+{% include "components/page_header.html" with title=page_title add_url=create_url add_label=add_label %}
+{% include "components/messages.html" %}
+<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
+  <div>
+    <label for="board-direction" class="field-label">{% translate "Direction" %}</label>
+    <select id="board-direction" name="direction" class="input">
+      <option value="">{% translate "All" %}</option>
+      {% for value, label in direction_options %}
+        <option value="{{ value }}" {% if value|stringformat:"s" == selected_direction %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="board-branch" class="field-label">{% translate "Branch" %}</label>
+    <select id="board-branch" name="branch" class="input">
+      <option value="">{% translate "All" %}</option>
+      {% for value, label in branch_options %}
+        <option value="{{ value }}" {% if value|stringformat:"s" == selected_branch %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn">{% translate "Apply" %}</button>
+  {% if is_filtered %}<a href="{% url 'waitlist:application_board' %}" class="btn">{% translate "Reset" %}</a>{% endif %}
+</form>
+{% if can_move %}<p class="mb-3 text-sm text-muted">{% translate "Drag a card to another column, or use its «⋯» menu. A refusal or a postponement asks for the reason." %}</p>{% endif %}
+{% include "waitlist/board_columns.html" %}
+{% endblock %}

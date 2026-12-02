@@ -8,7 +8,15 @@
   <table class="sheet">
     <thead>
       <tr>
-        {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+        {% if headers %}
+        {% for header in headers %}
+          <th scope="col"{% if header.direction %} aria-sort="{{ header.direction }}"{% endif %}>
+            {% if header.url %}<a href="{{ header.url }}" class="sort-link">{{ header.label }}<span class="sort-mark" aria-hidden="true">{% if header.direction == "ascending" %}↑{% elif header.direction == "descending" %}↓{% else %}↕{% endif %}</span></a>{% else %}{{ header.label }}{% endif %}
+          </th>
+        {% endfor %}
+        {% else %}
+          {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+        {% endif %}
         {% if has_actions %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
       </tr>
     </thead>
@@ -26,6 +34,7 @@
         </tr>
       {% endfor %}
     </tbody>
+    {% if list_footer %}{% include list_footer %}{% endif %}
   </table>
 </div>
 
