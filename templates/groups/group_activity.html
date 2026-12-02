@@ -1,0 +1,80 @@
+{% load i18n %}
+{# The group card's feed (apps.ui.activity): write a comment, the open tasks (reminders) with «New task», then comments and changes by day. Changes made at once to many records of one kind (opening a month) are one line with a count. Params from GroupDetailView: comment_feed, activity, card_regions. #}
+<section id="group-activity" class="card card-padded" aria-labelledby="activity-title">
+  <h2 id="activity-title" class="text-lg font-semibold">{% translate "Feed" %}</h2>
+  <p class="mt-1 text-sm text-muted">{% translate "Comments, tasks and every change of the group, newest first." %}</p>
+
+  {% with feed=comment_feed %}
+    {% if feed.add_url %}
+      <form method="post" action="{{ feed.add_url }}" class="mt-4 space-y-2 print:hidden">
+        {% csrf_token %}
+        {% include "components/form_field.html" with field=feed.form.text %}
+        <button type="submit" class="btn btn-primary btn-sm">{% translate "Add comment" %}</button>
+      </form>
+    {% endif %}
+  {% endwith %}
+
+  {% for card_region in card_regions %}{% if card_region.fragment_id == "record-tasks" %}
+    <div class="mt-5">{% include card_region.template_name with region=card_region.content.context embedded=True %}</div>
+  {% endif %}{% endfor %}
+
+  {% if activity %}
+    <ol class="mt-5 space-y-4">
+      {% for day in activity %}
+        <li>
+          <h3 class="activity-day">{{ day.date|date:"j E Y, l" }}</h3>
+          <ol class="mt-2 space-y-3">
+            {% for item in day.items %}
+              {% if item.kind == "note" %}
+                {% with fi=item.note.payload %}
+                  <li class="activity-note">
+                    {% include "components/avatar.html" with person=fi.comment.author size="sm" %}
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm"><span class="font-medium">{{ fi.comment.author }}</span> <span class="text-muted">· {% translate "comment" %} · <time datetime="{{ item.at|date:'c' }}">{{ item.at|date:"H:i" }}</time></span></p>
+                      <p class="mt-0.5 whitespace-pre-line break-words text-sm">{{ fi.comment.text }}</p>
+                    </div>
+                    {% if fi.archive_url %}
+                      <form method="post" action="{{ fi.archive_url }}" class="print:hidden">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-ghost btn-sm" aria-label="{% translate 'Move this comment to the archive?' %}">{% translate "Archive" %}</button>
+                      </form>
+                    {% endif %}
+                  </li>
+                {% endwith %}
+              {% else %}
+                <li class="activity-change">
+                  <span class="activity-change-dot" aria-hidden="true"></span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm"><span class="text-muted"><time datetime="{{ item.at|date:'c' }}">{{ item.at|date:"H:i" }}</time> · {% if item.actor %}{{ item.actor }}{% else %}{% translate "System" %}{% endif %} ·</span>
+                      {% if item.count > 1 %}
+                        {{ item.entry.action_label }} · {{ item.entry.model_label }} <span class="badge">× {{ item.count }}</span>
+                      {% else %}
+                        {{ item.entry.action_label }} · {{ item.entry.subject }}
+                      {% endif %}
+                    </p>
+                    {% if item.count > 1 or item.entry.changes %}
+                      <details class="activity-details">
+                        <summary>{% translate "Show details" %}</summary>
+                        {% if item.count > 1 %}
+                          <ul class="mt-1 space-y-0.5">{% for entry in item.entries %}<li>{{ entry.record_label }}</li>{% endfor %}</ul>
+                        {% else %}
+                          <ul class="mt-1 space-y-0.5">
+                            {% for change in item.entry.changes %}
+                              <li><span class="text-muted">{{ change.label }}:</span> {% if item.entry.is_creation %}{{ change.new }}{% else %}{{ change.old }} → {{ change.new }}{% endif %}</li>
+                            {% endfor %}
+                          </ul>
+                        {% endif %}
+                      </details>
+                    {% endif %}
+                  </div>
+                </li>
+              {% endif %}
+            {% endfor %}
+          </ol>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="mt-4 text-sm text-muted">{% translate "No events yet." %}</p>
+  {% endif %}
+</section>

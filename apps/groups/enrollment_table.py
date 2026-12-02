@@ -24,6 +24,7 @@ from apps.ui.listing import RowAction
 
 from .models import Enrollment, Group
 from .policy import can_see_contracts, visible_groups
+from .roster import roster_columns_for
 
 ENROLLMENT_RELATIONS = ("student", "group__teacher", "group__level")
 
@@ -54,6 +55,7 @@ class EnrollmentRow:
     subject: str
     subject_url: str | None
     actions: list = field(default_factory=list)
+    extras: tuple = ()  # values of the registered roster columns (apps.groups.roster)
 
     @property
     def muted(self) -> bool:
@@ -69,12 +71,15 @@ class EnrollmentTable:
     show_contract: bool
     has_actions: bool = False
     show_contacts: bool = False
+    extra_columns: tuple = ()  # registered roster columns shown (apps.groups.roster)
 
     @property
     def roster_columns(self) -> int:
-        """Columns of the group card's list: №, student, study, textbook, dates,
-        status, and the optional phone, contract and actions."""
-        return 6 + self.show_contacts + self.show_contract + self.has_actions
+        """Columns of the group card's list: №, student, study, textbook, dates
+        (with the status), and the optional phone, contract, money and actions."""
+        return (
+            5 + self.show_contacts + self.show_contract + self.has_actions + len(self.extra_columns)
+        )
 
     @property
     def active_rows(self) -> list[EnrollmentRow]:
@@ -115,12 +120,14 @@ def group_enrollments_table(group: Group, user, *, can_change: bool) -> Enrollme
         ).values_list("pk", flat=True)
     )
     actions = ENROLLMENT_ACTIONS if can_change else ()
+    extra = roster_columns_for(group, enrollments, user)
     rows = [
         EnrollmentRow(
             enrollment=e,
             subject=e.student.full_name,
             subject_url=e.student.get_absolute_url() if e.student_id in readable else None,
             actions=[(a, a.url(e)) for a in actions if a.visible(e, user)],
+            extras=tuple(values.get(e.pk) for _column, values in extra),
         )
         for e in enrollments
     ]
@@ -132,6 +139,7 @@ def group_enrollments_table(group: Group, user, *, can_change: bool) -> Enrollme
         show_contract=can_see_contracts(user),
         has_actions=any(row.actions for row in rows),
         show_contacts=show_contacts,
+        extra_columns=tuple(column for column, _values in extra),
     )
 
 

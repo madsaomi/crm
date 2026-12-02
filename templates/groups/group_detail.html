@@ -1,23 +1,15 @@
 {% extends "ui/detail.html" %}
 {% load i18n %}
-{# The group card, laid out like the group's tab on the centre's sheet: the group's facts in one strip, the numbered list of students across the page, then attendance, billing and tasks side by side. The long history is folded. #}
+{# The group card, laid out like the group's tab on the centre's sheet: the group's facts in one strip, the numbered list of students across the page; below, attendance and money on one side and the feed on the other — comments, tasks (reminders) and every change, newest first. #}
 {% block page_header %}{% include "components/page_header.html" with title=page_title actions="ui/detail_actions.html" printable=True %}{% endblock %}
 {% block card_body %}
 {% include "groups/group_details_fragment.html" %}
 <div class="mt-6">{% include "groups/group_students_fragment.html" %}</div>
-{% if card_regions %}
-  <div class="mt-6 grid gap-6 xl:grid-cols-2 print:grid-cols-1">
-    {% for card_region in card_regions %}<div class="min-w-0{% if card_region.full_width %} xl:col-span-2{% endif %}">{% include card_region.template_name with region=card_region.content.context %}</div>{% endfor %}
+<div class="mt-6 grid gap-6 xl:grid-cols-2 print:grid-cols-1">
+  <div class="min-w-0 space-y-6">
+    {% for card_region in card_regions %}{% if card_region.fragment_id != "record-tasks" %}{% include card_region.template_name with region=card_region.content.context %}{% endif %}{% endfor %}
   </div>
-{% endif %}
-{% endblock %}
-{% block card_below %}
-<div class="mt-6">
-  {% include "components/comments.html" with feed=comment_feed %}
+  <div class="min-w-0">{% include "groups/group_activity.html" %}</div>
 </div>
 {% endblock %}
-{% block card_history %}
-<div class="mt-6">
-  {% include "components/history.html" with entries=history collapsed=True %}
-</div>
-{% endblock %}
+{% block card_history %}{% endblock %}

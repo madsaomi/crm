@@ -87,6 +87,7 @@ class HistoryEntry:
     subject: str  # what changed: "Contact · Mother: 93 485 60 80"
     changes: tuple[FieldChange, ...]
     record_label: str
+    model_label: str = ""  # the record's kind, e.g. «Lesson» (batching in apps.ui.activity)
 
     @property
     def action_label(self) -> str:
@@ -305,6 +306,7 @@ def _entry(model, version, previous, fields, formatter, related, relations) -> H
         subject=subject,
         changes=tuple(changes),
         record_label=label,
+        model_label=str(capfirst(model._meta.verbose_name)),
     )
 
 

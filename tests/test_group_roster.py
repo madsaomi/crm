@@ -61,6 +61,48 @@ def test_teacher_sees_no_phones_or_contracts(world, client):
         assert secret not in html
 
 
-def test_group_history_is_folded(world, client):
+# --- money columns and the feed --------------------------------------------------------
+
+
+def test_money_columns_for_managers_only(world, client):
+    response = roster(world, client, "manager")
+    manager = response.context["enrollments"]
+    assert [str(c.label) for c in manager.extra_columns] == ["За месяц", "Баланс"]
+    client.force_login(world["aysulu"])
+    teacher = client.get(response.wsgi_request.path).context["enrollments"]
+    assert teacher.extra_columns == ()
+
+
+def test_feed_merges_comments_and_batches_changes(world, client):
+    import datetime as dt
+
+    from apps.ui.activity import Note, build_activity
+    from apps.ui.history import Action, HistoryEntry
+
+    at = dt.datetime(2026, 12, 2, 10, 45, tzinfo=dt.UTC)
+
+    def entry(seconds, label="Lesson"):
+        return HistoryEntry(
+            at=at + dt.timedelta(seconds=seconds),
+            actor=None,
+            action=Action.CREATED,
+            subject=f"{label} · x",
+            changes=(),
+            record_label="x",
+            model_label=label,
+        )
+
+    days = build_activity(
+        [Note(at=at + dt.timedelta(minutes=30), author="Ann", payload="hi")],
+        [entry(i) for i in range(13)] + [entry(0, "Comment")],
+        hidden_kinds=["Comment"],
+    )
+    [day] = days
+    assert [item.kind for item in day.items] == ["note", "change"]
+    assert day.items[1].count == 13
+
+
+def test_group_card_shows_the_feed_instead_of_a_history_card(world, client):
     html = roster(world, client, "manager").content.decode()
-    assert '<details class="card card-padded history-fold">' in html
+    assert 'id="group-activity"' in html
+    assert 'id="history-title"' not in html

@@ -4543,3 +4543,19 @@ msgstr "сохранённый вид"
 
 msgid "saved views"
 msgstr "сохранённые виды"
+
+#. Group card feed and money columns
+msgid "Feed"
+msgstr "Лента"
+
+msgid "Comments, tasks and every change of the group, newest first."
+msgstr "Комментарии, задачи и все изменения группы — сначала новые."
+
+msgid "This month"
+msgstr "За месяц"
+
+msgid "Open tasks and reminders"
+msgstr "Открытые задачи и напоминания"
+
+msgid "Show details"
+msgstr "Подробнее"

@@ -261,6 +261,26 @@
     @apply rotate-90;
   }
 
+  /* --- a record's feed: comments and changes by day (the group card) -------- */
+  .activity-day {
+    @apply sticky top-0 border-b border-line bg-surface py-1 text-xs font-semibold tracking-wide text-muted uppercase;
+  }
+  .activity-note {
+    @apply flex items-start gap-3 rounded-lg bg-accent-soft/40 p-2;
+  }
+  .activity-change {
+    @apply flex items-start gap-3 px-2;
+  }
+  .activity-change-dot {
+    @apply mt-1.5 size-2 shrink-0 rounded-full bg-line-strong;
+  }
+  .activity-details {
+    @apply mt-0.5 text-xs text-ink-soft;
+  }
+  .activity-details > summary {
+    @apply cursor-pointer text-muted hover:text-ink;
+  }
+
   /* --- badges, avatars, seats -------------------------------------------- */
   /* Pill marking a record that is out of use (archived, deactivated). */
   .badge {

@@ -1,5 +1,5 @@
 {% load i18n %}
-{# The group card's list of students, numbered as on the group's tab of the centre's sheet: the current students by name, then (muted, with the reason) the ones who were transferred or left. Param: table — apps.groups.enrollment_table.EnrollmentTable (group_enrollments_table). Phones only with table.show_contacts, contracts only with table.show_contract. #}
+{# The group card's list of students, numbered as on the group's tab of the centre's sheet: the current students by name, then (muted, with the reason) the ones who were transferred or left. Param: table — apps.groups.enrollment_table.EnrollmentTable (group_enrollments_table). Phones only with table.show_contacts, contracts only with table.show_contract; other apps' columns (the month's sum, the balance) from apps.groups.roster. #}
 {% if table.rows %}
   <div class="sheet-boxed mt-4">
     <table class="sheet roster">
@@ -12,7 +12,7 @@
           {% if table.show_contract %}<th scope="col">{% translate "Contract" %}</th>{% endif %}
           <th scope="col">{% translate "Textbook" %}</th>
           <th scope="col">{% translate "Dates" %}</th>
-          <th scope="col">{% translate "Status" %}</th>
+          {% for column in table.extra_columns %}<th scope="col"{% if column.numeric %} class="sheet-num"{% endif %}>{{ column.label }}</th>{% endfor %}
           {% if table.has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>

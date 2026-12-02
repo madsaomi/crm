@@ -21,6 +21,7 @@ from django.db.models import Model, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import capfirst
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import FormView
@@ -29,10 +30,12 @@ from apps.accounts.models import User
 from apps.accounts.roles import Role, user_role
 from apps.catalog.choices import branch_choices, direction_choices
 from apps.comments.host import CommentFeedMixin
+from apps.comments.models import Comment
 from apps.core.versions import EditVersion
 from apps.students.models import Student
 from apps.students.policy import can_see_contacts, visible_students
 from apps.students.search import student_search_condition
+from apps.ui.activity import Note, build_activity
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
 from apps.ui.versions import VersionedFormMixin
@@ -225,6 +228,16 @@ class GroupDetailView(GroupSection, CommentFeedMixin, ArchivableDetailView):
             is_full=is_full(group),
             enrollments=group_enrollments_table(group, user, can_change=can_change),
             enroll_url=reverse(self.url_name("enroll"), args=[group.pk]) if can_enroll else None,
+        )
+        # One feed: the comments (shown as written) and the card's history.
+        feed = context["comment_feed"]
+        context["activity"] = build_activity(
+            [
+                Note(at=item.comment.created_at, author=item.comment.author, payload=item)
+                for item in feed.items
+            ],
+            context["history"],
+            hidden_kinds=[capfirst(Comment._meta.verbose_name)],
         )
         return context
 

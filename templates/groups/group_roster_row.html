@@ -3,20 +3,21 @@
 {% with enrollment=row.enrollment student=row.enrollment.student %}
 <tr class="{% if row.muted %}text-muted{% endif %}">
   <td class="roster-num">{{ number }}</td>
-  <td class="font-medium">{% if row.subject_url %}<a href="{{ row.subject_url }}" class="link">{{ row.subject }}</a>{% else %}{{ row.subject }}{% endif %}</td>
+  <td class="font-medium whitespace-nowrap">{% if row.subject_url %}<a href="{{ row.subject_url }}" class="link">{{ row.subject }}</a>{% else %}{{ row.subject }}{% endif %}</td>
   {% if table.show_contacts %}
     <td class="whitespace-nowrap tabular-nums">{% with contact=student.primary_contact %}{% if contact %}{{ contact.phone_display }} <span class="text-xs text-muted">{{ contact.who }}</span>{% else %}—{% endif %}{% endwith %}</td>
   {% endif %}
   <td>{{ student.study_summary|default:"—" }}</td>
   {% if table.show_contract %}<td class="whitespace-nowrap">{{ enrollment.contract_number }}</td>{% endif %}
   <td>{% if enrollment.textbook_given %}{% translate "given" context "textbook" %}{% else %}—{% endif %}</td>
-  <td class="whitespace-nowrap tabular-nums">{{ enrollment.start_date|date:"d.m.Y" }} – {{ enrollment.end_date|date:"d.m.Y"|default:"…" }}</td>
-  <td>
-    <a class="link" href="{{ enrollment.get_absolute_url }}">{{ enrollment.get_status_display }}</a>
-    {% if enrollment.left_reason %}<div class="text-xs text-muted">{{ enrollment.left_reason }}</div>{% endif %}
+  {# The dates open the enrollment; a former student's row also says how and why they left. #}
+  <td class="whitespace-nowrap tabular-nums">
+    <a class="link" href="{{ enrollment.get_absolute_url }}" title="{{ enrollment.get_status_display }}">{{ enrollment.start_date|date:"d.m.Y" }} – {{ enrollment.end_date|date:"d.m.Y"|default:"…" }}</a>
+    {% if row.muted %}<div class="text-xs whitespace-normal text-muted">{{ enrollment.get_status_display }}{% if enrollment.left_reason %} · {{ enrollment.left_reason }}{% endif %}</div>{% endif %}
   </td>
+  {% for value in row.extras %}<td class="sheet-num whitespace-nowrap{% if value.alert %} text-danger{% endif %}">{{ value.text|default:"—" }}</td>{% endfor %}
   {% if table.has_actions %}
-    <td class="w-px print:hidden">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
+    <td class="w-px whitespace-nowrap print:hidden">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
   {% endif %}
 </tr>
 {% endwith %}
