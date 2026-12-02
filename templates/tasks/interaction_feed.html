@@ -1,0 +1,56 @@
+{% load i18n %}
+{% include "ui/live_notice.html" %}
+<h2 id="interaction-heading" class="text-lg font-semibold">{% translate "Interaction log" %}</h2>
+{% if region.form.errors %}
+  <div role="alert" class="field-error mt-2">
+    {% if region.form.non_field_errors %}
+      {% for error in region.form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    {% else %}{% translate "Check the fields below." %}{% endif %}
+  </div>
+{% endif %}
+{% if region.can_add %}
+  <details class="mt-3" {% if region.form.errors %}open{% endif %}>
+    <summary class="btn btn-sm">{% translate "Log an interaction" %}</summary>
+    <form method="post" action="{{ region.add_url }}" class="mt-3 space-y-3" data-realtime-edit="record"
+          hx-post="{{ region.add_url }}" hx-target="#interaction-feed" hx-swap="innerHTML settle:0ms"
+          x-data="{ followup: {{ region.form.create_task.value|yesno:'true,false' }} }">
+      {% csrf_token %}
+      <div class="grid gap-3 sm:grid-cols-2">
+        {% include "components/form_field.html" with field=region.form.kind %}
+        {% include "components/form_field.html" with field=region.form.direction %}
+      </div>
+      {% include "components/form_field.html" with field=region.form.at %}
+      {% include "components/form_field.html" with field=region.form.summary %}
+      {% include "components/form_field.html" with field=region.form.next_step %}
+      {% include "components/form_field.html" with field=region.form.create_task %}
+      <div x-show="followup">{% include "components/form_field.html" with field=region.form.followup_due_date %}</div>
+      <button type="submit" class="btn btn-primary btn-sm">{% translate "Save" %}</button>
+    </form>
+  </details>
+{% endif %}
+{% if region.items %}
+  <ol class="mt-3 divide-y divide-line">
+    {% for item in region.items %}
+      <li class="py-3 text-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-semibold">{{ item.entry.get_kind_display }} · {{ item.entry.get_direction_display }}</p>
+          {% if item.archive_url %}
+            <form method="post" action="{{ item.archive_url }}"
+                  hx-post="{{ item.archive_url }}" hx-target="#interaction-feed" hx-swap="innerHTML settle:0ms"
+                  hx-confirm="{% translate 'Move this interaction to the archive?' %}">
+              {% csrf_token %}
+              <button class="btn btn-danger btn-sm" type="submit">{% translate "Archive" %}</button>
+            </form>
+          {% endif %}
+        </div>
+        <p class="text-muted">{{ item.entry.author }} · <time class="tabular-nums" datetime="{{ item.entry.at|date:'c' }}">{{ item.entry.at|date:"d.m.Y H:i" }}</time></p>
+        <p class="mt-1 whitespace-pre-line break-words">{{ item.entry.summary }}</p>
+        {% if item.entry.next_step %}
+          <p class="mt-1 whitespace-pre-line break-words"><span class="font-medium">{% translate "Next step" %}</span> · {{ item.entry.next_step }}</p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+{% else %}
+  <p class="mt-3 text-sm text-muted">{% translate "No interactions recorded yet." %}</p>
+{% endif %}

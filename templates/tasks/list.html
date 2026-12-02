@@ -1,0 +1,30 @@
+{% extends "ui/section.html" %}
+{% load i18n %}
+{% block title %}{{ page_title|capfirst }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title|capfirst actions="ui/list_header_actions.html" %}
+{% include "components/messages.html" %}
+<nav class="mb-4 flex flex-wrap gap-1 border-b border-line pb-2" aria-label="{% translate 'Task period' %}">
+  {% for key, label in tabs %}
+    <a href="{% querystring tab=key page=None %}" class="tab {% if key == tab %}tab-current{% endif %} {% if key == 'overdue' %}text-danger{% endif %}" {% if key == tab %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div>
+    <label for="task-assignee" class="field-label">{% translate "Assignee" %}</label>
+    <select id="task-assignee" class="input" name="assignee">
+      {% for value, label in assignee_options %}
+        <option value="{{ value }}" {% if value == assignee %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <label class="flex items-center gap-2 py-2">
+    <input type="checkbox" name="archived" value="1" {% if show_archived %}checked{% endif %}>
+    {% translate "Show archive" %}
+  </label>
+  <button type="submit" class="btn">{% translate "Apply" %}</button>
+  {% if is_filtered %}<a href="{{ list_url }}?tab={{ tab }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+</form>
+{% include "ui/list_rows.html" %}
+{% endblock %}

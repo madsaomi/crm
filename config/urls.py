@@ -18,6 +18,7 @@ urlpatterns = [
     path("", include("apps.billing.urls")),
     path("", include("apps.contracts.urls")),
     path("", include("apps.waitlist.urls")),
+    path("", include("apps.tasks.urls")),
     path("", include("apps.dashboard.urls")),
     path("catchups/", include("apps.catchups.urls")),
     path("audit/", include("apps.audit.urls")),

@@ -1,0 +1,30 @@
+{% load i18n ui %}
+<section id="task-details" class="card card-padded space-y-4" {% include "ui/live_attrs.html" with fragment="task-details" topic=realtime_topic %}>
+  {% include "ui/live_notice.html" %}
+  <h2 class="text-lg font-semibold">{% translate "Task details" %}</h2>
+  <dl class="grid gap-3 text-sm">
+    <div><dt class="text-muted">{% translate "Status" %}</dt><dd>{{ object.get_status_display }}</dd></div>
+    <div><dt class="text-muted">{% translate "Assignee" %}</dt><dd>{{ object.assignee }}</dd></div>
+    <div><dt class="text-muted">{% translate "Due" %}</dt><dd>{% include "tasks/due.html" with value=object %}</dd></div>
+    {% if linked %}
+      <div><dt class="text-muted">{% translate "Related record" %}</dt><dd><a class="link" href="{{ linked.get_absolute_url }}">{{ linked }}</a></dd></div>
+    {% endif %}
+    {% if object.description %}<div><dt class="text-muted">{% translate "Description" %}</dt><dd class="whitespace-pre-line">{{ object.description }}</dd></div>{% endif %}
+    <div><dt class="text-muted">{% translate "Created by" %}</dt><dd>{{ object.created_by }}</dd></div>
+    {% if object.status == "done" %}
+      <div><dt class="text-muted">{% translate "Result" %}</dt><dd class="whitespace-pre-line">{{ object.result }}</dd></div>
+      <div><dt class="text-muted">{% translate "Completed by" %}</dt><dd>{{ object.done_by }} · {{ object.done_at|date:"d.m.Y H:i" }}</dd></div>
+    {% endif %}
+  </dl>
+  {% if not object.is_archived %}
+    {% if object.status == "open" %}
+      <a class="btn btn-primary btn-sm" href="{% url 'tasks:task_close' object.pk %}">{% translate "Mark done" %}</a>
+    {% else %}
+      <form method="post" action="{% url 'tasks:task_reopen' object.pk %}">
+        {% csrf_token %}{% record_version_input object %}
+        <input type="hidden" name="next" value="{{ object.get_absolute_url }}">
+        <button type="submit" class="btn btn-sm">{% translate "Reopen" %}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</section>

@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.catchups",
     "apps.audit",
+    "apps.tasks",
 ]
 
 MIDDLEWARE = [

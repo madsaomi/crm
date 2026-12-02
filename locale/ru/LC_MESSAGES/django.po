@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 10:03+0500\n"
+"POT-Creation-Date: 2026-12-02 10:43+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -103,7 +103,7 @@ msgid "Rescheduled"
 msgstr "Перенесено"
 
 #: apps/attendance/models.py:102 apps/groups/models.py:133
-#: apps/groups/models.py:475
+#: apps/groups/models.py:475 apps/tasks/models.py:64
 msgid "group"
 msgstr "группа"
 
@@ -124,7 +124,7 @@ msgstr "длительность, минут"
 
 #: apps/attendance/models.py:112 apps/attendance/models.py:226
 #: apps/catchups/models.py:94 apps/contracts/models.py:110
-#: apps/groups/models.py:115 apps/groups/models.py:485
+#: apps/groups/models.py:115 apps/groups/models.py:485 apps/tasks/models.py:41
 #: apps/waitlist/models.py:114
 msgid "status"
 msgstr "статус"
@@ -326,7 +326,7 @@ msgstr "Журнал"
 msgid "Trash"
 msgstr "Корзина"
 
-#: apps/audit/forms.py:13 apps/audit/forms.py:45
+#: apps/audit/forms.py:13 apps/audit/forms.py:45 apps/tasks/views.py:90
 #: templates/catchups/queue.html:17 templates/catchups/queue.html:26
 #: templates/ui/list.html:20
 msgid "All"
@@ -360,7 +360,7 @@ msgstr "Действие"
 msgid "Sign-in and sign-out"
 msgstr "Вход и выход"
 
-#: apps/audit/journal.py:26 apps/billing/apps.py:36 apps/billing/views.py:719
+#: apps/audit/journal.py:26 apps/billing/apps.py:35 apps/billing/views.py:719
 #: templates/dashboard/_my_groups.html:10
 msgid "Debtors"
 msgstr "Должники"
@@ -450,7 +450,7 @@ msgstr "Кто отправил в архив"
 
 #: apps/audit/views.py:170 apps/billing/tables.py:73 apps/catchups/tables.py:61
 #: apps/contracts/tables.py:35 apps/ui/views.py:390
-#: templates/ui/detail_actions.html:19
+#: templates/ui/detail_actions.html:21
 msgid "Restore"
 msgstr "Восстановить"
 
@@ -466,11 +466,11 @@ msgstr "Блокировка входа снята."
 msgid "Money"
 msgstr "Деньги"
 
-#: apps/billing/apps.py:31
+#: apps/billing/apps.py:30
 msgid "Debts"
 msgstr "Долги"
 
-#: apps/billing/apps.py:48 templates/billing/student_billing_region.html:92
+#: apps/billing/apps.py:47 templates/billing/student_billing_region.html:92
 msgid "Payments"
 msgstr "Оплаты"
 
@@ -688,7 +688,7 @@ msgstr "QR"
 #: apps/billing/models.py:246 apps/catchups/models.py:63
 #: apps/contracts/models.py:106 apps/groups/models.py:472
 #: apps/students/models.py:111 apps/students/models.py:177
-#: apps/waitlist/models.py:66
+#: apps/tasks/models.py:56 apps/tasks/models.py:127 apps/waitlist/models.py:66
 msgid "student"
 msgstr "ученик"
 
@@ -1158,17 +1158,17 @@ msgstr "Пока нет уровней."
 msgid "No textbooks yet."
 msgstr "Пока нет учебников."
 
-#: apps/catchups/apps.py:8 apps/catchups/apps.py:74 apps/catchups/views.py:126
+#: apps/catchups/apps.py:8 apps/catchups/apps.py:72 apps/catchups/views.py:126
 #: apps/catchups/views.py:288 templates/catchups/queue.html:3
 #: templates/catchups/student_catchups_region.html:7
 msgid "Catch-ups"
 msgstr "Отработки"
 
-#: apps/catchups/apps.py:42
+#: apps/catchups/apps.py:40
 msgid "Absences without a catch-up"
 msgstr "Пропуски без отработки"
 
-#: apps/catchups/apps.py:63
+#: apps/catchups/apps.py:61
 msgid "Absence queue"
 msgstr "Очередь пропусков"
 
@@ -1337,7 +1337,8 @@ msgstr "Отмена"
 
 #: apps/catchups/tables.py:52 apps/ui/views.py:382
 #: templates/components/comments.html:31
-#: templates/components/formset_row.html:16 templates/ui/detail_actions.html:12
+#: templates/components/formset_row.html:16
+#: templates/tasks/interaction_feed.html:42 templates/ui/detail_actions.html:13
 msgid "Archive"
 msgstr "В архив"
 
@@ -1374,7 +1375,7 @@ msgstr "Выберите пропущенные занятия одного уч
 msgid "From today on"
 msgstr "С сегодняшнего дня"
 
-#: apps/catchups/views.py:212 apps/schedule/views.py:168
+#: apps/catchups/views.py:212 apps/schedule/views.py:168 apps/tasks/views.py:40
 #: templates/schedule/grid.html:41
 msgid "Today"
 msgstr "Сегодня"
@@ -1398,6 +1399,7 @@ msgstr "Назначить отработку"
 #: templates/groups/enrollment_fragment.html:13
 #: templates/groups/enrollments_table.html:11
 #: templates/groups/group_details_fragment.html:27
+#: templates/tasks/details_fragment.html:6
 #: templates/waitlist/student_applications_region.html:16
 msgid "Status"
 msgstr "Статус"
@@ -1468,7 +1470,7 @@ msgstr "Отработка восстановлена."
 msgid "Comments"
 msgstr "Комментарии"
 
-#: apps/comments/models.py:36
+#: apps/comments/models.py:36 apps/tasks/models.py:146
 msgid "author"
 msgstr "автор"
 
@@ -2301,7 +2303,7 @@ msgid "Works"
 msgstr "Работает"
 
 #: apps/students/models.py:23 apps/students/models.py:33
-#: apps/students/models.py:42
+#: apps/students/models.py:42 apps/tasks/models.py:117
 msgid "Other"
 msgstr "Другое"
 
@@ -2471,6 +2473,275 @@ msgstr "Семья"
 msgid "No students yet."
 msgstr "Учеников пока нет."
 
+#: apps/tasks/apps.py:7 apps/tasks/registration.py:77
+#: templates/tasks/card_region.html:5
+msgid "Tasks"
+msgstr "Задачи"
+
+#: apps/tasks/forms.py:61 templates/tasks/details_fragment.html:15
+#: templates/waitlist/application_details_fragment.html:57
+msgid "Result"
+msgstr "Результат"
+
+#: apps/tasks/interaction_forms.py:11
+msgid "Contact method"
+msgstr "Способ связи"
+
+#: apps/tasks/interaction_forms.py:13
+msgid "Incoming or outgoing"
+msgstr "Входящий или исходящий"
+
+#: apps/tasks/interaction_forms.py:16
+msgid "Contact date and time"
+msgstr "Дата и время контакта"
+
+#: apps/tasks/interaction_forms.py:18
+msgid "Leave blank to use the current time."
+msgstr "Оставьте пустым, чтобы указать текущее время."
+
+#: apps/tasks/interaction_forms.py:21
+msgid "Summary"
+msgstr "Итог разговора"
+
+#: apps/tasks/interaction_forms.py:23 templates/tasks/interaction_feed.html:49
+msgid "Next step"
+msgstr "Следующий шаг"
+
+#: apps/tasks/interaction_forms.py:26
+msgid "Create a task for this step"
+msgstr "Поставить задачу на этот шаг"
+
+#: apps/tasks/interaction_forms.py:31
+msgid "Task due date"
+msgstr "Срок задачи"
+
+#: apps/tasks/interaction_forms.py:42
+msgid "Choose a due date for the task."
+msgstr "Выберите срок задачи."
+
+#: apps/tasks/interaction_views.py:66
+msgid "Interaction added."
+msgstr "Запись о контакте добавлена."
+
+#: apps/tasks/interaction_views.py:76
+msgid "Interaction moved to the archive."
+msgstr "Запись о контакте перенесена в архив."
+
+#: apps/tasks/models.py:18
+msgid "Open"
+msgstr "Открыта"
+
+#: apps/tasks/models.py:19
+msgid "Done"
+msgstr "Выполнена"
+
+#: apps/tasks/models.py:23
+msgid "title"
+msgstr "заголовок"
+
+#: apps/tasks/models.py:24
+msgid "description"
+msgstr "описание"
+
+#: apps/tasks/models.py:27
+msgid "assignee"
+msgstr "исполнитель"
+
+#: apps/tasks/models.py:33
+msgid "created by"
+msgstr "автор"
+
+#: apps/tasks/models.py:38
+msgid "due date"
+msgstr "срок"
+
+#: apps/tasks/models.py:39
+msgid "due time"
+msgstr "время"
+
+#: apps/tasks/models.py:43
+msgid "result"
+msgstr "результат"
+
+#: apps/tasks/models.py:44
+msgid "completed at"
+msgstr "выполнена в"
+
+#: apps/tasks/models.py:47
+msgid "completed by"
+msgstr "выполнил"
+
+#: apps/tasks/models.py:72 apps/tasks/models.py:131 apps/waitlist/models.py:137
+#: apps/waitlist/models.py:265
+msgid "application"
+msgstr "заявка"
+
+#: apps/tasks/models.py:80
+msgid "task"
+msgstr "задача"
+
+#: apps/tasks/models.py:81
+msgid "tasks"
+msgstr "задачи"
+
+#: apps/tasks/models.py:90
+msgid "Choose at most one related record."
+msgstr "Выберите не больше одной связанной записи."
+
+#: apps/tasks/models.py:102
+msgid "Enter a task title."
+msgstr "Введите заголовок задачи."
+
+#: apps/tasks/models.py:104
+msgid "Describe the result before completing the task."
+msgstr "Опишите результат, прежде чем закрыть задачу."
+
+#: apps/tasks/models.py:114
+msgid "Call"
+msgstr "Звонок"
+
+#: apps/tasks/models.py:115
+msgid "Message"
+msgstr "Сообщение"
+
+#: apps/tasks/models.py:116
+msgid "Meeting"
+msgstr "Встреча"
+
+#: apps/tasks/models.py:121
+msgid "Incoming"
+msgstr "Входящий"
+
+#: apps/tasks/models.py:122
+msgid "Outgoing"
+msgstr "Исходящий"
+
+#: apps/tasks/models.py:137
+msgid "interaction type"
+msgstr "способ связи"
+
+#: apps/tasks/models.py:139
+msgid "interaction direction"
+msgstr "направление"
+
+#: apps/tasks/models.py:141
+msgid "interaction time"
+msgstr "время контакта"
+
+#: apps/tasks/models.py:142
+msgid "summary"
+msgstr "итог"
+
+#: apps/tasks/models.py:143
+msgid "next step"
+msgstr "следующий шаг"
+
+#: apps/tasks/models.py:152
+msgid "interaction"
+msgstr "контакт"
+
+#: apps/tasks/models.py:153
+msgid "interactions"
+msgstr "контакты"
+
+#: apps/tasks/models.py:159
+msgid "Describe the interaction."
+msgstr "Опишите, о чём говорили."
+
+#: apps/tasks/models.py:161
+msgid "The application belongs to another student."
+msgstr "Заявка относится к другому ученику."
+
+#: apps/tasks/registration.py:88 apps/tasks/views.py:54
+msgid "Overdue tasks"
+msgstr "Просроченные задачи"
+
+#: apps/tasks/services.py:55
+msgid "You can assign tasks only to yourself."
+msgstr "Назначать задачи можно только себе."
+
+#: apps/tasks/services.py:88
+msgid "The task is not open."
+msgstr "Задача не открыта."
+
+#: apps/tasks/services.py:106
+msgid "The task is not completed."
+msgstr "Задача не выполнена."
+
+#: apps/tasks/services.py:177
+msgid "Describe the next step for the task."
+msgstr "Опишите следующий шаг для задачи."
+
+#: apps/tasks/services.py:182
+#, python-format
+msgid "Keep the next step under %(count)d characters to make it a task."
+msgstr "Чтобы поставить задачу, сократите следующий шаг до %(count)d символов."
+
+#: apps/tasks/views.py:39
+msgid "Overdue"
+msgstr "Просрочены"
+
+#: apps/tasks/views.py:41
+msgid "Upcoming"
+msgstr "Скоро"
+
+#: apps/tasks/views.py:42
+msgid "Completed"
+msgstr "Выполнены"
+
+#: apps/tasks/views.py:73 templates/tasks/card_region.html:6
+msgid "New task"
+msgstr "Новая задача"
+
+#: apps/tasks/views.py:74
+msgid "No tasks for this period."
+msgstr "Задач за этот период нет."
+
+#: apps/tasks/views.py:89
+msgid "Mine"
+msgstr "Мои"
+
+#: apps/tasks/views.py:118 templates/tasks/card_region.html:11
+#: templates/tasks/home_panel.html:11
+msgid "Task"
+msgstr "Задача"
+
+#: apps/tasks/views.py:119 templates/tasks/card_region.html:11
+#: templates/tasks/details_fragment.html:8 templates/tasks/home_panel.html:11
+msgid "Due"
+msgstr "Срок"
+
+#: apps/tasks/views.py:120 templates/tasks/card_region.html:11
+#: templates/tasks/details_fragment.html:7 templates/tasks/list.html:15
+msgid "Assignee"
+msgstr "Исполнитель"
+
+#: apps/tasks/views.py:122 templates/tasks/details_fragment.html:10
+msgid "Related record"
+msgstr "Связанная запись"
+
+#: apps/tasks/views.py:131 apps/tasks/views.py:258
+#: templates/tasks/details_fragment.html:21 templates/tasks/home_panel.html:16
+msgid "Mark done"
+msgstr "Выполнено"
+
+#: apps/tasks/views.py:136 templates/tasks/details_fragment.html:26
+msgid "Reopen"
+msgstr "Открыть снова"
+
+#: apps/tasks/views.py:229
+msgid "Task completed."
+msgstr "Задача выполнена."
+
+#: apps/tasks/views.py:257
+#, python-format
+msgid "Complete task “%(task)s”"
+msgstr "Закрыть задачу «%(task)s»"
+
+#: apps/tasks/views.py:273
+msgid "Task reopened."
+msgstr "Задача открыта снова."
+
 #: apps/ui/apps.py:7
 msgid "Interface"
 msgstr "Интерфейс"
@@ -2479,7 +2750,7 @@ msgstr "Интерфейс"
 msgid "Search"
 msgstr "Поиск"
 
-#: apps/ui/exports.py:85 templates/ui/list.html:30
+#: apps/ui/exports.py:85 templates/tasks/list.html:24 templates/ui/list.html:30
 msgid "Show archive"
 msgstr "Показать архив"
 
@@ -2563,12 +2834,12 @@ msgstr "«%(obj)s» перенесено в архив."
 msgid "“%(obj)s” restored."
 msgstr "«%(obj)s» восстановлено."
 
-#: apps/waitlist/apps.py:7 apps/waitlist/apps.py:38
+#: apps/waitlist/apps.py:7 apps/waitlist/apps.py:37
 #: templates/waitlist/student_applications_region.html:5
 msgid "Applications"
 msgstr "Заявки"
 
-#: apps/waitlist/apps.py:28
+#: apps/waitlist/apps.py:27
 msgid "Applications in work"
 msgstr "Заявки в работе"
 
@@ -2700,10 +2971,6 @@ msgstr "связаться после"
 msgid "Required for “Postponed”."
 msgstr "Обязательно для «Отложено»."
 
-#: apps/waitlist/models.py:137 apps/waitlist/models.py:265
-msgid "application"
-msgstr "заявка"
-
 #: apps/waitlist/models.py:138
 msgid "applications"
 msgstr "заявки"
@@ -2827,11 +3094,11 @@ msgstr "Результаты теста"
 msgid "No applications yet."
 msgstr "Заявок пока нет."
 
-#: config/settings/base.py:113
+#: config/settings/base.py:114
 msgid "Russian"
 msgstr "Русский"
 
-#: config/settings/base.py:114
+#: config/settings/base.py:115
 msgid "English"
 msgstr "English"
 
@@ -2930,7 +3197,8 @@ msgstr "Отмечено"
 #: templates/billing/student_billing_region.html:102
 #: templates/catchups/student_catchups_region.html:34
 #: templates/contracts/student_contracts_region.html:29
-#: templates/groups/enrollments_table.html:12 templates/ui/list_rows.html:12
+#: templates/groups/enrollments_table.html:12
+#: templates/tasks/home_panel.html:11 templates/ui/list_rows.html:12
 #: templates/waitlist/application_matching_fragment.html:20
 msgid "Actions"
 msgstr "Действия"
@@ -3000,14 +3268,15 @@ msgid "Rows: %(count)s"
 msgstr "Строк: %(count)s"
 
 #: templates/audit/list.html:11 templates/catchups/queue.html:32
-#: templates/schedule/grid.html:34 templates/ui/list.html:33
+#: templates/schedule/grid.html:34 templates/tasks/list.html:26
+#: templates/ui/list.html:33
 msgid "Apply"
 msgstr "Применить"
 
 #: templates/audit/list.html:12 templates/catchups/form.html:12
 #: templates/catchups/queue.html:33 templates/groups/enroll_form.html:12
-#: templates/schedule/grid.html:35 templates/ui/list.html:34
-#: templates/waitlist/application_form.html:12
+#: templates/schedule/grid.html:35 templates/tasks/list.html:27
+#: templates/ui/list.html:34 templates/waitlist/application_form.html:12
 msgid "Reset"
 msgstr "Сбросить"
 
@@ -3493,13 +3762,69 @@ msgstr "Телефонов пока нет."
 msgid "Add a phone"
 msgstr "Добавить телефон"
 
+#: templates/tasks/card_region.html:17
+msgid "No open tasks."
+msgstr "Открытых задач нет."
+
+#: templates/tasks/details_fragment.html:4
+msgid "Task details"
+msgstr "Сведения о задаче"
+
+#: templates/tasks/details_fragment.html:12
+msgid "Description"
+msgstr "Описание"
+
+#: templates/tasks/details_fragment.html:13
+msgid "Created by"
+msgstr "Автор"
+
+#: templates/tasks/details_fragment.html:16
+msgid "Completed by"
+msgstr "Выполнил"
+
+#: templates/tasks/home_panel.html:5
+msgid "My tasks"
+msgstr "Мои задачи"
+
+#: templates/tasks/home_panel.html:6
+msgid "Task list"
+msgstr "Все задачи"
+
+#: templates/tasks/home_panel.html:21
+msgid "No overdue tasks or tasks due today."
+msgstr "Просроченных задач и задач на сегодня нет."
+
+#: templates/tasks/interaction_feed.html:3
+msgid "Interaction log"
+msgstr "Общение"
+
+#: templates/tasks/interaction_feed.html:8
+msgid "Check the fields below."
+msgstr "Проверьте поля ниже."
+
+#: templates/tasks/interaction_feed.html:13
+msgid "Log an interaction"
+msgstr "Записать контакт"
+
+#: templates/tasks/interaction_feed.html:27 templates/ui/form.html:24
+msgid "Save"
+msgstr "Сохранить"
+
+#: templates/tasks/interaction_feed.html:40
+msgid "Move this interaction to the archive?"
+msgstr "Перенести эту запись в архив?"
+
+#: templates/tasks/interaction_feed.html:55
+msgid "No interactions recorded yet."
+msgstr "Записей об общении пока нет."
+
+#: templates/tasks/list.html:7
+msgid "Task period"
+msgstr "Период задач"
+
 #: templates/ui/form.html:16 templates/ui/live_notice.html:4
 msgid "Refresh"
 msgstr "Обновить"
-
-#: templates/ui/form.html:24
-msgid "Save"
-msgstr "Сохранить"
 
 #: templates/ui/list_header_actions.html:4
 msgid "Export to Excel"
@@ -3545,10 +3870,6 @@ msgstr "Зачисление"
 #: templates/waitlist/application_details_fragment.html:56
 msgid "Test"
 msgstr "Тест"
-
-#: templates/waitlist/application_details_fragment.html:57
-msgid "Result"
-msgstr "Результат"
 
 #: templates/waitlist/application_details_fragment.html:71
 msgid "No test results yet."

@@ -1,4 +1,4 @@
-hx-get="{{ request.get_full_path }}"
+hx-get="{{ fragment_url|default:request.get_full_path }}"
 hx-select="#{{ fragment }} > *"
 {# Settle matching IDs before Alpine observes the swap and applies its bindings. #}
 hx-swap="innerHTML settle:0ms"

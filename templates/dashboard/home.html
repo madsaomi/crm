@@ -11,11 +11,7 @@
 {% if home_stats %}
   <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     {% for stat in home_stats %}
-      <a href="{{ stat.value.url }}" class="card card-padded stat-tile">
-        <span class="text-sm text-muted">{{ stat.label }}</span>
-        <span class="stat-value {% if stat.value.alert %}text-danger{% endif %}">{{ stat.value.value }}</span>
-        {% if stat.value.note %}<span class="text-xs text-muted">{{ stat.value.note }}</span>{% endif %}
-      </a>
+      {% include "dashboard/stat.html" %}
     {% endfor %}
   </div>
 {% endif %}

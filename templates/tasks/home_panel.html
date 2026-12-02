@@ -1,0 +1,22 @@
+{% load i18n %}
+<section class="card card-padded mb-6" id="my-tasks" {% include "ui/live_attrs.html" with fragment="my-tasks" topic=panel.topic fragment_url=panel.fragment_url %}>
+  {% include "ui/live_notice.html" %}
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-xl font-semibold">{% translate "My tasks" %}</h2>
+    <a href="{% url 'tasks:task_list' %}" class="btn btn-sm">{% translate "Task list" %}</a>
+  </div>
+  {% if panel.tasks %}
+    <div class="sheet-boxed">
+      <table class="sheet">
+        <thead><tr><th scope="col">{% translate "Task" %}</th><th scope="col">{% translate "Due" %}</th><th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th></tr></thead>
+        <tbody>{% for task in panel.tasks %}
+          <tr>
+            <td><a class="link" href="{{ task.get_absolute_url }}">{{ task.title }}</a></td>
+            <td {% if task.due_date < panel.today %}class="text-danger"{% endif %}>{% include "tasks/due.html" with value=task %}</td>
+            <td><a class="btn btn-sm" href="{% url 'tasks:task_close' task.pk %}?next={% url 'dashboard:home' %}">{% translate "Mark done" %}</a></td>
+          </tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  {% else %}<p class="text-sm text-muted">{% translate "No overdue tasks or tasks due today." %}</p>{% endif %}
+</section>
