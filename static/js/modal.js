@@ -64,7 +64,12 @@
     if (!box) return;
     box.addEventListener("close", () => {
       body().replaceChildren();
-      opener?.focus();
+      // A live refresh may have replaced the link meanwhile: find its twin.
+      const back =
+        opener && !opener.isConnected
+          ? document.querySelector(`a[data-modal][href="${opener.getAttribute("href")}"]`)
+          : opener;
+      back?.focus();
       opener = null;
     });
   });
