@@ -4236,3 +4236,199 @@ msgstr "Свернуть меню"
 
 msgid "Expand menu"
 msgstr "Развернуть меню"
+
+#. Task 31: student import
+msgid "Full name (one column)"
+msgstr "ФИО (одним столбцом)"
+
+msgid "Last name"
+msgstr "Фамилия"
+
+msgid "First name"
+msgstr "Имя"
+
+msgid "Middle name"
+msgstr "Отчество"
+
+msgid "Mother's phone"
+msgstr "Телефон мамы"
+
+msgid "Father's phone"
+msgstr "Телефон папы"
+
+msgid "Student's phone"
+msgstr "Телефон ученика"
+
+msgid "Other phone"
+msgstr "Другой телефон"
+
+msgid "This is not an Excel (.xlsx) file."
+msgstr "Это не файл Excel (.xlsx)."
+
+msgid "The sheet has more than %(limit)d rows; split it into parts."
+msgstr "В листе больше %(limit)d строк — разделите его на части."
+
+msgid "The first sheet is empty."
+msgstr "Первый лист пустой."
+
+msgid "The first row has no column names."
+msgstr "В первой строке нет названий столбцов."
+
+msgid "No last name or first name."
+msgstr "Нет фамилии или имени."
+
+msgid "Date of birth not recognised: %(value)s"
+msgstr "Дата рождения не распознана: %(value)s"
+
+msgid "Date of birth: %(value)s"
+msgstr "Дата рождения: %(value)s"
+
+msgid "Grade not recognised: %(value)s"
+msgstr "Класс не распознан: %(value)s"
+
+msgid "Grade / year: %(value)s"
+msgstr "Класс / курс: %(value)s"
+
+msgid "Phone not recognised: %(value)s"
+msgstr "Телефон не распознан: %(value)s"
+
+msgid "Phone: %(value)s"
+msgstr "Телефон: %(value)s"
+
+msgid "Same student as row %(row)d."
+msgstr "Тот же ученик, что в строке %(row)d."
+
+msgid "Imported from %(file)s"
+msgstr "Импорт из %(file)s"
+
+msgid "uploaded by"
+msgstr "загрузил"
+
+msgid "uploaded at"
+msgstr "загружено"
+
+msgid "file"
+msgstr "файл"
+
+msgid "imported at"
+msgstr "импортировано"
+
+msgid "student import"
+msgstr "импорт учеников"
+
+msgid "student imports"
+msgstr "импорты учеников"
+
+msgid "Excel file (.xlsx)"
+msgstr "Файл Excel (.xlsx)"
+
+msgid "The first sheet is read; its first row holds the column names. Nothing is saved before you check the preview."
+msgstr "Читается первый лист; в первой строке — названия столбцов. До проверки предпросмотра ничего не сохраняется."
+
+msgid "Choose an .xlsx file (Excel or Google Sheets export)."
+msgstr "Выберите файл .xlsx (Excel или выгрузка из Google Таблиц)."
+
+msgid "The file is larger than 5 MB."
+msgstr "Файл больше 5 МБ."
+
+msgid "Import students from Excel"
+msgstr "Импорт учеников из Excel"
+
+msgid "Upload and preview"
+msgstr "Загрузить и посмотреть"
+
+msgid "Column %(number)d"
+msgstr "Столбец %(number)d"
+
+msgid "This file has already been imported."
+msgstr "Этот файл уже импортирован."
+
+msgid "Students imported: %(imported)d, skipped: %(skipped)d."
+msgstr "Импортировано учеников: %(imported)d, пропущено: %(skipped)d."
+
+msgid "Import preview: %(file)s"
+msgstr "Предпросмотр импорта: %(file)s"
+
+msgid "New students"
+msgstr "Новые ученики"
+
+msgid "Already in the CRM or repeated"
+msgstr "Уже есть в CRM или повтор"
+
+msgid "skipped"
+msgstr "пропускаются"
+
+msgid "Rows with errors"
+msgstr "Строки с ошибками"
+
+msgid "Columns"
+msgstr "Столбцы"
+
+msgid "Check what each column holds. Columns set to «Skip» are not imported."
+msgstr "Проверьте, что лежит в каждом столбце. Столбцы с «Пропустить» не импортируются."
+
+msgid "Choose the column with the full name, or the columns with the last and first name."
+msgstr "Выберите столбец с ФИО или столбцы с фамилией и именем."
+
+msgid "Column in the file"
+msgstr "Столбец в файле"
+
+msgid "Field in the CRM"
+msgstr "Поле в CRM"
+
+msgid "Examples"
+msgstr "Примеры"
+
+msgid "Field for «%(title)s»"
+msgstr "Поле для «%(title)s»"
+
+msgid "Skip"
+msgstr "Пропустить"
+
+msgid "Update preview"
+msgstr "Обновить предпросмотр"
+
+msgid "Rows"
+msgstr "Строки"
+
+msgid "Row"
+msgstr "Строка"
+
+msgid "Phones"
+msgstr "Телефоны"
+
+msgid "Error"
+msgstr "Ошибка"
+
+msgid "Skip: duplicate"
+msgstr "Пропуск: повтор"
+
+msgid "The sheet has no rows below the header."
+msgstr "В листе нет строк под заголовком."
+
+msgid "Upload another file"
+msgstr "Загрузить другой файл"
+
+msgid "Import from Excel"
+msgstr "Импорт из Excel"
+
+msgid "Earlier imports"
+msgstr "Прошлые импорты"
+
+msgid "imported %(imported)s, skipped %(skipped)s"
+msgstr "импортировано %(imported)s, пропущено %(skipped)s"
+
+msgid "Download the Google Sheet as Excel (File → Download → Microsoft Excel). Columns are recognised by their names — full name or last and first name, date of birth, school, grade, phones of the student and parents, note — and can be changed on the next step."
+msgstr "Скачайте Google Таблицу как Excel (Файл → Скачать → Microsoft Excel). Столбцы распознаются по названиям — ФИО или фамилия и имя, дата рождения, школа, класс, телефоны ученика и родителей, примечание; на следующем шаге их можно поправить."
+
+msgid "And %(counter)s more new row."
+msgid_plural "And %(counter)s more new rows."
+msgstr[0] "И ещё %(counter)s новая строка."
+msgstr[1] "И ещё %(counter)s новые строки."
+msgstr[2] "И ещё %(counter)s новых строк."
+
+msgid "Import %(counter)s student"
+msgid_plural "Import %(counter)s students"
+msgstr[0] "Импортировать %(counter)s ученика"
+msgstr[1] "Импортировать %(counter)s учеников"
+msgstr[2] "Импортировать %(counter)s учеников"

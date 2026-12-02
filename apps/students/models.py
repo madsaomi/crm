@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -225,3 +226,38 @@ class Contact(AuditedModel):
     @property
     def phone_uri(self) -> str:
         return phones.phone_uri(self.phone)
+
+
+class StudentImport(models.Model):
+    """An uploaded Excel sheet between the preview and the import (task 31).
+
+    Keeps the sheet's text and the chosen column mapping, so the preview can
+    be redrawn and the import run without uploading again. The rows are
+    cleared once imported; the counts stay as a record of what happened.
+    """
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("uploaded by"),
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(_("uploaded at"), auto_now_add=True)
+    file_name = models.CharField(_("file"), max_length=255)
+    header = models.JSONField(default=list)
+    rows = models.JSONField(default=list)
+    mapping = models.JSONField(default=list)
+    imported_at = models.DateTimeField(_("imported at"), null=True, blank=True)
+    imported_count = models.PositiveIntegerField(default=0)
+    skipped_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = _("student import")
+        verbose_name_plural = _("student imports")
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return self.file_name
+
+    def get_absolute_url(self) -> str:
+        return reverse("students:student_import_preview", args=[self.pk])

@@ -16,11 +16,12 @@ from typing import Any
 from django.db.models import Model, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
-from apps.accounts.roles import Role
+from apps.accounts.roles import Role, is_admin
 from apps.comments.host import CommentFeedMixin
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
@@ -111,6 +112,12 @@ class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
         if can_see_contacts(self.request.user):
             return self.columns
         return tuple(column for column in self.columns if column is not CONTACTS_COLUMN)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if is_admin(self.request.user):
+            context["import_url"] = reverse("students:student_import")
+        return context
 
     def get_search_condition(self, term: str) -> Q:
         return student_search_condition(term, by_phone=can_see_contacts(self.request.user))
