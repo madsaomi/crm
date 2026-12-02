@@ -130,7 +130,7 @@ class JournalView(AuditPage):
         Column(label=_("Staff member"), value=lambda row: row.actor or _("System")),
         Column(label=_("Action"), value="action"),
         Column(label=_("Section"), value="section"),
-        Column(label=_("Record"), value=lambda row: row.target or EMPTY, link=lambda row: row.url),
+        Column(label=_("Record"), value=lambda row: row, template_name="audit/record_cell.html"),
         Column(
             label=_("Details"), value=lambda row: row, template_name="audit/journal_details.html"
         ),

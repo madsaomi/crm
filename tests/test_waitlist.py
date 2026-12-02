@@ -998,3 +998,30 @@ def test_the_form_puts_the_student_from_the_query_string(world, client):
     page = client.get(reverse("waitlist:application_create"), {"student": student.pk})
     assert page.status_code == 200
     assert page.context["form"].initial["student"] == student.pk
+
+
+def test_the_board_shows_columns_card_age_and_menu(world, client, monkeypatch):
+    monkeypatch.setattr(timezone, "localdate", lambda: SEPTEMBER + datetime.timedelta(days=5))
+    application = world["application"](
+        branch=world["branch"],
+        level=world["level"],
+        days=MWF,
+        time_from=T(9, 0),
+        time_to=T(12, 0),
+    )
+    Application.objects.filter(pk=application.pk).update(
+        created_at=timezone.make_aware(datetime.datetime(2026, 9, 1, 10, 0))
+    )
+    client.force_login(world["manager"])
+    response = client.get(reverse("waitlist:application_board"), HTTP_ACCEPT_LANGUAGE="en")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert len(response.context["columns"]) == 6
+    assert 'class="board-column-title"' in content
+    assert 'class="board-empty"' in content
+    assert application.student.full_name in content
+    assert application.direction_level_label in content
+    assert application.preferences_label in content
+    assert "5 days" in content
+    assert f'data-move-url="{reverse("waitlist:application_move", args=[application.pk])}"' in content
+    assert f'id="board-card-{application.pk}-trigger"' in content
