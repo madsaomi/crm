@@ -26,6 +26,43 @@ def _cell(value):
     return f"'{text}" if text.startswith(("=", "+", "-", "@")) else text
 
 
+def export_workbook(request, *, sender, section, sheets, filters, filter_display):
+    """Write and audit an Excel download. Each sheet supplies a title, headers and rows."""
+    if not is_admin(request.user):
+        raise PermissionDenied
+    if request.method == "HEAD":
+        return FileResponse(content_type=XLSX_TYPE)
+
+    workbook = Workbook(write_only=True)
+    row_count = 0
+    for title, headers, rows in sheets:
+        sheet = workbook.create_sheet(title=force_str(title) if title is not None else None)
+        sheet.append([_cell(label) for label in headers])
+        for values in rows:
+            sheet.append([_cell(value) for value in values])
+            row_count += 1
+    data = BytesIO()
+    workbook.save(data)
+    data.seek(0)
+
+    list_exported.send(
+        sender=sender,
+        request=request,
+        section=section,
+        filters=filters,
+        filter_display=filter_display,
+        row_count=row_count,
+    )
+    response = FileResponse(
+        data,
+        as_attachment=True,
+        filename=f"{section.split('.')[-1]}.xlsx",
+        content_type=XLSX_TYPE,
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 class ExcelExportMixin:
     """Export the list's own filtered queryset and columns, before pagination."""
 
@@ -58,35 +95,20 @@ class ExcelExportMixin:
         if selected_ids is not None:
             queryset = queryset.filter(pk__in=selected_ids)
         columns = self.get_columns()
-        workbook = Workbook(write_only=True)
-        sheet = workbook.create_sheet()
-        sheet.append([_cell(column.label) for column in columns])
-        row_count = 0
-        for record in queryset.iterator(chunk_size=1000):
-            sheet.append([_cell(column.render(record)) for column in columns])
-            row_count += 1
-        data = BytesIO()
-        workbook.save(data)
-        data.seek(0)
-
-        section = self.export_section or self.model._meta.label_lower
+        headers = [column.label for column in columns]
+        rows = (
+            [column.render(record) for column in columns]
+            for record in queryset.iterator(chunk_size=1000)
+        )
         filters, filter_display = self.get_export_filters()
-        list_exported.send(
+        return export_workbook(
+            request,
             sender=type(self),
-            request=request,
-            section=section,
+            section=self.export_section or self.model._meta.label_lower,
+            sheets=[(None, headers, rows)],
             filters=filters,
             filter_display=filter_display,
-            row_count=row_count,
         )
-        response = FileResponse(
-            data,
-            as_attachment=True,
-            filename=f"{section.split('.')[-1]}.xlsx",
-            content_type=XLSX_TYPE,
-        )
-        response["Cache-Control"] = "private, no-store"
-        return response
 
     def get_export_filters(self) -> tuple[dict[str, str], list[dict[str, str]]]:
         values, display = {}, []

@@ -1,0 +1,64 @@
+{% extends "ui/section.html" %}
+{% load i18n ui %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title actions="ui/list_header_actions.html" %}
+<p class="mb-4 text-sm text-muted">{% translate "Attendance is the share of present marks among all marks, including excused absences. Only lessons with marks are counted. Cancelled and rescheduled lessons are excluded." %}</p>
+
+<nav class="mb-4 flex items-center gap-1" aria-label="{% translate 'Months' %}">
+  {% if prev_month_url %}<a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>{% endif %}
+  <span class="px-2 text-sm font-medium tabular-nums">{{ month|date:"m.Y" }}</span>
+  {% if next_month_url %}<a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>{% endif %}
+</nav>
+
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4" aria-label="{% translate 'Filters' %}">
+  <div class="w-full min-w-0 sm:w-auto">
+    <label for="report-month" class="field-label">{% translate "Month" %}</label>
+    <input id="report-month" type="month" name="month" value="{{ month|date:'Y-m' }}" class="input">
+  </div>
+  {% for field, options, current in filters %}
+    <div class="w-full min-w-0 sm:w-auto">
+      <label for="report-{{ field.param }}" class="field-label">{{ field.label }}</label>
+      <select id="report-{{ field.param }}" name="{{ field.param }}" class="input">
+        <option value="">{% translate "All" %}</option>
+        {% for value, label in options %}
+          <option value="{{ value }}"{% if value == current %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endfor %}
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    <button type="submit" class="btn btn-primary">{% translate "Apply" %}</button>
+    <a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>
+  </div>
+</form>
+
+<div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  {% for label, value in summary %}
+    <div class="card card-padded stat-tile min-w-0">
+      <span class="text-sm text-muted">{{ label }}</span>
+      <span class="stat-value break-words">{% if forloop.first %}{% include "attendance/report_percent.html" with value=value only %}{% else %}{{ value }}{% endif %}</span>
+    </div>
+  {% endfor %}
+</div>
+
+{% if group_rows %}
+  <section class="mb-4" aria-labelledby="attendance-by-group">
+    <h2 id="attendance-by-group" class="mb-2 text-lg font-semibold">{% translate "By group" %}</h2>
+    {% include "ui/list_rows.html" with rows=group_rows headers=group_headers only %}
+  </section>
+  <section class="mb-4" aria-labelledby="attendance-by-teacher">
+    <h2 id="attendance-by-teacher" class="mb-2 text-lg font-semibold">{% translate "By teacher" %}</h2>
+    {% include "ui/list_rows.html" with rows=teacher_rows columns=teacher_columns only %}
+  </section>
+  <section aria-labelledby="attendance-departures">
+    <h2 id="attendance-departures" class="mb-2 text-lg font-semibold">{% translate "Departures" %}</h2>
+    {% translate "No departures for the selected month and filters." as no_departures %}
+    {% include "ui/list_rows.html" with rows=departure_rows columns=departure_columns empty_text=no_departures only %}
+  </section>
+{% else %}
+  {% translate "No attendance or enrollment data for the selected month and filters." as empty_report %}
+  {% include "components/empty_state.html" with text=empty_report %}
+{% endif %}
+{% endblock %}

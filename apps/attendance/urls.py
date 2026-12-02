@@ -3,10 +3,13 @@
 from django.urls import path
 
 from . import views
+from .report_views import AttendanceReportExportView, AttendanceReportView
 
 app_name = "attendance"
 
 urlpatterns = [
+    path("reports/attendance/", AttendanceReportView.as_view(), name="report"),
+    path("reports/attendance/export/", AttendanceReportExportView.as_view(), name="report_export"),
     path(
         "groups/<int:pk>/attendance/",
         views.GroupAttendanceView.as_view(),

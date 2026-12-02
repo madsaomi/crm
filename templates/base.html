@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=10">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
@@ -13,6 +13,7 @@
   <script src="{% static 'js/board.js' %}" defer></script>
   <script src="{% static 'js/modal.js' %}" defer></script>
   <script src="{% static 'js/nav.js' %}" defer></script>
+  <script src="{% static 'js/print.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -20,7 +21,7 @@
   {# One menu for the whole CRM: a sidebar from 1024px; below that the same menu opens from «Меню». #}
   <div class="min-h-screen lg:flex" x-data="{ menuOpen: false }">
     {% include "components/quick_search.html" %}
-    <aside class="app-sidebar">
+    <aside class="app-sidebar print:hidden">
       <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 px-5 pt-4 pb-1 font-semibold">
         <span class="logo-mark">{% icon "school" "size-5" %}</span>
         <span class="nav-label">{% translate "Learning Center CRM" %}</span>
@@ -41,7 +42,7 @@
       </button>
     </aside>
     <div class="min-w-0 flex-1">
-      <header class="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
+      <header class="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden print:hidden">
         <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 font-semibold">
           <span class="logo-mark">{% icon "school" "size-5" %}</span>
           <span>{% translate "Learning Center CRM" %}</span>
@@ -53,12 +54,12 @@
           <span x-show="!menuOpen">{% icon "menu-2" %}</span><span x-show="menuOpen" x-cloak>{% icon "x" %}</span>{% translate "Menu" %}
         </button>
       </header>
-      <div id="app-menu" class="flex flex-col border-b border-line bg-surface lg:hidden" x-show="menuOpen" x-cloak>
+      <div id="app-menu" class="flex flex-col border-b border-line bg-surface lg:hidden print:hidden" x-show="menuOpen" x-cloak>
         {% include "components/app_nav.html" with nav_id="drawer" %}
       </div>
 {% else %}
   {# Signed out (the sign-in page): the name and the language only. #}
-  <header class="border-b border-line bg-surface">
+  <header class="border-b border-line bg-surface print:hidden">
     <div class="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2.5">
       <span class="flex items-center gap-2.5 font-semibold">
         <span class="logo-mark">{% icon "school" "size-5" %}</span>
@@ -87,7 +88,7 @@
 {% endif %}
 {% if user.is_authenticated %}
   {# Short forms open here (links marked data-modal; static/js/modal.js, apps/ui/modal.py). #}
-  <dialog id="modal" class="modal" aria-labelledby="modal-title">
+  <dialog id="modal" class="modal print:hidden" aria-labelledby="modal-title">
     <button type="button" class="btn btn-sm btn-icon btn-ghost modal-close" data-modal-close aria-label="{% translate "Close" %}">{% icon "x" %}</button>
     <div id="modal-body"></div>
   </dialog>

@@ -1,0 +1,115 @@
+{% extends "ui/section.html" %}
+{% load i18n %}
+{# Student import, step 2 (apps/students/import_views.py): which column is which, what each row becomes, then import. Problem rows come first. #}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title %}
+{% include "components/messages.html" %}
+
+<div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+  <div class="card card-padded stat-tile min-w-0">
+    <span class="text-sm text-muted">{% translate "New students" %}</span>
+    <span class="stat-value">{{ counts.new }}</span>
+  </div>
+  <div class="card card-padded stat-tile min-w-0">
+    <span class="text-sm text-muted">{% translate "Already in the CRM or repeated" %}</span>
+    <span class="stat-value">{{ counts.duplicate }}</span>
+    <span class="text-xs text-muted">{% translate "skipped" %}</span>
+  </div>
+  <div class="card card-padded stat-tile min-w-0">
+    <span class="text-sm text-muted">{% translate "Rows with errors" %}</span>
+    <span class="stat-value {% if counts.error %}text-danger{% endif %}">{{ counts.error }}</span>
+    <span class="text-xs text-muted">{% translate "skipped" %}</span>
+  </div>
+</div>
+
+<section class="card card-padded mb-6" aria-labelledby="import-columns">
+  <h2 id="import-columns" class="mb-1 text-lg font-semibold">{% translate "Columns" %}</h2>
+  <p class="mb-4 text-sm text-muted">{% translate "Check what each column holds. Columns set to «Skip» are not imported." %}</p>
+  {% if not names_mapped %}
+    <p class="mb-4 text-sm text-danger" role="alert">{% translate "Choose the column with the full name, or the columns with the last and first name." %}</p>
+  {% endif %}
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    <div class="sheet-frame">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Column in the file" %}</th>
+            <th scope="col">{% translate "Field in the CRM" %}</th>
+            <th scope="col">{% translate "Examples" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for column in columns %}
+            <tr>
+              <th scope="row" class="text-left font-medium">{{ column.title }}</th>
+              <td>
+                <label for="column-{{ column.index }}" class="sr-only">{% blocktranslate with title=column.title %}Field for «{{ title }}»{% endblocktranslate %}</label>
+                <select id="column-{{ column.index }}" name="column-{{ column.index }}" class="input">
+                  <option value="">{% translate "Skip" %}</option>
+                  {% for item in fields %}
+                    <option value="{{ item.key }}" {% if item.key == column.key %}selected{% endif %}>{{ item.label }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="text-sm text-muted">{{ column.samples|join:" · "|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <button type="submit" name="action" value="map" class="btn">{% translate "Update preview" %}</button>
+  </form>
+</section>
+
+<section aria-labelledby="import-rows" class="mb-6">
+  <h2 id="import-rows" class="mb-3 text-lg font-semibold">{% translate "Rows" %}</h2>
+  <div class="card sheet-frame">
+    <table class="sheet">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Row" %}</th>
+          <th scope="col">{% translate "Student" %}</th>
+          <th scope="col">{% translate "Phones" %}</th>
+          <th scope="col">{% translate "Result" %}</th>
+          <th scope="col">{% translate "Notes" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td class="tabular-nums">{{ row.number }}</td>
+            <td>{{ row.full_name|default:"—" }}{% if row.student.birth_date %} <span class="text-xs text-muted">{{ row.student.birth_date|date:"d.m.Y" }}</span>{% endif %}</td>
+            <td class="tabular-nums">{{ row.phones_display|default:"—" }}</td>
+            <td>
+              {% if row.status == statuses.error %}<span class="badge badge-alert">{% translate "Error" %}</span>
+              {% elif row.status == statuses.duplicate %}<span class="badge">{% translate "Skip: duplicate" %}</span>
+              {% else %}{% translate "New" %}{% endif %}
+              {% if row.duplicate_of %}<a href="{{ row.duplicate_of.get_absolute_url }}" class="link text-sm">{{ row.duplicate_of }}</a>{% endif %}
+            </td>
+            <td class="text-sm">
+              {% for error in row.errors %}<p class="text-danger">{{ error }}</p>{% endfor %}
+              {% for warning in row.warnings %}<p class="text-muted">{{ warning }}</p>{% endfor %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-muted">{% translate "The sheet has no rows below the header." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if hidden_rows %}
+    <p class="mt-2 text-sm text-muted">{% blocktranslate count counter=hidden_rows %}And {{ counter }} more new row.{% plural %}And {{ counter }} more new rows.{% endblocktranslate %}</p>
+  {% endif %}
+</section>
+
+<form method="post" class="flex flex-wrap items-center gap-2">
+  {% csrf_token %}
+  <button type="submit" name="action" value="import" class="btn btn-primary" {% if not counts.new or not names_mapped %}disabled{% endif %}>
+    {% blocktranslate count counter=counts.new %}Import {{ counter }} student{% plural %}Import {{ counter }} students{% endblocktranslate %}
+  </button>
+  <a href="{% url 'students:student_import' %}" class="btn">{% translate "Upload another file" %}</a>
+  <a href="{{ list_url }}" class="btn">{% translate "Cancel" %}</a>
+</form>
+{% endblock %}

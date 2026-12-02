@@ -2,15 +2,18 @@
 {% load i18n ui %}
 {% block title %}{% translate "Attendance" %} — {{ group }}{% endblock %}
 {% block section_content %}
+<div class="print-landscape">
 <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
   <div>
     <p class="text-sm text-muted">
       <a href="{{ back_url }}" class="link">{{ group }}</a>
+      {% if group.teacher %} · {{ group.teacher }}{% endif %}
       {% if is_archived %}<span class="ml-1 badge">{% translate "Archived" %}</span>{% endif %}
     </p>
     <h1 class="min-w-0 break-words text-2xl font-semibold">{{ page_title }} · {{ month|date:"m.Y" }}</h1>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2 print:hidden">
+    <button type="button" class="btn btn-sm" data-print>{% icon "printer" %}{% translate "Print" %}</button>
     <nav class="flex items-center gap-1" aria-label="{% translate 'Months' %}">
       {% if prev_month_url %}<a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>{% endif %}
       <span class="px-2 text-sm font-medium tabular-nums">{{ month|date:"m.Y" }}</span>
@@ -28,4 +31,5 @@
 
 {% include "ui/presence.html" %}
 {% include "attendance/sheet_fragment.html" %}
+</div>
 {% endblock %}

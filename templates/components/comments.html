@@ -3,7 +3,7 @@
 <section id="comments" class="card card-padded" aria-labelledby="comments-title">
   <h2 id="comments-title" class="text-lg font-semibold">{% translate "Comments" %}</h2>
   {% if feed.add_url %}
-    <form method="post" action="{{ feed.add_url }}" class="mt-4 space-y-4"
+    <form method="post" action="{{ feed.add_url }}" class="mt-4 space-y-4 print:hidden"
           hx-post="{{ feed.add_url }}" hx-target="#comments" hx-swap="outerHTML">
       {% csrf_token %}
       {% include "components/form_field.html" with field=feed.form.text %}
@@ -24,7 +24,7 @@
                 <span class="text-muted">· <time datetime="{{ item.comment.created_at|date:'c' }}">{{ item.comment.created_at|date:"d.m.Y H:i" }}</time></span>
               </p>
               {% if item.archive_url %}
-                <form method="post" action="{{ item.archive_url }}"
+                <form method="post" action="{{ item.archive_url }}" class="print:hidden"
                       hx-post="{{ item.archive_url }}" hx-target="#comments" hx-swap="outerHTML"
                       hx-confirm="{% translate 'Move this comment to the archive?' %}">
                   {% csrf_token %}

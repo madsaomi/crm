@@ -1,0 +1,19 @@
+{% extends "ui/form.html" %}
+{% load i18n %}
+{# Student import, step 1 (apps/students/import_views.py): upload an .xlsx sheet. #}
+{% block form_width %}max-w-2xl{% endblock %}
+{% block form_intro %}
+  <p class="mb-4 text-sm text-muted">{% blocktranslate %}Download the Google Sheet as Excel (File → Download → Microsoft Excel). Columns are recognised by their names — full name or last and first name, date of birth, school, grade, phones of the student and parents, note — and can be changed on the next step.{% endblocktranslate %}</p>
+{% endblock %}
+{% block form_extra %}
+  {% if recent %}
+    <details class="text-sm">
+      <summary class="font-medium">{% translate "Earlier imports" %}</summary>
+      <ul class="mt-2 space-y-1" role="list">
+        {% for item in recent %}
+          <li>{{ item.imported_at|date:"d.m.Y H:i" }} · {{ item.file_name }} · {% blocktranslate with imported=item.imported_count skipped=item.skipped_count %}imported {{ imported }}, skipped {{ skipped }}{% endblocktranslate %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+{% endblock %}
