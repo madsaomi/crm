@@ -4631,3 +4631,11 @@ msgstr "Сменить ученика"
 #. forms
 msgid "Load missed lessons"
 msgstr "Показать пропущенные занятия"
+
+#. Applications board card age
+#, python-format
+msgid "%(days)s day"
+msgid_plural "%(days)s days"
+msgstr[0] "%(days)s день"
+msgstr[1] "%(days)s дня"
+msgstr[2] "%(days)s дней"

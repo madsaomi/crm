@@ -241,18 +241,20 @@
   }
 
   /* --- applications board (task 21) -------------------------------------- */
-  /* Columns side by side; the row scrolls sideways inside itself on a narrow screen. */
+  /* Columns side by side; the row scrolls sideways inside itself with a visible scrollbar. */
   .board {
-    @apply relative flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 sm:snap-none;
+    @apply relative flex max-h-[calc(100dvh-14rem)] items-start snap-x snap-proximity gap-4 overflow-auto pb-3;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
   .board-column {
-    @apply flex w-[calc(100vw-3.5rem)] max-w-80 shrink-0 snap-start flex-col rounded-xl border border-line bg-hover p-2 transition sm:w-64 sm:max-w-none;
+    @apply flex w-64 shrink-0 snap-start flex-col rounded-xl border border-line bg-hover p-2 transition;
   }
   .board-column-over {
     @apply border-accent bg-accent-soft;
   }
   .board-column-title {
-    @apply flex items-center justify-between px-1 pb-2 text-sm font-semibold;
+    @apply sticky top-0 z-10 -mx-1 flex items-center justify-between rounded-t-lg bg-hover px-2 py-1.5 text-sm font-semibold;
   }
   .board-card {
     @apply rounded-lg border border-line bg-surface p-3 text-sm shadow-card;
@@ -261,7 +263,7 @@
     @apply cursor-grab active:cursor-grabbing;
   }
   .board-empty {
-    @apply rounded-lg border border-dashed border-line-strong p-3 text-center text-xs text-muted;
+    @apply rounded-lg border border-dashed border-line-strong px-2 py-1.5 text-center text-xs text-muted;
   }
 
   /* --- a record's facts in one strip (the group card) ---------------------- */
@@ -321,6 +323,21 @@
   }
   .activity-details > summary {
     @apply cursor-pointer text-muted hover:text-ink;
+  }
+  .journal-details {
+    @apply space-y-0.5 text-xs;
+  }
+  .journal-detail {
+    @apply flex flex-wrap items-baseline gap-x-1.5;
+  }
+  .journal-detail dt {
+    @apply text-muted;
+  }
+  .journal-detail dt::after {
+    content: ":";
+  }
+  .journal-detail dd {
+    @apply min-w-0 break-words text-ink;
   }
 
   /* --- badges, avatars, seats -------------------------------------------- */

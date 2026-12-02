@@ -467,3 +467,21 @@ def test_audit_filters_and_trash_headers_render_in_russian(client, admin_user):
     assert "Сотрудник" in journal_html and "Staff member" not in journal_html
     trash_html = client.get(reverse("audit:trash")).content.decode()
     assert "В архиве с" in trash_html and "Кто отправил в архив" in trash_html
+
+
+def test_journal_details_definition_list_disclosure_and_single_line_record(client, admin_user):
+    pupil = student(
+        last_name="Longsurname",
+        first_name="Student",
+        middle_name="Middle",
+        school="School 42",
+    )
+    with translation.override("en"):
+        response = journal(client, section="students.student")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert '<dl class="journal-details">' in content
+    assert "<dt>" in content and "<dd>" in content
+    assert '<details class="activity-details' in content
+    assert "More changes" in content
+    assert f'<a href="{pupil.get_absolute_url()}" class="link whitespace-nowrap">' in content
