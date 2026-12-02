@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.groups",
     "apps.attendance",
     "apps.billing",
+    "apps.expenses",
     "apps.contracts",
     "apps.waitlist",
     "apps.schedule",
