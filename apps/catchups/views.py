@@ -19,7 +19,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -344,6 +344,28 @@ class CatchUpCreateView(CatchUpFormView):
 
     form_class = CatchUpForm
 
+    def get(self, request, *args, **kwargs):
+        if request.GET.get("student_missed") == "1":
+            response = render(
+                request, "components/form_field.html", {"field": self.get_form()["missed"]}
+            )
+            response["Cache-Control"] = "private, no-store"
+            return response
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        if "load_missed" in request.POST:
+            # The native select can load absences without submitting a catch-up.
+            kwargs = self.get_form_kwargs()
+            bound = self.form_class(**kwargs)
+            kwargs.pop("data")
+            kwargs.pop("files")
+            kwargs["initial"] = {
+                field.name: field.data for field in bound.visible_fields() if field.name != "missed"
+            }
+            return self.render_to_response(self.get_context_data(form=self.form_class(**kwargs)))
+        return super().post(request, *args, **kwargs)
+
     def get_search_term(self) -> str:
         return self.request.GET.get("q", "").strip()
 
@@ -357,13 +379,14 @@ class CatchUpCreateView(CatchUpFormView):
         return students.order_by("last_name", "first_name", "pk")
 
     def selected_student_pk(self) -> int | None:
-        value = self.request.POST.get("student") or self.request.GET.get("student")
-        return int(value) if value and value.isdecimal() else None
+        data = self.request.POST if self.request.method == "POST" else self.request.GET
+        value = data.get("student", "")
+        return int(value) if len(value) <= 19 and value.isdecimal() else None
 
     def absences_for(self, student_pk: int | None) -> QuerySet:
         if student_pk is None:
             return Attendance.objects.none()
-        student = Student.all_objects.filter(pk=student_pk).first()
+        student = self.student_choices().filter(pk=student_pk).first()
         if student is None:
             return Attendance.objects.none()
         return queue.available_absences(student)
@@ -377,20 +400,12 @@ class CatchUpCreateView(CatchUpFormView):
         }
 
     def student_select_url(self) -> str:
-        """The URL the student dropdown reloads to when a student is picked: the
-        form's own address with the search term and ``next`` kept, ready for
-        ``?student=<pk>`` (the dropdown's ``onchange`` appends it)."""
-        params: dict[str, str] = {}
-        next_url = self.request.GET.get("next")
-        if next_url:
-            params["next"] = next_url
+        """Fragment URL for refreshing the missed lessons after a selection."""
+        params = {"student_missed": "1"}
         search = self.get_search_term()
         if search:
             params["q"] = search
-        url = self.request.path
-        if params:
-            url += "?" + urlencode(params)
-        return url
+        return self.request.path + "?" + urlencode(params)
 
     def get_initial(self) -> dict[str, Any]:
         initial = super().get_initial()
@@ -432,13 +447,14 @@ class CatchUpCreateView(CatchUpFormView):
         next_url = self.request.GET.get("next")
         reset_url = self.request.path
         if next_url:
-            reset_url += f"?next={next_url}"
+            reset_url += "?" + urlencode({"next": next_url})
         search = self.get_search_term()
         context.update(
             page_title=_("Schedule a catch-up"),
             search=search,
             next=next_url,
             reset_url=reset_url,
+            student_select_url=self.student_select_url(),
             has_matches=bool(search) and context["form"].fields["student"].queryset.exists(),
         )
         return context

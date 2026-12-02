@@ -1,6 +1,10 @@
 {# Param: field (a bound form field). Label, widget, help text and errors. #}
-<div class="min-w-0">
-  {% if field.widget_type == 'checkboxselectmultiple' or field.widget_type == 'radioselect' %}
+<div class="min-w-0{% if wide or field.field.refresh_from_student_url %} form-field-wide{% endif %}"{% if field.field.refresh_from_student_url %}
+     data-student-dependent hx-get="{{ field.field.refresh_from_student_url }}" hx-trigger="change from:#id_student"
+     hx-include="#id_student" hx-swap="outerHTML" hx-sync="this:replace"{% endif %}>
+  {% if field.field.use_student_picker %}
+    {% include "components/student_picker.html" %}
+  {% elif field.widget_type == 'checkboxselectmultiple' or field.widget_type == 'radioselect' %}
     <fieldset>
       <legend class="field-label">{{ field.label }}</legend>
       <div class="space-y-1">
@@ -17,5 +21,5 @@
   {% endif %}
   {# A <div>, not a <p>: Django's password help text is a <ul>, which may not sit inside a <p>. #}
   {% if field.help_text %}<div class="mt-1 text-sm text-muted" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
-  {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  {% for error in field.errors %}<p class="field-error"{% if field.field.use_student_picker and forloop.first %} id="{{ field.auto_id }}_error"{% endif %}>{{ error }}</p>{% endfor %}
 </div>

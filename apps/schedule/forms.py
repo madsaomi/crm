@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Room
 from apps.groups.models import RoomBooking
@@ -15,6 +16,9 @@ class RoomBookingForm(StyledFormMixin, forms.ModelForm):
     The model's ``clean()`` checks overlaps with groups and other bookings;
     the service checks them again with the room locked.
     """
+
+    fieldsets = [(_("Place and time"), ["room", "date", "start_time", "end_time", "reason"])]
+    wide_fields = ("reason",)
 
     class Meta:
         model = RoomBooking

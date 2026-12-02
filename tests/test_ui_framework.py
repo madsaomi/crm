@@ -38,6 +38,18 @@ class DirectionOnlyForm(forms.ModelForm):
         fields = ["name"]
 
 
+@pytest.mark.django_db
+def test_short_form_without_fieldsets_keeps_single_column(client, make_user):
+    client.force_login(make_user("admin", Role.ADMIN))
+    response = client.get(reverse("catalog:branch_create"))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert 'class="card card-padded max-w-xl"' in body
+    assert "form-section-grid" not in body
+    assert '<label class="field-label" for="id_name">' in body
+    assert 'name="name"' in body
+
+
 def test_archivable_urls_rejects_mismatched_form():  # API-014
     with pytest.raises(ImproperlyConfigured, match="DirectionOnlyForm"):
         archivable_urls("branches", list_view=BranchListView, form_class=DirectionOnlyForm)

@@ -57,6 +57,30 @@ class StyledFormMixin:
                 css = field.widget.attrs.get("class", "")
                 field.widget.attrs["class"] = f"{css} input".strip()
 
+    @property
+    def layout_sections(self):
+        """Resolve opt-in fieldsets to visible bound fields after form setup."""
+        fieldsets = getattr(self, "fieldsets", ())
+        if not fieldsets:
+            return ()
+        remaining = {field.name: field for field in self.visible_fields()}
+        wide_fields = getattr(self, "wide_fields", ())
+        wide_widgets = (forms.Textarea, *_CHECKABLE)
+
+        def layout(names):
+            fields = []
+            for name in names:
+                field = remaining.pop(name, None)
+                if field is not None:
+                    wide = name in wide_fields or isinstance(field.field.widget, wide_widgets)
+                    fields.append((field, wide))
+            return fields
+
+        sections = [(title, layout(names)) for title, names in fieldsets]
+        if remaining:
+            sections.append(("", layout(list(remaining))))
+        return [(title, fields) for title, fields in sections if fields]
+
 
 class ArchivingInlineFormSet(forms.BaseInlineFormSet):
     """Inline formset over archivable child rows (``AuditedModel``).

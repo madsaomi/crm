@@ -31,6 +31,8 @@ class User(AbstractUser):
 
     objects = StaffUserManager()
 
+    create_title = _("New staff member")
+
     class Meta:
         verbose_name = _("staff member")
         verbose_name_plural = _("staff")

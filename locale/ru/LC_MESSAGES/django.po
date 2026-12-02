@@ -4520,3 +4520,76 @@ msgstr "Ушли из группы"
 msgctxt "textbook"
 msgid "given"
 msgstr "есть"
+
+#. forms
+#, python-format
+msgid "New %(name)s"
+msgstr "Создание записи «%(name)s»"
+
+#. forms
+msgid "New student"
+msgstr "Новый ученик"
+
+#. forms
+msgid "New room booking"
+msgstr "Новая бронь кабинета"
+
+#. forms
+msgid "New staff member"
+msgstr "Новый сотрудник"
+
+#. forms
+msgid "New branch"
+msgstr "Новый филиал"
+
+#. forms
+msgid "New room"
+msgstr "Новый кабинет"
+
+#. forms
+msgid "New direction"
+msgstr "Новое направление"
+
+#. forms
+msgid "New level"
+msgstr "Новый уровень"
+
+#. forms
+msgid "New textbook"
+msgstr "Новый учебник"
+
+#. forms
+msgid "Place and time"
+msgstr "Место и время"
+
+#. forms
+msgid "Course and price"
+msgstr "Курс и стоимость"
+
+#. forms
+msgid "Name and birth date"
+msgstr "Имя и дата рождения"
+
+#. forms
+msgid "Study"
+msgstr "Учёба"
+
+#. forms
+msgid "Source and family"
+msgstr "Источник и семья"
+
+#. forms
+msgid "Student and absences"
+msgstr "Ученик и пропуски"
+
+#. forms
+msgid "Change"
+msgstr "Сменить"
+
+#. forms
+msgid "Change student"
+msgstr "Сменить ученика"
+
+#. forms
+msgid "Load missed lessons"
+msgstr "Показать пропущенные занятия"

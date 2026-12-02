@@ -660,7 +660,9 @@ class InlineFormsetMixin:
 class WriteCreateView(WriteFormView, CreateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        context["page_title"] = _("Add: %(what)s") % {"what": self.model._meta.verbose_name}
+        context["page_title"] = getattr(self.model, "create_title", None) or (
+            _("New %(name)s") % {"name": self.model._meta.verbose_name}
+        )
         return context
 
 

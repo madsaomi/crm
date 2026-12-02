@@ -46,3 +46,22 @@ def test_queue_screen_renders_russian_title(client, make_user):
         response = client.get(reverse("catchups:queue"))
     assert response.status_code == 200
     assert "Очередь пропусков" in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("url_name", "title"),
+    [
+        ("groups:group_create", "Новая группа"),
+        ("students:student_create", "Новый ученик"),
+        ("schedule:booking_create", "Новая бронь кабинета"),
+    ],
+)
+def test_sectioned_create_forms_use_russian_model_titles(client, make_user, url_name, title):
+    client.force_login(make_user("admin", Role.ADMIN))
+    with translation.override("ru"):
+        response = client.get(reverse(url_name))
+        assert response.context["page_title"] == title
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert 'class="card card-padded max-w-3xl"' in body
+    assert 'class="form-section-grid"' in body
