@@ -7,14 +7,14 @@ from .choices import branch_choices, direction_choices
 from .models import Branch, Direction, Level, Room, Textbook
 
 # Project-level template: the "Reference data" sidebar also lists staff.
-REFERENCES_NAV = "components/references_nav.html"
+REFERENCES_TABS = "components/references_tabs.html"
 
 
 class ReferenceSection(ScreenMixin):
     """Shared by every screen of the "Reference data" section."""
 
     section_key = "references"
-    nav_template = REFERENCES_NAV
+    section_tabs = REFERENCES_TABS
 
 
 class ReferenceListView(ReferenceSection, ArchivableListView):

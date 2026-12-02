@@ -1,6 +1,6 @@
 # Как устроен код и чего нельзя ломать
 
-Краткая выжимка для агента. Подробности — в `README.md` проекта (раздел «Устройство») и в docstring'ах модулей.
+Краткая выжимка для агента. Подробности — в `README.md` проекта (раздел «Устройство») и в docstring'ах модулей. Внешний вид страниц — **`DESIGN.md`** в корне (классы, цвета, рецепты страниц); новую страницу собирают по нему.
 
 ## Стек и окружение
 - Django 5.2, PostgreSQL 16, Docker Compose (`db` + `web`, порт `127.0.0.1:8000`), uv, ruff, pytest-django.
@@ -18,6 +18,8 @@
 core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  <-  schedule
                                                                        groups  <-  attendance  <-  billing
 ```
+- **Меню приложения** — одно, слева (`templates/components/app_nav.html`, на телефоне — за кнопкой «Меню»). Приложение добавляет пункты в `AppConfig.ready()` через `ui.navigation.register_header_link(HeaderLink(...))`: `group` (`HOME`, `STUDY`, `PEOPLE`, `MONEY`, `ADMIN`), `roles` экрана, у подстраниц — `nav_key`. Текущий пункт отмечается по `section_key` + `nav_key` экрана. Боковых меню у разделов нет; несколько списков одного пункта — вкладки `section_tabs` (как у справочников).
+- **Главная страница** (`apps/dashboard`) собирается из того, что регистрируют приложения через `ui.home`: `register_home_stat(HomeStat(...))` — число со ссылкой, `register_home_panel(HomePanel(...))` — блок со своим шаблоном; у каждого `roles`. Главная не импортирует разделы.
 - Нижний слой не импортирует верхний. `students` не знает про `groups`: связь — через точки расширения, которые `groups` заполняет в `AppConfig.ready()` (`students.policy.register_teacher_student_scope`, `ui.card_regions.register_card_region`, `ui.navigation.register_header_link`).
 - `apps/schedule` — только представление; его никто не импортирует.
 - Новые шаги: посещаемость/деньги/договоры зависят от `groups`, но `groups` не должен зависеть от них. Нужен блок на карточке группы или ученика — через `register_card_region`.

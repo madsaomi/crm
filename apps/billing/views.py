@@ -671,7 +671,6 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
     the «Archived» badge (the shared row badge).
     """
 
-    nav_template = "billing/nav.html"
     nav_key = "debtors"
     export_url_name = "billing:debtor_export"
     export_section = "billing.debtors"
@@ -725,7 +724,6 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
 class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
     model = Payment
     list_url_name = "billing:payment_list"
-    nav_template = "billing/nav.html"
     nav_key = "payments"
     export_url_name = "billing:payment_export"
     select_related = ("student", "received_by")

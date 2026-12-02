@@ -13,25 +13,44 @@ class BillingConfig(AppConfig):
         from apps.groups.models import Enrollment, Group
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
-        from apps.ui.navigation import HeaderLink, register_header_link
+        from apps.ui.home import HomeStat, register_home_stat
+        from apps.ui.navigation import MONEY, HeaderLink, register_header_link
 
         from .card_regions import (
             enrollment_billing_region,
             group_billing_region,
             student_billing_region,
         )
+        from .home import debts_stat
         from .policy import MONEY_ROLES
         from .realtime import register
 
         register()
+        register_home_stat(
+            HomeStat(key="debts", label=_("Debts"), roles=MONEY_ROLES, value=debts_stat, order=10)
+        )
         register_header_link(
             HeaderLink(
                 key="billing",
                 label=_("Debtors"),
                 url_name="billing:debtor_list",
                 roles=MONEY_ROLES,
-                order=40,
+                group=MONEY,
+                nav_key="debtors",
+                order=10,
                 icon="cash",
+            )
+        )
+        register_header_link(
+            HeaderLink(
+                key="billing",
+                label=_("Payments"),
+                url_name="billing:payment_list",
+                roles=MONEY_ROLES,
+                group=MONEY,
+                nav_key="payments",
+                order=20,
+                icon="receipt",
             )
         )
         register_card_region(

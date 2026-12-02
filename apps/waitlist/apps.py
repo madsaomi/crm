@@ -12,12 +12,24 @@ class WaitlistConfig(AppConfig):
         from apps.groups.events import register_enrollment_listener
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
-        from apps.ui.navigation import HeaderLink, register_header_link
+        from apps.ui.home import HomeStat, register_home_stat
+        from apps.ui.navigation import PEOPLE, HeaderLink, register_header_link
 
         from . import realtime
         from .card_regions import student_applications_region
+        from .home import active_applications_stat
         from .hooks import mark_application_enrolled
         from .views import ApplicationSection
+
+        register_home_stat(
+            HomeStat(
+                key="applications",
+                label=_("Applications in work"),
+                roles=ApplicationSection.read_roles,
+                value=active_applications_stat,
+                order=20,
+            )
+        )
 
         register_header_link(
             HeaderLink(
@@ -25,6 +37,7 @@ class WaitlistConfig(AppConfig):
                 label=_("Applications"),
                 url_name="waitlist:application_list",
                 roles=ApplicationSection.read_roles,
+                group=PEOPLE,
                 order=25,
                 icon="clipboard-list",
             )

@@ -120,19 +120,19 @@ class RestoreRequiredMixin(SectionAccessMixin, RoleRequiredMixin):
 
 
 class ScreenMixin:
-    """What every screen of a section shares: header section, sidebar, URL names.
+    """What every screen of a section shares: menu position, tabs, URL names.
 
     Each section defines one subclass (e.g. ``StudentSection``) that all its
-    views inherit. ``section_key`` names the header link marked as current
-    (see ``apps.ui.navigation``); ``nav_template`` / ``nav_key`` drive the
-    optional sidebar. ``url_prefix = "namespace:name"`` names the section's
-    screens (``<prefix>_list``, ``<prefix>_update``, ...; see
-    ``apps.ui.routing``); a section whose list is named otherwise sets
-    ``list_url_name`` instead.
+    views inherit. ``section_key`` and ``nav_key`` mark the current link of the
+    app menu (see ``apps.ui.navigation``); ``section_tabs`` (optional) names a
+    template of tabs shown above the page (reference data).
+    ``url_prefix = "namespace:name"`` names the section's screens
+    (``<prefix>_list``, ``<prefix>_update``, ...; see ``apps.ui.routing``); a
+    section whose list is named otherwise sets ``list_url_name`` instead.
     """
 
     section_key: str = ""
-    nav_template: str | None = None
+    section_tabs: str | None = None
     nav_key: str = ""
     url_prefix: str = ""
     list_url_name: str = ""
@@ -192,7 +192,7 @@ class ScreenMixin:
         context = super().get_context_data(**kwargs)
         context.update(
             section_key=self.section_key,
-            nav_template=self.nav_template,
+            section_tabs=self.section_tabs,
             nav_key=self.nav_key,
             list_url=self.get_list_url(),
         )

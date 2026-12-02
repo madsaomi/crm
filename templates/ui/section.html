@@ -1,12 +1,6 @@
 {% extends "base.html" %}
-{# Two-column section layout: sidebar (nav_template) + content. #}
+{# A section page: optional tabs (section_tabs, e.g. reference data) above the content. The menu itself is in base.html. #}
 {% block content %}
-<div class="flex flex-col gap-6 md:flex-row">
-  {% if nav_template %}
-    <aside class="md:w-56 md:shrink-0">{% include nav_template %}</aside>
-  {% endif %}
-  <div class="min-w-0 flex-1">
-    {% block section_content %}{% endblock %}
-  </div>
-</div>
+{% if section_tabs %}{% include section_tabs %}{% endif %}
+{% block section_content %}{% endblock %}
 {% endblock %}

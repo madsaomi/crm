@@ -30,8 +30,12 @@ const icons = [
   "door", // rooms
   "id-badge-2", // staff
   "layout-grid", // schedule grid
+  "history", // audit log
+  "home", // home page
+  "list-check", // catch-ups list
   "logout",
   "menu-2", // header sections on a phone
+  "receipt", // payments
   "rotate-clockwise", // catch-ups (retakes)
   "school", // product mark
   "stairs", // levels

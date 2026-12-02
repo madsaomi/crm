@@ -5,68 +5,65 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <header class="border-b border-line bg-surface" x-data="{ menuOpen: false }">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5">
-      <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 rounded-lg font-semibold">
+{% if user.is_authenticated and nav_sections %}
+  {# One menu for the whole CRM: a sidebar from 1024px; below that the same menu opens from «Меню». #}
+  <div class="min-h-screen lg:flex" x-data="{ menuOpen: false }">
+    <aside class="app-sidebar">
+      <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 px-5 pt-4 pb-1 font-semibold">
         <span class="logo-mark">{% icon "school" "size-5" %}</span>
         <span>{% translate "Learning Center CRM" %}</span>
       </a>
-      {% if header_links %}
-        {# On a phone the sections fold behind one button, so the page starts on the first screen. #}
-        <button type="button" class="btn btn-sm ml-auto md:hidden" @click="menuOpen = !menuOpen"
-                :aria-expanded="menuOpen.toString()" aria-expanded="false" aria-controls="header-sections">
+      {% include "components/app_nav.html" with nav_id="sidebar" %}
+    </aside>
+    <div class="min-w-0 flex-1">
+      <header class="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
+        <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 font-semibold">
+          <span class="logo-mark">{% icon "school" "size-5" %}</span>
+          <span>{% translate "Learning Center CRM" %}</span>
+        </a>
+        <button type="button" class="btn btn-sm ml-auto" @click="menuOpen = !menuOpen"
+                :aria-expanded="menuOpen.toString()" aria-expanded="false" aria-controls="app-menu">
           <span x-show="!menuOpen">{% icon "menu-2" %}</span><span x-show="menuOpen" x-cloak>{% icon "x" %}</span>{% translate "Menu" %}
         </button>
-        <nav id="header-sections" aria-label="{% translate 'Sections' %}" class="max-md:hidden max-md:w-full"
-             :class="{ 'max-md:hidden': !menuOpen }">
-          <ul class="flex flex-wrap items-center gap-1">
-            {% for link in header_links %}
-              <li>
-                <a href="{% url link.url_name %}"
-                   class="nav-link {% if link.key == section_key %}nav-link-current{% endif %}"
-                   {% if link.key == section_key %}aria-current="page"{% endif %}>{% icon link.icon %}{{ link.label }}</a>
-              </li>
-            {% endfor %}
-          </ul>
-        </nav>
-      {% endif %}
-      <div class="ml-auto flex items-center gap-3 text-sm">
-        <form action="{% url 'set_language' %}" method="post">
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <label for="language-select" class="sr-only">{% translate "Language" %}</label>
-          <select id="language-select" name="language" onchange="this.form.submit()" class="input input-sm">
-            {% get_available_languages as LANGUAGES %}
-            {% for code, name in LANGUAGES %}
-              <option value="{{ code }}" {% if code == LANGUAGE_CODE %}selected{% endif %}>{{ name }}</option>
-            {% endfor %}
-          </select>
-        </form>
-        {% if user.is_authenticated %}
-          <div class="flex items-center gap-2">
-            {% include "components/avatar.html" with person=user %}
-            <span class="block leading-tight max-sm:sr-only">
-              <span class="block font-medium">{{ user }}</span>
-              <span class="block text-xs text-muted">{{ user.get_role_display }}</span>
-            </span>
-          </div>
-          <form action="{% url 'logout' %}" method="post">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-sm">{% icon "logout" %}{% translate "Sign out" %}</button>
-          </form>
-        {% endif %}
+      </header>
+      <div id="app-menu" class="flex flex-col border-b border-line bg-surface lg:hidden" x-show="menuOpen" x-cloak>
+        {% include "components/app_nav.html" with nav_id="drawer" %}
       </div>
+{% else %}
+  {# Signed out (the sign-in page): the name and the language only. #}
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2.5">
+      <span class="flex items-center gap-2.5 font-semibold">
+        <span class="logo-mark">{% icon "school" "size-5" %}</span>
+        <span>{% translate "Learning Center CRM" %}</span>
+      </span>
+      <form action="{% url 'set_language' %}" method="post" class="ml-auto">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label for="language-select" class="sr-only">{% translate "Language" %}</label>
+        <select id="language-select" name="language" onchange="this.form.submit()" class="input input-sm">
+          {% get_available_languages as LANGUAGES %}
+          {% for code, name in LANGUAGES %}
+            <option value="{{ code }}" {% if code == LANGUAGE_CODE %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </form>
     </div>
   </header>
-  <main class="mx-auto max-w-7xl px-4 py-6">
+{% endif %}
+  <main class="mx-auto max-w-7xl px-4 py-6{% if user.is_authenticated and nav_sections %} lg:px-8{% endif %}">
     {% block content %}{% endblock %}
   </main>
+{% if user.is_authenticated and nav_sections %}
+    </div>
+  </div>
+{% endif %}
 </body>
 </html>

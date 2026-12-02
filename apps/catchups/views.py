@@ -62,7 +62,6 @@ class CatchUpSection(SectionAccessMixin, ScreenMixin):
 
     model = CatchUp
     section_key = "catchups"
-    nav_template = "catchups/nav.html"
     list_url_name = "catchups:catchup_list"
     read_roles = READ_ROLES
     write_roles = WRITE_ROLES

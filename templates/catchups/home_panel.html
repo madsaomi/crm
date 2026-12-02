@@ -1,0 +1,37 @@
+{% load i18n %}
+{# Home page panel registered by apps.catchups for supporters (and administrators): today's planned catch-ups, the user's own first, and the queue. Context: panel.today, panel.catchups, panel.queue_count, panel.queue_url, panel.list_url, panel.new_url. #}
+<section class="card mb-6" aria-labelledby="catchups-today-title">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
+    <h2 id="catchups-today-title" class="text-lg font-semibold">{% translate "Catch-ups today" %}</h2>
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ panel.queue_url }}" class="btn btn-sm">{% blocktranslate with count=panel.queue_count %}Absence queue: {{ count }}{% endblocktranslate %}</a>
+      <a href="{{ panel.new_url }}" class="btn btn-primary btn-sm">{% translate "Assign a catch-up" %}</a>
+    </div>
+  </div>
+  {% if panel.catchups %}
+    <div class="sheet-boxed mx-6 mb-6">
+      <table class="sheet">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Time" %}</th>
+            <th scope="col">{% translate "Student" %}</th>
+            <th scope="col">{% translate "Room" %}</th>
+            <th scope="col">{% translate "Supporter" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for catchup in panel.catchups %}
+            <tr>
+              <td class="whitespace-nowrap">{{ catchup.start_time|time:"H:i" }}</td>
+              <td><a href="{{ catchup.student.get_absolute_url }}#student-catchups" class="link">{{ catchup.student }}</a></td>
+              <td>{{ catchup.room.name }}</td>
+              <td>{{ catchup.supporter }}{% if catchup.supporter_id == user.pk %} <span class="badge ml-1">{% translate "you" %}</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="px-6 pb-6 text-sm text-muted">{% blocktranslate with url=panel.list_url %}No catch-ups planned for today. <a href="{{ url }}" class="link">All catch-ups</a>{% endblocktranslate %}</p>
+  {% endif %}
+</section>

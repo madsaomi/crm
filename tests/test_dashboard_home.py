@@ -283,15 +283,18 @@ def test_manager_without_groups_sees_an_empty_state(client, world):
 
 @pytest.mark.parametrize("user_key", ["teacher", "supporter"])
 def test_teacher_and_supporter_keep_the_plain_home_page_without_money(client, world, user_key):
+    """No «My groups» table and no money; a teacher sees only their own groups
+    (the lessons-today panel), a supporter none."""
     grp = world["group"]()
     world["charge"](world["enrol"](grp))
     client.force_login(world[user_key])
     response = client.get(reverse("dashboard:home"), {"all": "1"})
     content = response.content.decode()
     assert response.status_code == 200
-    assert 'class="sheet"' not in content
-    assert grp.name not in content
+    assert 'id="my-groups-title"' not in content
+    assert (grp.name in content) == (user_key == "teacher" and grp.teacher == world["teacher"])
     assert "Должники" not in content
+    assert "Долги" not in content
     assert "690" not in content
     assert my_groups_rows(world[user_key], today=TODAY, everyone=True) == []
 
@@ -415,7 +418,8 @@ def test_archived_lessons_do_not_open_the_month_S7b_02(world):
 
 
 def _h1(content):
-    return re.search(r"<h1[^>]*>\s*(.*?)\s*</h1>", content, re.S).group(1)
+    """The «My groups» / «All groups» title (an h2 under the greeting)."""
+    return re.search(r'<h2 id="my-groups-title"[^>]*>\s*(.*?)\s*</h2>', content, re.S).group(1)
 
 
 def test_title_switches_between_my_groups_and_all_groups_S7b_03(client, world):

@@ -8,7 +8,7 @@ class StudentsConfig(AppConfig):
 
     def ready(self) -> None:
         from apps.realtime.topics import record_access, register_topic_access
-        from apps.ui.navigation import HeaderLink, register_header_link
+        from apps.ui.navigation import PEOPLE, HeaderLink, register_header_link
 
         from .models import Student
         from .policy import visible_students
@@ -21,6 +21,7 @@ class StudentsConfig(AppConfig):
                 label=_("Students"),
                 url_name="students:student_list",
                 roles=StudentSection.read_roles,
+                group=PEOPLE,
                 order=10,
                 icon="users",
             )

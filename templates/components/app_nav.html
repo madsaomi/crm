@@ -1,0 +1,43 @@
+{% load i18n ui nav %}
+{# The app menu: groups of links (apps.ui.navigation), then the signed-in person, language and sign-out. Rendered twice by base.html — the desktop sidebar and the phone drawer — so ``nav_id`` keeps the ids apart. #}
+<nav aria-label="{% translate 'Sections' %}" class="flex-1 overflow-y-auto px-3 py-3">
+  {% for section in nav_sections %}
+    {% if section.group.label %}<p class="nav-heading">{{ section.group.label }}</p>{% endif %}
+    <ul class="space-y-0.5">
+      {% for link in section.links %}
+        {% is_current link as current %}
+        <li>
+          <a href="{% url link.url_name %}" class="nav-link {% if current %}nav-link-current{% endif %}"
+             {% if current %}aria-current="page"{% endif %}>{% icon link.icon %}{{ link.label }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</nav>
+<div class="space-y-3 border-t border-line px-4 py-3 text-sm">
+  <div class="flex items-center gap-2">
+    {% include "components/avatar.html" with person=user %}
+    <span class="min-w-0 leading-tight">
+      <span class="block truncate font-medium">{{ user }}</span>
+      <span class="block text-xs text-muted">{{ user.get_role_display }}</span>
+    </span>
+  </div>
+  <div class="flex items-center gap-2">
+    <form action="{% url 'set_language' %}" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <label for="{{ nav_id }}-language" class="sr-only">{% translate "Language" %}</label>
+      <select id="{{ nav_id }}-language" name="language" onchange="this.form.submit()" class="input input-sm">
+        {% get_available_languages as LANGUAGES %}
+        {% get_current_language as LANGUAGE_CODE %}
+        {% for code, name in LANGUAGES %}
+          <option value="{{ code }}" {% if code == LANGUAGE_CODE %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <form action="{% url 'logout' %}" method="post" class="ml-auto">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm">{% icon "logout" %}{% translate "Sign out" %}</button>
+    </form>
+  </div>
+</div>

@@ -22,7 +22,7 @@ from .views import (
 # What a section view must agree on with its list view.
 _SECTION_ATTRIBUTES = ("model", "url_prefix", "read_roles", "write_roles", "restore_roles")
 # Copied from the list view when a section class is synthesised (no ``section=``).
-_SCREEN_ATTRIBUTES = ("section_key", "nav_template", "nav_key", "list_url_name")
+_SCREEN_ATTRIBUTES = ("section_key", "section_tabs", "nav_key", "list_url_name")
 # Behaviour a list view may only change through an explicit section class.
 _ACCESS_METHODS = ("scope_queryset", "can_read", "can_write", "can_restore")
 
