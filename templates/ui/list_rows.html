@@ -20,7 +20,7 @@
           {% endfor %}
           {% if has_actions %}
             <td class="w-px whitespace-nowrap">
-              {% include "components/row_actions.html" with actions=row.actions %}
+              {% include "components/row_actions.html" with actions=row.actions record=row.object %}
             </td>
           {% endif %}
         </tr>

@@ -41,7 +41,7 @@ from apps.ui.views import (
     safe_next_url,
 )
 
-from . import services
+from . import realtime, services
 from .forms import ApplicationForm, TestScoreFormSet
 from .models import ACTIVE_STATUSES, Application, ApplicationStatus, TestScore
 from .policy import (
@@ -81,6 +81,7 @@ class ApplicationSection(SectionAccessMixin, ScreenMixin):
 
 
 class ApplicationListView(ApplicationSection, ArchivableListView):
+    live_fragments = {"live-list": "ui/list_rows.html"}
     select_related = ("student", "direction", "level", "branch", "enrollment")
     prefetch_related = ("scores", "student__contacts")
     search_fields = (
@@ -147,12 +148,22 @@ class ApplicationListView(ApplicationSection, ArchivableListView):
             return self.columns
         return tuple(column for column in self.columns if column is not LIST_PHONE)
 
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["realtime_list_topic"] = realtime.LIST_TOPIC
+        return context
+
 
 class ApplicationDetailView(ApplicationSection, CommentFeedMixin, ArchivableDetailView):
     """The card: details, test results, matching groups, comments, history."""
 
     template_name = "waitlist/application_detail.html"
     comment_roles = WAITLIST_WRITE_ROLES
+    show_record_presence = True
+    live_fragments = {
+        "application-details": "waitlist/application_details_fragment.html",
+        "application-matching": "waitlist/application_matching_fragment.html",
+    }
 
     def get_queryset(self) -> QuerySet:
         return (
@@ -180,14 +191,20 @@ class ApplicationDetailView(ApplicationSection, CommentFeedMixin, ArchivableDeta
         application = self.object
         user = self.request.user
         can_change = self.can_write(user)
-        show_matching = application.is_active and not application.is_archived
-        matches = matching_rows(application, can_change=can_change) if show_matching else []
+        target = self.live_target()
+        if target in (None, "application-matching"):
+            show_matching = application.is_active and not application.is_archived
+            context.update(
+                matching_topic=realtime.MATCHING_TOPIC,
+                show_matching=show_matching,
+                matches=matching_rows(application, can_change=can_change) if show_matching else [],
+                can_change=can_change,
+            )
+        if target == "application-matching":
+            return context
         show_contacts = can_see_phones(user)
         context.update(
             scores=list(application.scores.all()),
-            matches=matches,
-            show_matching=show_matching,
-            can_change=can_change,
             show_contacts=show_contacts,
             contacts=list(application.student.contacts.all()) if show_contacts else [],
             enrolled_group=(
@@ -263,6 +280,7 @@ class ApplicationCreateView(ApplicationSection, ApplicationFormMixin, WriteCreat
 
 class ApplicationUpdateView(ApplicationSection, ApplicationFormMixin, WriteUpdateView):
     form_class = ApplicationForm
+    show_record_presence = True
 
 
 class ApplicationArchiveView(ApplicationSection, ArchiveView):

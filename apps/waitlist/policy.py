@@ -8,7 +8,9 @@ administrators (SPEC §6.1). A teacher has no access to applications at all.
 
 Phone numbers of the student and their parents are shown only to who sees
 contacts (``students.policy.can_see_contacts``); the rule is asked, not
-copied.
+copied. With today's roles everyone who reads applications also sees
+contacts, so the «phones hidden» branch of the card is not reachable yet
+(S9-09); it stays so that narrowing either rule later cannot leak phones.
 """
 
 from __future__ import annotations

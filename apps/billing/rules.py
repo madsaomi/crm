@@ -11,7 +11,7 @@ under its locks, ``tables`` to show what a charge would be.
   start can make that month the first one, and the next month still has
   lessons before the start (S7-OOD-10).
 * The first billing month is the earliest one with a billable lesson on or
-  after the start (``attendance.billing.first_billing_months``). There a new
+  after the start (``attendance.billing.start_billings``). There a new
   student whose first lesson is billable has the trial free
   (``trial_applies``) — once: not when another charge of the student already
   has it, whatever the order the months were charged in (S7-CA-09).

@@ -31,12 +31,14 @@ const icons = [
   "id-badge-2", // staff
   "layout-grid", // schedule grid
   "logout",
+  "menu-2", // header sections on a phone
   "rotate-clockwise", // catch-ups (retakes)
   "school", // product mark
   "stairs", // levels
   "trash", // archived records
   "users", // students
   "users-group", // groups
+  "x", // close the header menu on a phone
 ];
 
 // The tag sets size, class and aria attributes itself, so the copies keep only

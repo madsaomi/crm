@@ -58,6 +58,7 @@ from apps.realtime.publish import notify_changes
 from apps.realtime.topics import topic_for, topic_for_record
 from apps.students.models import Student
 
+from .events import enrollment_topics
 from .models import Enrollment, EnrollmentStatus, Group, RoomBooking
 from .occupancy import moves_into_the_past
 from .seats import count_enrolled
@@ -376,6 +377,7 @@ def _enrollment_changed(enrollment: Enrollment, *, by: Actor, student: bool = Tr
     ]
     if student:
         topics.append(topic_for_record(Student._meta.label_lower, enrollment.student_id))
+    topics.extend(topic for _, topic in enrollment_topics.send(sender=Enrollment))
     notify_changes(topics, by=by, kind="enrollment")
 
 

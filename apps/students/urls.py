@@ -23,6 +23,7 @@ urlpatterns = [
         create_view=views.StudentCreateView,
         update_view=views.StudentUpdateView,
         detail_view=views.StudentDetailView,
+        archive_view=views.StudentArchiveView,
     ),
     *comment_urls("students", host_view=views.StudentDetailView),
 ]

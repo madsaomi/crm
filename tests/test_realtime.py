@@ -20,18 +20,21 @@ from apps.billing import services as billing
 from apps.billing.models import Discount, DiscountKind, Payment, PaymentMethod
 from apps.billing.realtime import debtors_topic, money_topic
 from apps.catalog.models import Branch
+from apps.catchups import realtime as catchup_realtime
 from apps.core.versions import VERSION_FIELD
 from apps.groups.models import Group
 from apps.realtime import presence, publish
 from apps.realtime.topics import topic_for
 from apps.students.models import Contact, ContactKind
+from apps.waitlist import realtime as waitlist_realtime
 from config.asgi import application
 
-from . import test_billing
+from . import test_billing, test_waitlist
 from .test_billing import SEPTEMBER
 from .test_students import STUDENT_FIELDS, management
 
 billing_world = test_billing.world
+waitlist_world = test_waitlist.world
 
 
 def signed_in(user):
@@ -87,6 +90,30 @@ def test_subscription_uses_sessions_origin_and_page_scope(billing_world):
             connected,
         ):
             assert not connected
+
+    async_to_sync(scenario)()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_waitlist_and_catchup_subscriptions_use_read_roles(waitlist_world):
+    world = waitlist_world
+    application = world["application"]()
+    readers = [signed_in(world[role]) for role in ("admin", "manager", "supporter")]
+    teacher = signed_in(world["teacher"])
+    topics = (
+        topic_for(application),
+        waitlist_realtime.LIST_TOPIC,
+        waitlist_realtime.MATCHING_TOPIC,
+        catchup_realtime.LIST_TOPIC,
+        catchup_realtime.QUEUE_TOPIC,
+        catchup_realtime.student_topic(application.student_id),
+    )
+
+    async def scenario():
+        for topic in topics:
+            for client in (*readers, teacher, None):
+                async with socket(topic, client=client) as (_, connected):
+                    assert connected == (client in readers)
 
     async_to_sync(scenario)()
 

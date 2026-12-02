@@ -3340,3 +3340,21 @@ msgstr "Дата расторжения"
 #: templates/contracts/detail.html
 msgid "Reason for cancelling"
 msgstr "Причина отмены"
+
+msgid "the student still studies in %(groups)s. Record leaving or a transfer first."
+msgstr "ученик ещё учится в группе %(groups)s. Сначала оформите уход или перевод."
+
+#: apps/catchups/timetable.py
+msgid "Occupied"
+msgstr "Занято"
+
+#: apps/catchups/timetable.py
+#, python-format
+msgid "Catch-up: %(student)s"
+msgstr "Отработка: %(student)s"
+
+msgid "Menu"
+msgstr "Меню"
+
+msgid "Catch-up without an absence"
+msgstr "Отработка без пропуска"

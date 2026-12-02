@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from django.dispatch import Signal
 from django.http import HttpRequest
 
 from .models import Enrollment
@@ -24,6 +25,8 @@ from .models import Enrollment
 EnrollmentListener = Callable[[HttpRequest, Enrollment], None]
 
 _listeners: list[EnrollmentListener] = []
+# Receivers return an additional invalidation topic for the enrollment's batch.
+enrollment_topics = Signal()
 
 
 def register_enrollment_listener(listener: EnrollmentListener) -> None:

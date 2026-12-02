@@ -18,6 +18,7 @@ from .policy import (
     can_see_catchups,
     history_withheld_fields,
 )
+from .realtime import student_topic
 from .tables import actions_for
 
 
@@ -46,6 +47,7 @@ def student_catchups_region(student: Student, user: AbstractBaseUser) -> RegionC
             "can_change": can_change,
             "create_url": links.create_url(student.pk) if can_change else None,
             "next": student.get_absolute_url(),
+            "topic": student_topic(student.pk),
         },
         history_records=catchups,
         withheld_fields=history_withheld_fields(user),

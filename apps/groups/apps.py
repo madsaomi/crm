@@ -10,13 +10,19 @@ class GroupsConfig(AppConfig):
         # The students app must not import this one, so groups plugs into it:
         # which students a teacher sees, and the «Groups» region of the card.
         from apps.realtime.topics import record_access, register_topic_access
+        from apps.students.archiving import register_archive_guard
         from apps.students.models import Student
         from apps.students.policy import register_teacher_student_scope
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.navigation import HeaderLink, register_header_link
 
         from .models import Enrollment, Group
-        from .policy import teacher_students, visible_enrollments, visible_groups
+        from .policy import (
+            refuse_archiving_enrolled_student,
+            teacher_students,
+            visible_enrollments,
+            visible_groups,
+        )
         from .student_card import student_groups_region
         from .views import GroupSection
 
@@ -35,6 +41,7 @@ class GroupsConfig(AppConfig):
             )
         )
         register_teacher_student_scope(teacher_students)
+        register_archive_guard(refuse_archiving_enrolled_student)
         register_card_region(
             CardRegion(
                 key="groups",

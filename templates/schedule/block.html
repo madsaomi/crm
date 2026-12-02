@@ -1,7 +1,9 @@
 {% load i18n %}
-{# One block of the schedule grid. Param: block — a GroupBlock or a BookingBlock. Never a price or students. #}
+{# One block of the schedule grid. Registered sources can supply a template. #}
 {# Colour: .tint-booking for a booking, .tint-<block.tint> (by direction) for a group; the text takes the tint's own dark ink. #}
-{% if block.kind == "booking" %}
+{% if block.template_name %}
+  {% include block.template_name with block=block only %}
+{% elif block.kind == "booking" %}
   <div class="grid-block tint-booking">
     <a href="{{ block.url }}" class="link">{% blocktranslate with reason=block.reason %}Booking: {{ reason }}{% endblocktranslate %}</a>
     <div>{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>

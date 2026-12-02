@@ -23,7 +23,8 @@
               {% if row.enrollment.left_reason %}<div class="text-sm text-muted">{{ row.enrollment.left_reason }}</div>{% endif %}
             </td>
             {% if table.has_actions %}
-              <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
+              {# The buttons stack when the card column is narrow, so the table fits instead of scrolling sideways. #}
+              <td class="w-px [&>div]:flex-wrap">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
             {% endif %}
           </tr>
         {% endfor %}

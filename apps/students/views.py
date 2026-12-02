@@ -22,6 +22,7 @@ from apps.ui.listing import Column, ListFilter
 from apps.ui.views import (
     ArchivableDetailView,
     ArchivableListView,
+    ArchiveView,
     InlineFormsetMixin,
     ScreenMixin,
     SectionAccessMixin,
@@ -29,6 +30,7 @@ from apps.ui.views import (
     WriteUpdateView,
 )
 
+from .archiving import archive_student
 from .forms import ContactFormSet
 from .models import MAX_GRADE, Contact, OccupationType, Student
 from .policy import can_see_contacts, visible_students
@@ -160,3 +162,10 @@ class StudentUpdateView(StudentSection, StudentFormMixin, WriteUpdateView):
 
     def get_cancel_url(self) -> str:
         return self.object.get_absolute_url()
+
+
+class StudentArchiveView(StudentSection, ArchiveView):
+    """Archived only when no other app refuses (an active enrollment: leave first)."""
+
+    def archive_record(self, obj: Student) -> bool:
+        return archive_student(obj, by=self.request.user)

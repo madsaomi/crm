@@ -4,10 +4,11 @@ and query counts.
 """
 
 import datetime
+from unittest.mock import AsyncMock
 
 import pytest
-from django.core.exceptions import ValidationError
-from django.db import connection
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -19,9 +20,12 @@ from apps.catalog.models import Branch, Direction, Level, Room
 from apps.catchups import queue, services
 from apps.catchups.card_regions import student_catchups_region
 from apps.catchups.models import CatchUp, CatchUpStatus
+from apps.catchups.realtime import LIST_TOPIC, QUEUE_TOPIC, student_topic
+from apps.core.versions import record_version
 from apps.groups.models import Group, RoomBooking
 from apps.groups.services import enroll, leave, save_booking, save_group
 from apps.groups.weekdays import MWF
+from apps.realtime import publish
 from apps.students.models import Contact, ContactKind, Student
 
 pytestmark = pytest.mark.django_db
@@ -52,12 +56,17 @@ def url(name: str, pk: int | None = None) -> str:
 
 
 def _next_mwf(day: D) -> D:
+    """The first Mon/Wed/Fri strictly after ``day`` (today itself is neither
+    past nor fully future, so tests never land on it)."""
+    day += datetime.timedelta(days=1)
     while day.weekday() not in (0, 2, 4):
         day += datetime.timedelta(days=1)
     return day
 
 
 def _prev_mwf(day: D) -> D:
+    """The last Mon/Wed/Fri strictly before ``day``."""
+    day -= datetime.timedelta(days=1)
     while day.weekday() not in (0, 2, 4):
         day -= datetime.timedelta(days=1)
     return day
@@ -454,7 +463,8 @@ def test_supporter_can_write(world, client):
     mark = make_absence(world)
     catchup = schedule(world, missed=[mark])
     client.force_login(world["supporter"])
-    assert client.post(url("done", catchup.pk)).status_code == 302
+    response = client.post(url("done", catchup.pk), {"record_version": record_version(catchup)})
+    assert response.status_code == 302
     assert CatchUp.objects.get(pk=catchup.pk).status == CatchUpStatus.DONE
 
 
@@ -634,10 +644,11 @@ def test_update_catchup_ignores_itself(world):
 def test_update_catchup_edit_screen_for_planned_only(world, client):
     catchup = schedule(world)
     client.force_login(world["supporter"])
-    assert client.get(reverse("catchups:catchup_update", args=[catchup.pk])).status_code == 200
-    services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["supporter"])
+    path = reverse("catchups:catchup_update", args=[catchup.pk])
+    form = client.get(path).context["form"]
+    services.mark_catchup(catchup, status=CatchUpStatus.DONE, by=world["other_supporter"])
     response = client.post(
-        reverse("catchups:catchup_update", args=[catchup.pk]),
+        path,
         {
             "date": "2026-12-07",
             "start_time": "16:00",
@@ -646,11 +657,133 @@ def test_update_catchup_edit_screen_for_planned_only(world, client):
             "supporter": world["supporter"].pk,
             "reason": "",
             "note": "",
+            "record_version": form.initial["record_version"],
         },
     )
     assert response.status_code == 200  # re-rendered with the refusal
+    assert response.context["form"].has_error(NON_FIELD_ERRORS, "stale_record")
+    assert str(world["other_supporter"]) in str(response.context["form"].non_field_errors())
     catchup.refresh_from_db()
     assert catchup.status == CatchUpStatus.DONE
+
+
+@pytest.mark.parametrize("action", ["done", "no_show"])
+def test_result_form_rejects_stale_slot(world, client, action):
+    catchup = schedule(world)
+    current = record_version(catchup)
+    client.force_login(world["supporter"])
+    for path in (url("list"), world["student"].get_absolute_url()):
+        assert f'name="record_version" value="{current}"' in client.get(path).content.decode()
+
+    moved = services.update_catchup(
+        catchup,
+        date=catchup.date,
+        start_time=T(16, 0),
+        duration_minutes=60,
+        room=world["room"],
+        supporter=world["supporter"],
+        reason=catchup.reason,
+        by=world["other_supporter"],
+    )
+    response = client.post(url(action, catchup.pk), {"record_version": current}, follow=True)
+    assert any(str(world["other_supporter"]) in str(msg) for msg in response.context["messages"])
+    catchup.refresh_from_db()
+    assert catchup.status == CatchUpStatus.PLANNED
+    assert record_version(catchup) == record_version(moved)
+
+
+def test_live_catchup_fragments(world, client):
+    student = world["student"]
+    client.force_login(world["supporter"])
+
+    def fragment(path, target):
+        response = client.get(
+            path, headers={"HX-Request": "true", "HX-Target": target, "X-CRM-Live": "1"}
+        )
+        assert response.status_code == 200
+        assert response["Cache-Control"] == "private, no-store"
+        return response.content.decode()
+
+    queue_path = url("queue") + f"?branch={world['branch'].pk}"
+    mark = make_absence(world, status=AttendanceStatus.EXCUSED)
+    assert student.full_name in fragment(queue_path, "catchup-queue")
+    catchup = schedule(world, student=student, missed=[mark])
+    assert student.full_name not in fragment(queue_path, "catchup-queue")
+    assert student.full_name in fragment(url("list"), "live-list")
+    assert record_version(catchup) in fragment(student.get_absolute_url(), "student-catchups")
+
+
+@pytest.mark.parametrize("mode,layout", [("day", "rooms"), ("set", "times")])
+def test_schedule_shows_planned_catchups_and_hides_student_from_teacher(
+    world, client, mode, layout
+):
+    monday = D(2026, 9, 7)
+    catchup = schedule(world, date=monday)
+    tuesday = schedule(world, date=monday + datetime.timedelta(days=1), student=world["behind"])
+    archived = schedule(world, date=monday, start_time=T(16, 0))
+    done = schedule(world, date=monday, start_time=T(17, 0))
+    services.archive_catchup(archived, by=world["admin"])
+    services.mark_catchup(done, status=CatchUpStatus.DONE, by=world["supporter"])
+    day = monday if mode == "day" else tuesday.date
+    path = reverse("schedule:grid") + f"?date={day}&mode={mode}&days=mwf&layout={layout}"
+
+    client.force_login(world["manager"])
+    page = client.get(path)
+    student_url = f"{catchup.student.get_absolute_url()}#student-catchups"
+    assert f'href="{student_url}"' in page.content.decode()
+    assert "Отработка: Иванов Т." in page.content.decode()
+    assert "15:00–16:00" in page.content.decode()
+    assert page.content.decode().count('class="grid-block tint-catchup"') == 1
+
+    client.force_login(world["teacher"])
+    body = client.get(path).content.decode()
+    assert "Занято" in body
+    assert "Иванов" not in body
+    assert student_url not in body
+    assert 'class="grid-block tint-catchup"' in body
+
+
+def test_schedule_query_count_does_not_grow_with_catchups(world, client):
+    date = D(2026, 9, 7)
+    path = reverse("schedule:grid") + f"?date={date}&mode=day"
+    schedule(world, date=date)
+    client.force_login(world["manager"])
+    assert client.get(path).status_code == 200  # Initialize the saved layout in the session.
+    with CaptureQueriesContext(connection) as one:
+        assert client.get(path).status_code == 200
+    for hour in range(16, 20):
+        schedule(world, date=date, start_time=T(hour, 0))
+    with CaptureQueriesContext(connection) as several:
+        page = client.get(path)
+        assert page.content.decode().count('class="grid-block tint-catchup"') == 5
+    assert len(one) == len(several)
+
+
+def test_catchup_and_absence_publish_only_on_commit(
+    world, monkeypatch, django_capture_on_commit_callbacks
+):
+    send = AsyncMock()
+    monkeypatch.setattr(publish.get_channel_layer(), "group_send", send)
+
+    def sent_topics():
+        return {call.args[0] for call in send.await_args_list}
+
+    with django_capture_on_commit_callbacks(execute=True):
+        mark = make_absence(world)
+        assert not send.called
+    assert {QUEUE_TOPIC, student_topic(world["student"].pk)} <= sent_topics()
+    send.reset_mock()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        with pytest.raises(ValueError), transaction.atomic():
+            schedule(world, student=world["student"], missed=[mark])
+            raise ValueError("rollback")
+    assert not send.called
+
+    with django_capture_on_commit_callbacks(execute=True):
+        catchup = schedule(world, student=world["student"], missed=[mark])
+        assert not send.called
+    assert sent_topics() == {LIST_TOPIC, QUEUE_TOPIC, student_topic(catchup.student_id)}
 
 
 # --- S10-05: groups and bookings refuse future catch-ups -----------------------
@@ -1017,3 +1150,15 @@ def test_cancelling_done_publishes_the_sheet_change(world, monkeypatch):
     )
     catchup_services.cancel_catchup(catchup, reason="отменили", by=world["supporter"])
     assert calls == [world["group"].pk]
+
+
+def test_queue_offers_a_catchup_without_absence_to_writers_only(world, client):
+    """S10-12: a student falling behind has no absence to tick; the queue links
+    to the empty form, for those who may assign catch-ups."""
+    form_url = reverse("catchups:catchup_create")
+    client.force_login(world["supporter"])
+    page = client.get(url("queue"), HTTP_ACCEPT_LANGUAGE="ru").content.decode()
+    assert "Отработка без пропуска" in page
+    assert f'href="{form_url}?next=' in page
+    client.force_login(world["manager"])
+    assert "Отработка без пропуска" not in client.get(url("queue")).content.decode()

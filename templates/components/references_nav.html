@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n staff %}
 {# Sidebar of the "Reference data" section. Param: nav_key — the current item. #}
 <nav aria-label="{% translate 'Reference data' %}">
   <ul class="space-y-0.5">
@@ -12,7 +12,9 @@
     {% include "components/nav_item.html" with key="levels" icon="stairs" %}
     {% url 'catalog:textbook_list' as url %}{% translate "Textbooks" as label %}
     {% include "components/nav_item.html" with key="textbooks" icon="book" %}
+    {% if request.user|can_see_staff %}
     {% url 'staff:list' as url %}{% translate "Staff" as label %}
     {% include "components/nav_item.html" with key="staff" icon="id-badge-2" %}
+    {% endif %}
   </ul>
 </nav>

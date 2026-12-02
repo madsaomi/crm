@@ -15,7 +15,7 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
-from apps.attendance.billing import billable_lessons, first_billing_months, has_lessons
+from apps.attendance.billing import billable_lessons, has_lessons, start_billings
 from apps.core.money import format_sum
 from apps.groups.models import Enrollment, Group
 from apps.students.models import Student
@@ -118,7 +118,7 @@ def group_charges_table(
         .order_by("student__last_name", "student__first_name", "pk")
         if studies_in(enrollment, lessons)
     ]
-    starts = first_billing_months(group.pk, {e.start_date for e in enrollments}, up_to=month)
+    starts = start_billings(group.pk, {e.start_date for e in enrollments}, up_to=month)
     charges = {
         charge.enrollment_id: charge
         for charge in Charge.objects.filter(enrollment__in=enrollments, billing_month=month)
