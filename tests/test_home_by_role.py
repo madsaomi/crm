@@ -67,6 +67,7 @@ def test_stats_follow_the_roles(world):
     assert stat_labels(world["manager"]) == [
         "Просроченные задачи",
         "Долги",
+        "Прибыль за месяц",
         "Заявки в работе",
         "Пропуски без отработки",
     ]

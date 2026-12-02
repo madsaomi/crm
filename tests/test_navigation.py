@@ -83,6 +83,8 @@ def test_every_menu_link_opens_for_its_role(client, make_user):
     [
         ("billing:payment_list", "Оплаты"),
         ("billing:debtor_list", "Должники"),
+        ("expenses:expense_list", "Расходы"),
+        ("expenses:profit_report", "Прибыль"),
         ("schedule:booking_list", "Брони кабинетов"),
         ("catchups:catchup_list", "Отработки"),
         ("audit:trash", "Корзина"),

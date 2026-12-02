@@ -22,6 +22,7 @@ const icons = [
   "calendar-event", // room bookings
   "cash", // debtors
   "calendar-week", // schedule
+  "chart-bar",
   "chevron-left",
   "chevron-right",
   "clipboard-list", // applications (waitlist)
@@ -36,6 +37,7 @@ const icons = [
   "logout",
   "menu-2", // header sections on a phone
   "receipt", // payments
+  "receipt-2",
   "rotate-clockwise", // catch-ups (retakes)
   "school", // product mark
   "search", // quick search (Ctrl+K)

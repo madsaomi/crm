@@ -12,5 +12,6 @@ media/
 /.task12-tools/
 /.task14-tools/
 /.task18-tools/
+/.task20-tools/
 /backups/
 .env.prod

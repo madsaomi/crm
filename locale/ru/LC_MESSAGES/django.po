@@ -3933,3 +3933,94 @@ msgstr "Пока нет подходящей группы со свободны�
 #: templates/waitlist/student_applications_region.html:6
 msgid "New application"
 msgstr "Новая заявка"
+
+msgid "Rent"
+msgstr "Аренда"
+
+msgid "Salary"
+msgstr "Зарплата"
+
+msgid "Utilities"
+msgstr "Коммунальные"
+
+msgid "Advertising"
+msgstr "Реклама"
+
+msgid "Office supplies and materials"
+msgstr "Канцтовары и материалы"
+
+msgid "Equipment"
+msgstr "Оборудование"
+
+msgid "Taxes and fees"
+msgstr "Налоги и сборы"
+
+msgid "category"
+msgstr "категория"
+
+msgid "entered by"
+msgstr "кто внёс"
+
+msgid "expense"
+msgstr "расход"
+
+msgid "expenses"
+msgstr "расходы"
+
+msgid "Describe the other expense."
+msgstr "Укажите описание расхода в категории «Прочее»."
+
+msgid "Restore this expense before editing it."
+msgstr "Восстановите расход из архива перед редактированием."
+
+msgid "Whole center"
+msgstr "Весь центр"
+
+msgid "New expense"
+msgstr "Новый расход"
+
+msgid "No expenses for this month."
+msgstr "За этот месяц расходов нет."
+
+msgid "Category"
+msgstr "Категория"
+
+msgid "Entered by"
+msgstr "Кто внёс"
+
+msgid "Profit"
+msgstr "Прибыль"
+
+msgid "Expenses"
+msgstr "Расходы"
+
+msgid "Profit this month"
+msgstr "Прибыль за месяц"
+
+msgid "Total for the selected filters"
+msgstr "Итого по выбранным фильтрам"
+
+msgid "Expense details"
+msgstr "Сведения о расходе"
+
+msgid "Year"
+msgstr "Год"
+
+msgid "Expense branch"
+msgstr "Филиал расходов"
+
+msgid "Payments are recorded for the whole center. With a branch selected, profit is the center’s receipts minus only that branch’s expenses, not the branch’s profit."
+msgstr "Оплаты учитываются по всему центру. При выбранном филиале показаны поступления всего центра за вычетом расходов только этого филиала, а не прибыль филиала."
+
+msgid "Received (whole center)"
+msgstr "Поступило (весь центр)"
+
+msgid "by category"
+msgstr "по категориям"
+
+msgid "Year total"
+msgstr "Итого за год"
+
+msgctxt "expense category"
+msgid "Other"
+msgstr "Прочее"

@@ -34,7 +34,7 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 
 ## Сервисы и блокировки
 - Изменения, затрагивающие несколько записей или общие ресурсы, идут через `apps/<app>/services.py`: всё в `transaction.atomic`, нужные строки берутся `select_for_update()` **в одном порядке**:
-  `enrollment → student → contract → group → lesson → attendance → catchup → discount → charge → payment → booking → room → teacher → application → task`
+  `enrollment → student → contract → group → lesson → attendance → catchup → discount → charge → payment → booking → room → teacher → application → task → expense`
   (занятия и отметки — шаг 6, `apps/attendance/services.py`; скидки, начисления и оплаты — шаг 7,
   `apps/billing/services.py`; договоры — шаг 8, `apps/contracts/services.py`: ученик, затем договор;
   заявки — шаг 9, `apps/waitlist/services.py`: заявка блокируется последней, после зачисления,

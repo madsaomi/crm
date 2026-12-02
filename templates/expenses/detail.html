@@ -1,0 +1,14 @@
+{% extends "ui/detail.html" %}
+{% load i18n %}
+{% block card_main %}
+<section class="card card-padded space-y-4">
+  <h2 class="text-lg font-semibold">{% translate "Expense details" %}</h2>
+  <dl class="grid gap-3 text-sm">
+    <div><dt class="text-muted">{% translate "Category" %}</dt><dd>{{ object.get_category_display }}</dd></div>
+    <div><dt class="text-muted">{% translate "Branch" %}</dt><dd>{% if object.branch %}{{ object.branch }}{% else %}{% translate "Whole center" %}{% endif %}</dd></div>
+    <div><dt class="text-muted">{% translate "Payment method" %}</dt><dd>{{ object.get_method_display }}</dd></div>
+    <div><dt class="text-muted">{% translate "Entered by" %}</dt><dd>{{ object.paid_by }}</dd></div>
+    {% if object.description %}<div><dt class="text-muted">{% translate "Description" %}</dt><dd>{{ object.description }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endblock %}

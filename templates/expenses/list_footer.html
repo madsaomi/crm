@@ -1,0 +1,8 @@
+{% load i18n %}
+<tfoot>
+  <tr class="font-semibold">
+    <th scope="row" class="text-left" colspan="6">{% translate "Total for the selected filters" %}</th>
+    <td class="tabular-nums">{{ expense_total }}</td>
+    {% if has_actions %}<td></td>{% endif %}
+  </tr>
+</tfoot>
