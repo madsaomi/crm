@@ -11,6 +11,7 @@
   <script src="{% static 'js/realtime.js' %}" defer></script>
   <script src="{% static 'js/search.js' %}" defer></script>
   <script src="{% static 'js/board.js' %}" defer></script>
+  <script src="{% static 'js/modal.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -74,6 +75,13 @@
 {% if user.is_authenticated and nav_sections %}
     </div>
   </div>
+{% endif %}
+{% if user.is_authenticated %}
+  {# Short forms open here (links marked data-modal; static/js/modal.js, apps/ui/modal.py). #}
+  <dialog id="modal" class="modal" aria-labelledby="modal-title">
+    <button type="button" class="btn btn-sm btn-icon btn-ghost modal-close" data-modal-close aria-label="{% translate "Close" %}">{% icon "x" %}</button>
+    <div id="modal-body"></div>
+  </dialog>
 {% endif %}
 </body>
 </html>

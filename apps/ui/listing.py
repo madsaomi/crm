@@ -157,6 +157,7 @@ class RowAction:
     style: str = "btn"
     confirm: Label | None = None
     versioned: bool = False  # POST the displayed record's version with the action.
+    modal: bool = False  # A GET form that opens in the modal window (apps/ui/modal.py).
     requires: Access = Access.WRITE
     visible: Callable[[Model, AbstractBaseUser], bool] = _always
 

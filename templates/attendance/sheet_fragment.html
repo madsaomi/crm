@@ -23,7 +23,7 @@
                       <div id="lesson-{{ lesson.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="lesson-{{ lesson.pk }}-trigger" class="menu font-normal">
                         {% for action in column.actions %}
                           {% if action.method == "get" %}
-                            <a role="menuitem" tabindex="-1" class="menu-item" href="{{ action.url }}?next={{ current_url|urlencode }}">{{ action.label }}</a>
+                            <a role="menuitem" tabindex="-1" class="menu-item" href="{{ action.url }}?next={{ current_url|urlencode }}" data-modal>{{ action.label }}</a>
                           {% else %}
                             <form method="post" action="{{ action.url }}">
                               {% csrf_token %}

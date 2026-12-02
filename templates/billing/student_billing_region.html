@@ -7,7 +7,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 id="student-billing-title" class="text-lg font-semibold">{% translate "Money" %}</h2>
     {% if region.can_change %}
-      <a href="{{ region.payment_url }}" class="btn btn-primary btn-sm">{% translate "Receive payment" %}</a>
+      <a href="{{ region.payment_url }}" class="btn btn-primary btn-sm" data-modal>{% translate "Receive payment" %}</a>
     {% endif %}
   </div>
   <p class="mt-3 text-sm">

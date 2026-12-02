@@ -12,7 +12,7 @@
         <button type="submit" class="{{ action.style }} btn-sm">{{ action.label }}</button>
       </form>
     {% else %}
-      <a href="{{ url }}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ action.style }} btn-sm">{{ action.label }}</a>
+      <a href="{{ url }}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ action.style }} btn-sm"{% if action.modal %} data-modal{% endif %}>{{ action.label }}</a>
     {% endif %}
   {% endfor %}
 </div>

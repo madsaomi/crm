@@ -31,7 +31,9 @@ Action = tuple[RowAction, str]
 
 
 # ``components/row_actions.html`` adds ``?next=`` to links and posts ``next``.
-RECALCULATE = RowAction(label=_("Recalculate"), url_for=lambda c: links.recalculate_url(c.pk))
+RECALCULATE = RowAction(
+    label=_("Recalculate"), url_for=lambda c: links.recalculate_url(c.pk), modal=True
+)
 
 
 def _recalculate(charge: Charge) -> Action:
@@ -49,6 +51,7 @@ def _discount_actions(enrollment: Enrollment, has_discount: bool) -> list[Action
     edit = RowAction(
         label=_("Change discount") if has_discount else _("Give discount"),
         url_for=lambda e: links.discount_url(e.pk),
+        modal=True,
     )
     actions = [(edit, edit.url(enrollment))]
     if has_discount:
@@ -65,7 +68,8 @@ def _discount_actions(enrollment: Enrollment, has_discount: bool) -> list[Action
 
 def _cancel(url: str) -> Action:
     label = pgettext_lazy("money row action", "Cancel")
-    return RowAction(label=label, url_for=lambda _row: url, style="btn btn-danger"), url
+    action = RowAction(label=label, url_for=lambda _row: url, style="btn btn-danger", modal=True)
+    return action, url
 
 
 def _restore(url: str) -> Action:
