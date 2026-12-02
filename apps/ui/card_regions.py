@@ -43,6 +43,7 @@ class CardRegion:
     build: Callable[[Model, Any], RegionContent | None]
     order: int = 100
     fragment_id: str = ""
+    full_width: bool = False
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class RenderedRegion:
     template_name: str
     content: RegionContent
     fragment_id: str = ""
+    full_width: bool = False
 
 
 _registry: dict[tuple[type[Model], str], CardRegion] = {}
@@ -74,5 +76,9 @@ def card_regions_for(
             continue
         content = region.build(record, user)
         if content is not None:
-            rendered.append(RenderedRegion(region.template_name, content, region.fragment_id))
+            rendered.append(
+                RenderedRegion(
+                    region.template_name, content, region.fragment_id, region.full_width
+                )
+            )
     return rendered
