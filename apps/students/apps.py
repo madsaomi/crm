@@ -8,12 +8,14 @@ class StudentsConfig(AppConfig):
 
     def ready(self) -> None:
         from apps.realtime.topics import record_access, register_topic_access
+        from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.navigation import PEOPLE, HeaderLink, register_header_link
         from apps.ui.search import SearchProvider, register_search_provider
 
         from .models import Student
         from .policy import visible_students
         from .quick_search import search_students
+        from .timeline_sources import register_student_timeline, student_timeline_region
         from .views import StudentSection
 
         register_search_provider(
@@ -37,5 +39,17 @@ class StudentsConfig(AppConfig):
                 group=PEOPLE,
                 order=10,
                 icon="users",
+            )
+        )
+        register_student_timeline()
+        register_card_region(
+            CardRegion(
+                key="timeline",
+                model=Student,
+                template_name="students/timeline_region.html",
+                fragment_id="student-timeline",
+                build=student_timeline_region,
+                order=200,
+                full_width=True,
             )
         )

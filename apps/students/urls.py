@@ -15,6 +15,11 @@ urlpatterns = [
     path(
         "students/export/", views.StudentListView.as_view(export_xlsx=True), name="student_export"
     ),
+    path(
+        "students/<int:pk>/timeline/",
+        views.StudentTimelineView.as_view(),
+        name="student_timeline",
+    ),
     *archivable_urls(
         "students",
         list_view=views.StudentListView,

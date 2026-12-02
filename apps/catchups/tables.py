@@ -45,6 +45,7 @@ MARK_NO_SHOW = RowAction(
 CANCEL = RowAction(
     label=_("Cancel"),
     url_for=lambda c: links.cancel_url(c.pk),
+    modal=True,
     visible=lambda c, _u: not c.is_archived and c.status in _CANCELLABLE,
 )
 

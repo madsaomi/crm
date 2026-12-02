@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponseBadRequest
 from django.urls import reverse
 from django.utils.encoding import force_str
 from django.utils.formats import localize
@@ -11,9 +11,24 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from apps.accounts.roles import is_admin
 
+from .listing import BulkAction
 from .signals import list_exported
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+MAX_SELECTED_ROWS = 1000
+MAX_ROW_ID = 2**63 - 1
+
+
+def _parse_ids(raw):
+    if not raw or len(raw) > MAX_SELECTED_ROWS * 20 - 1:
+        return None
+    parts = raw.split(",")
+    if len(parts) > MAX_SELECTED_ROWS or any(
+        len(part) > 19 or not part.isascii() or not part.isdecimal() for part in parts
+    ):
+        return None
+    ids = {int(part) for part in parts}
+    return ids if min(ids) > 0 and max(ids) <= MAX_ROW_ID else None
 
 
 def _cell(value):
@@ -33,17 +48,31 @@ class ExcelExportMixin:
     def get(self, request, *args, **kwargs):
         if not self.export_xlsx:
             return super().get(request, *args, **kwargs)
+        return self.export_response(request, request.GET.get("ids"))
+
+    def post(self, request, *args, **kwargs):
+        if not self.export_xlsx:
+            return super().post(request, *args, **kwargs)
+        return self.export_response(request, request.POST.get("ids", ""))
+
+    def export_response(self, request, raw_ids):
         if not is_admin(request.user):
             raise PermissionDenied
         if request.method == "HEAD":
             return FileResponse(content_type=XLSX_TYPE)
+        selected_ids = None
+        if raw_ids is not None and (selected_ids := _parse_ids(raw_ids)) is None:
+            return HttpResponseBadRequest()
 
+        queryset = self.get_queryset()
+        if selected_ids is not None:
+            queryset = queryset.filter(pk__in=selected_ids)
         columns = self.get_columns()
         workbook = Workbook(write_only=True)
         sheet = workbook.create_sheet()
         sheet.append([_cell(column.label) for column in columns])
         row_count = 0
-        for record in self.get_queryset().iterator(chunk_size=1000):
+        for record in queryset.iterator(chunk_size=1000):
             sheet.append([_cell(column.render(record)) for column in columns])
             row_count += 1
         data = BytesIO()
@@ -85,10 +114,22 @@ class ExcelExportMixin:
             display.append({"label": _("Show archive"), "value": _("Yes")})
         return values, display
 
+    def get_export_url(self):
+        if not is_admin(self.request.user):
+            return None
+        query = self.request.GET.copy()
+        query.pop("page", None)
+        query.pop("ids", None)
+        url = reverse(self.export_url_name)
+        return f"{url}?{query.urlencode()}" if query else url
+
+    def get_bulk_actions(self):
+        actions = super().get_bulk_actions()
+        if url := self.get_export_url():
+            return (BulkAction(label=_("Export selected to Excel"), url=url), *actions)
+        return actions
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if is_admin(self.request.user):
-            query = context["querystring"]
-            url = reverse(self.export_url_name)
-            context["export_url"] = f"{url}?{query}" if query else url
+        context["export_url"] = self.get_export_url()
         return context

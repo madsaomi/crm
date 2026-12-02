@@ -4,6 +4,7 @@
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title|capfirst actions="ui/list_header_actions.html" %}
 {% include "components/messages.html" %}
+{% include "ui/saved_views.html" %}
 <nav class="mb-4 flex flex-wrap gap-1 border-b border-line pb-2" aria-label="{% translate 'Task period' %}">
   {% for key, label in tabs %}
     <a href="{% querystring tab=key page=None %}" class="tab {% if key == tab %}tab-current{% endif %} {% if key == 'overdue' %}text-danger{% endif %}" {% if key == tab %}aria-current="page"{% endif %}>{{ label }}</a>

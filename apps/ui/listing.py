@@ -1,4 +1,4 @@
-"""Declarative pieces a list screen is built from: columns, filters, row actions."""
+"""Declarative pieces a list screen is built from: columns, filters and actions."""
 
 from __future__ import annotations
 
@@ -136,6 +136,12 @@ class ListFilter:
 
 
 @dataclass(frozen=True, kw_only=True)
+class BulkAction:
+    label: Label
+    url: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class RowAction:
     """A per-row link (``method="get"``) or POST button (``method="post"``).
 
@@ -157,6 +163,7 @@ class RowAction:
     style: str = "btn"
     confirm: Label | None = None
     versioned: bool = False  # POST the displayed record's version with the action.
+    modal: bool = False  # A GET form that opens in the modal window (apps/ui/modal.py).
     requires: Access = Access.WRITE
     visible: Callable[[Model, AbstractBaseUser], bool] = _always
 

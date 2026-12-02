@@ -60,6 +60,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Records the logged-in user on every history row written during a request.
     "simple_history.middleware.HistoryRequestMiddleware",
+    # A redirect answering a form shown in the modal window becomes HX-Redirect.
+    "apps.ui.modal.ModalRedirectMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -76,6 +78,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.ui.context_processors.header_links",
+                "apps.ui.modal.modal",
             ],
         },
     },

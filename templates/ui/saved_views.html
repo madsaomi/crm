@@ -1,0 +1,31 @@
+{% load i18n l10n ui %}
+{% if saved_views %}
+<div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="{% translate 'Saved views' %}">
+  {% for view in saved_views.items %}
+    <div class="inline-flex items-center gap-1">
+      <a href="{{ view.url }}" class="btn btn-sm {% if view.active %}tab-current{% endif %}" {% if view.active %}aria-current="true"{% endif %}>{{ view.name }}{% if view.shared %} <span class="text-muted">· {% translate "For everyone" %}</span>{% endif %}</a>
+      {% if view.can_delete %}
+        <form method="post" action="{{ saved_views.action_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="saved_view_id" value="{{ view.id|unlocalize }}">
+          {% blocktranslate with name=view.name asvar remove_label %}Remove saved view: {{ name }}{% endblocktranslate %}
+          <button type="submit" name="saved_view_action" value="delete" class="btn btn-sm" aria-label="{{ remove_label }}" title="{{ remove_label }}">{% icon "x" "size-4" %}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+  <div x-data="popupMenu(false, true)" x-bind="root" @focusout="if (!$el.contains($event.relatedTarget)) close(false)">
+    <button type="button" id="save-view-trigger" class="btn btn-sm" x-ref="trigger" x-bind="trigger">{% translate "Save view" %}</button>
+    <form id="save-view-form" role="dialog" aria-labelledby="save-view-trigger" x-ref="menu" x-bind="menu" x-cloak class="menu px-3" method="post" action="{{ saved_views.action_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="saved_view_action" value="save">
+      <label class="field-label" for="saved-view-name">{% translate "View name" %}</label>
+      <input id="saved-view-name" name="name" class="input" maxlength="{{ saved_views.name_max_length|unlocalize }}" required data-popup-focus>
+      {% if saved_views.can_share %}
+        <label class="mt-2 flex items-center gap-2"><input type="checkbox" name="shared" value="1"> {% translate "For everyone" %}</label>
+      {% endif %}
+      <button type="submit" class="btn btn-primary btn-sm mt-2">{% translate "Save" %}</button>
+    </form>
+  </div>
+</div>
+{% endif %}

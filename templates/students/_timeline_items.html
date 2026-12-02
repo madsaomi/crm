@@ -1,0 +1,40 @@
+{% load i18n ui %}
+{% for day in region.days %}
+  <h3 class="mt-4 first:mt-0 text-xs font-semibold tracking-wide text-muted uppercase">{{ day.label }}</h3>
+  <ol class="mt-2 divide-y divide-line">
+    {% for event in day.events %}
+      <li class="flex items-start gap-3 py-3 text-sm">
+        <span class="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-hover text-ink-soft">
+          {% icon event.icon "size-4" %}
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="font-medium text-ink">
+            {% if event.url %}
+              <a href="{{ event.url }}" class="link">{{ event.title }}</a>
+            {% else %}
+              {{ event.title }}
+            {% endif %}
+          </p>
+          {% if event.details %}
+            <p class="mt-0.5 text-muted">{{ event.details }}</p>
+          {% endif %}
+          <p class="mt-0.5 text-xs text-muted tabular-nums">
+            <time datetime="{{ event.at|date:'c' }}">{{ event.at|date:"H:i" }}</time>{% if event.actor %} · {{ event.actor }}{% endif %}
+          </p>
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+{% endfor %}
+
+{% if region.has_more %}
+  <div id="timeline-more" class="mt-4">
+    <button
+      type="button"
+      class="btn btn-sm"
+      hx-get="{{ region.more_url }}"
+      hx-target="#timeline-more"
+      hx-swap="outerHTML"
+    >{% translate "Load more" %}</button>
+  </div>
+{% endif %}

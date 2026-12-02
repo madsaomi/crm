@@ -338,6 +338,23 @@
   .menu-item-danger {
     @apply text-danger;
   }
+  /* The modal window for short forms (apps/ui/modal.py, static/js/modal.js). */
+  .modal {
+    @apply m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-line bg-surface p-0 text-ink shadow-xl;
+    max-height: calc(100dvh - 2rem);
+  }
+  .modal::backdrop {
+    background: rgb(15 23 42 / 0.45);
+  }
+  .modal-close {
+    @apply absolute top-3 right-3;
+  }
+  .modal-content {
+    @apply max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 pr-12;
+  }
+  .modal-content h1 {
+    @apply text-lg;
+  }
   .menu-sep {
     @apply my-1 border-t border-line;
   }

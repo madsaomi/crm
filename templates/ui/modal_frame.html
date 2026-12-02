@@ -1,0 +1,4 @@
+{# The frame of a page shown in the modal window (apps/ui/modal.py): only the page's own content, without the app menu and header. ui/form.html extends it instead of ui/section.html when «modal» is set. #}
+<div class="modal-content">
+{% block section_content %}{% endblock %}
+</div>

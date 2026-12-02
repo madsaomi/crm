@@ -1,13 +1,13 @@
-{% extends "ui/section.html" %}
+{% extends modal|yesno:"ui/modal_frame.html,ui/section.html" %}
 {% load i18n %}
-{# Optional: submit_label (default «Save»), submit_style (default btn-primary; btn-danger for a destructive form), cancel_label (default «Cancel»). #}
+{# In the modal window (apps/ui/modal.py) the form posts back into the dialog and «Cancel» closes it. Optional: submit_label (default «Save»), submit_style (default btn-primary; btn-danger for a destructive form), cancel_label (default «Cancel»). #}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title %}
 {% include "ui/presence.html" %}
-<div class="card card-padded {% block form_width %}max-w-xl{% endblock %}">
+<div class="{% if modal %}modal-form{% else %}card card-padded {% block form_width %}max-w-xl{% endblock %}{% endif %}">
   {% block form_intro %}{% endblock %}
-  <form method="post"{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
+  <form method="post"{% if modal %} hx-post="{{ request.get_full_path }}" hx-target="#modal-body" hx-swap="innerHTML" hx-headers='{"X-CRM-Modal": "1"}'{% if form.is_multipart %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
     {% csrf_token %}
     {% for error in form.non_field_errors %}
       <p class="text-sm text-danger" role="alert">{{ error }}</p>
@@ -22,7 +22,11 @@
     {% block form_extra %}{% endblock %}
     <div class="flex gap-2">
       <button type="submit" class="btn {{ submit_style|default:'btn-primary' }}">{% if submit_label %}{{ submit_label }}{% else %}{% translate "Save" %}{% endif %}</button>
-      <a href="{{ cancel_url|default:list_url }}" class="btn">{% if cancel_label %}{{ cancel_label }}{% else %}{% translate "Cancel" %}{% endif %}</a>
+      {% if modal %}
+        <button type="button" class="btn" data-modal-close>{% if cancel_label %}{{ cancel_label }}{% else %}{% translate "Cancel" %}{% endif %}</button>
+      {% else %}
+        <a href="{{ cancel_url|default:list_url }}" class="btn">{% if cancel_label %}{{ cancel_label }}{% else %}{% translate "Cancel" %}{% endif %}</a>
+      {% endif %}
     </div>
   </form>
 </div>

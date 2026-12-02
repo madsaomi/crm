@@ -10,10 +10,15 @@ changes in the history, no search by phone.
 
 from __future__ import annotations
 
+import datetime
 from typing import Any
 
 from django.db.models import Model, Q, QuerySet
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.views import View
 
 from apps.accounts.roles import Role
 from apps.comments.host import CommentFeedMixin
@@ -35,6 +40,7 @@ from .forms import ContactFormSet
 from .models import MAX_GRADE, Contact, OccupationType, Student
 from .policy import can_see_contacts, visible_students
 from .search import student_search_condition
+from .timeline_sources import timeline_context
 
 LIST_CONTACTS = 2  # phones shown per row of the list
 
@@ -171,3 +177,30 @@ class StudentArchiveView(StudentSection, ArchiveView):
 
     def archive_record(self, obj: Student) -> bool:
         return archive_student(obj, by=self.request.user)
+
+
+class StudentTimelineView(StudentSection, View):
+    """HTMX endpoint for filtering and paginating a student's timeline."""
+
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        student = get_object_or_404(
+            self.scope_queryset(Student.all_objects.all(), request.user), pk=pk
+        )
+        kind = request.GET.get("kind", "").strip()
+        before_raw = request.GET.get("before", "").strip()
+        before: datetime.datetime | None = None
+        if before_raw:
+            try:
+                before = datetime.datetime.fromisoformat(before_raw)
+            except ValueError:
+                return HttpResponseBadRequest(headers={"HX-Reswap": "none"})
+            if timezone.is_naive(before):
+                before = timezone.make_aware(before, timezone.get_current_timezone())
+
+        region = timeline_context(student, request.user, kind=kind, before=before)
+        template = (
+            "students/_timeline_items.html"
+            if before is not None
+            else "students/_timeline_body.html"
+        )
+        return render(request, template, {"region": region})
