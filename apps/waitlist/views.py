@@ -78,9 +78,12 @@ class ApplicationSection(SectionAccessMixin, ScreenMixin):
     read_roles = WAITLIST_ROLES
     write_roles = WAITLIST_WRITE_ROLES
     restore_roles = RESTORE_ROLES
+    # The list and the board (task 21) are two tabs of the section.
+    section_tabs = "waitlist/tabs.html"
 
 
 class ApplicationListView(ApplicationSection, ArchivableListView):
+    nav_key = "list"
     live_fragments = {"live-list": "ui/list_rows.html"}
     select_related = ("student", "direction", "level", "branch", "enrollment")
     prefetch_related = ("scores", "student__contacts")

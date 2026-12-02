@@ -30,6 +30,7 @@ const icons = [
   "door", // rooms
   "id-badge-2", // staff
   "layout-grid", // schedule grid
+  "layout-kanban", // applications board
   "history", // audit log
   "home", // home page
   "list-check", // catch-ups list

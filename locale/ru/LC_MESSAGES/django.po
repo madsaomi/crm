@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: learning-center-crm 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 15:00+0500\n"
+"POT-Creation-Date: 2026-12-02 15:24+0500\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -268,7 +268,7 @@ msgstr "У группы уже есть занятие %(date)s."
 msgid "Marks removed: %(count)s."
 msgstr "Снято отметок: %(count)s."
 
-#: apps/attendance/views.py:104
+#: apps/attendance/views.py:104 apps/waitlist/board.py:205
 msgid "Move"
 msgstr "Перенести"
 
@@ -328,7 +328,8 @@ msgstr "Корзина"
 
 #: apps/audit/forms.py:13 apps/audit/forms.py:45 apps/tasks/views.py:90
 #: templates/catchups/queue.html:17 templates/catchups/queue.html:26
-#: templates/ui/list.html:20
+#: templates/ui/list.html:20 templates/waitlist/board.html:13
+#: templates/waitlist/board.html:22
 msgid "All"
 msgstr "Все"
 
@@ -476,7 +477,8 @@ msgstr "Оплаты"
 
 #: apps/billing/forms.py:30 apps/billing/forms.py:48 apps/billing/forms.py:71
 #: apps/catchups/forms.py:118 apps/contracts/forms.py:37
-#: apps/schedule/views.py:189 templates/schedule/booking_detail.html:13
+#: apps/schedule/views.py:189 apps/waitlist/board.py:148
+#: templates/schedule/booking_detail.html:13
 #: templates/waitlist/application_details_fragment.html:35
 msgid "Reason"
 msgstr "Причина"
@@ -528,7 +530,7 @@ msgstr "Укажите новую сумму."
 
 #: apps/billing/forms.py:96 apps/catchups/views.py:244
 #: apps/schedule/views.py:178 apps/schedule/views.py:183
-#: apps/waitlist/views.py:130
+#: apps/waitlist/views.py:133
 #: templates/attendance/student_attendance_region.html:22
 #: templates/billing/student_billing_region.html:98
 #: templates/catchups/student_catchups_region.html:31
@@ -952,10 +954,11 @@ msgstr "от %(sum)s"
 
 #: apps/billing/views.py:681 apps/catalog/views.py:43 apps/catalog/views.py:47
 #: apps/catchups/views.py:250 apps/groups/views.py:127
-#: apps/schedule/views.py:175 apps/staff/views.py:76 apps/waitlist/views.py:104
+#: apps/schedule/views.py:175 apps/staff/views.py:76 apps/waitlist/views.py:107
 #: templates/catchups/queue.html:15 templates/schedule/grid.html:16
 #: templates/waitlist/application_details_fragment.html:14
 #: templates/waitlist/application_matching_fragment.html:18
+#: templates/waitlist/board.html:20
 msgid "Branch"
 msgstr "Филиал"
 
@@ -979,7 +982,7 @@ msgstr "Долг"
 #: apps/billing/views.py:699 apps/billing/views.py:742
 #: apps/catchups/forms.py:39 apps/catchups/views.py:257
 #: apps/groups/enrollment_table.py:99 apps/groups/forms.py:167
-#: apps/waitlist/forms.py:48 apps/waitlist/views.py:116
+#: apps/waitlist/forms.py:48 apps/waitlist/views.py:119
 #: templates/attendance/sheet_fragment.html:10
 #: templates/billing/_charges_table.html:15
 #: templates/catchups/home_panel.html:17
@@ -1142,7 +1145,8 @@ msgid "No directions yet."
 msgstr "Пока нет направлений."
 
 #: apps/catalog/views.py:63 apps/catalog/views.py:76 apps/catalog/views.py:91
-#: apps/groups/views.py:130 apps/waitlist/views.py:102
+#: apps/groups/views.py:130 apps/waitlist/views.py:105
+#: templates/waitlist/board.html:11
 msgid "Direction"
 msgstr "Направление"
 
@@ -1233,7 +1237,7 @@ msgid "catch-ups"
 msgstr "отработки"
 
 #: apps/catchups/models.py:135 apps/catchups/services.py:330
-#: apps/waitlist/models.py:247 apps/waitlist/services.py:112
+#: apps/waitlist/models.py:247 apps/waitlist/services.py:115
 msgid "The enrollment belongs to another student."
 msgstr "Зачисление относится к другому ученику."
 
@@ -1392,7 +1396,7 @@ msgstr "Назначить отработку"
 
 #: apps/catchups/views.py:232 apps/catchups/views.py:262
 #: apps/groups/views.py:135 apps/groups/views.py:162 apps/staff/views.py:80
-#: apps/waitlist/views.py:97 apps/waitlist/views.py:125
+#: apps/waitlist/views.py:100 apps/waitlist/views.py:128
 #: templates/catchups/student_catchups_region.html:32
 #: templates/contracts/detail.html:7
 #: templates/contracts/student_contracts_region.html:26
@@ -2058,7 +2062,7 @@ msgstr "Бронь в архиве: сначала восстановите её
 msgid "A room cannot be booked for a past date."
 msgstr "Нельзя забронировать кабинет на прошедшую дату."
 
-#: apps/groups/services.py:358 apps/waitlist/services.py:61
+#: apps/groups/services.py:358 apps/waitlist/services.py:64
 msgid "The student is in the archive: restore them first."
 msgstr "Ученик в архиве: сначала восстановите его."
 
@@ -2754,7 +2758,7 @@ msgstr "Задача открыта снова."
 msgid "Interface"
 msgstr "Интерфейс"
 
-#: apps/ui/exports.py:76 templates/base.html:27 templates/base.html:39
+#: apps/ui/exports.py:76 templates/base.html:28 templates/base.html:40
 #: templates/components/quick_search.html:8 templates/ui/list.html:12
 msgid "Search"
 msgstr "Поиск"
@@ -2844,13 +2848,25 @@ msgid "“%(obj)s” restored."
 msgstr "«%(obj)s» восстановлено."
 
 #: apps/waitlist/apps.py:7 apps/waitlist/apps.py:29 apps/waitlist/apps.py:50
+#: apps/waitlist/board.py:119
 #: templates/waitlist/student_applications_region.html:5
+#: templates/waitlist/tabs.html:3
 msgid "Applications"
 msgstr "Заявки"
 
 #: apps/waitlist/apps.py:40
 msgid "Applications in work"
 msgstr "Заявки в работе"
+
+#: apps/waitlist/board.py:151 apps/waitlist/views.py:110
+#: templates/waitlist/application_details_fragment.html:39
+msgid "Contact after"
+msgstr "Связаться после"
+
+#: apps/waitlist/board.py:203
+#, python-format
+msgid "Move “%(application)s” to «%(status)s»"
+msgstr "Перенести «%(application)s» в «%(status)s»"
 
 #: apps/waitlist/forms.py:23
 #: templates/waitlist/application_details_fragment.html:24
@@ -3054,51 +3070,55 @@ msgstr "Назовите тест."
 msgid "The maximum cannot be less than the score."
 msgstr "Максимум не может быть меньше балла."
 
-#: apps/waitlist/services.py:54
+#: apps/waitlist/services.py:57
 msgid "The application no longer exists."
 msgstr "Такой заявки больше нет."
 
-#: apps/waitlist/services.py:66 apps/waitlist/services.py:110
+#: apps/waitlist/services.py:69 apps/waitlist/services.py:113
+#: apps/waitlist/services.py:170
 msgid "The application is in the archive: restore it first."
 msgstr "Заявка в архиве: сначала восстановите её."
 
-#: apps/waitlist/services.py:117
+#: apps/waitlist/services.py:120
 msgid "Only an application still being worked on can be enrolled."
 msgstr "Зачислить можно только заявку, с которой ещё работают."
 
-#: apps/waitlist/services.py:121
+#: apps/waitlist/services.py:124
 msgid "The group is in another direction than the application."
 msgstr "Группа относится к другому направлению, чем заявка."
+
+#: apps/waitlist/services.py:164
+msgid "An application cannot be moved there."
+msgstr "Заявку нельзя перенести в этот столбец."
+
+#: apps/waitlist/services.py:172
+msgid "An enrolled application cannot be moved."
+msgstr "Зачисленную заявку нельзя перенести."
 
 #: apps/waitlist/views.py:69
 msgid "Due today or earlier"
 msgstr "Срок сегодня или раньше"
 
-#: apps/waitlist/views.py:107
-#: templates/waitlist/application_details_fragment.html:39
-msgid "Contact after"
-msgstr "Связаться после"
-
-#: apps/waitlist/views.py:120
+#: apps/waitlist/views.py:123
 #: templates/waitlist/application_details_fragment.html:12
 #: templates/waitlist/student_applications_region.html:13
 msgid "Direction · level"
 msgstr "Направление · уровень"
 
 # --- Step 2: reference data, staff, shared UI ---
-#: apps/waitlist/views.py:121
+#: apps/waitlist/views.py:124
 #: templates/waitlist/student_applications_region.html:14
 msgid "Preferences"
 msgstr "Предпочтения"
 
-#: apps/waitlist/views.py:123
+#: apps/waitlist/views.py:126
 #: templates/waitlist/application_details_fragment.html:50
 #: templates/waitlist/application_form.html:19
 #: templates/waitlist/student_applications_region.html:15
 msgid "Test results"
 msgstr "Результаты теста"
 
-#: apps/waitlist/views.py:132
+#: apps/waitlist/views.py:135
 #: templates/waitlist/student_applications_region.html:34
 msgid "No applications yet."
 msgstr "Заявок пока нет."
@@ -3278,7 +3298,7 @@ msgstr "Строк: %(count)s"
 
 #: templates/audit/list.html:11 templates/catchups/queue.html:32
 #: templates/schedule/grid.html:34 templates/tasks/list.html:26
-#: templates/ui/list.html:33
+#: templates/ui/list.html:33 templates/waitlist/board.html:28
 msgid "Apply"
 msgstr "Применить"
 
@@ -3286,6 +3306,7 @@ msgstr "Применить"
 #: templates/catchups/queue.html:33 templates/groups/enroll_form.html:12
 #: templates/schedule/grid.html:35 templates/tasks/list.html:27
 #: templates/ui/list.html:34 templates/waitlist/application_form.html:12
+#: templates/waitlist/board.html:29
 msgid "Reset"
 msgstr "Сбросить"
 
@@ -3301,16 +3322,16 @@ msgstr "Назад"
 msgid "Next"
 msgstr "Далее"
 
-#: templates/base.html:7 templates/base.html:23 templates/base.html:36
-#: templates/base.html:54
+#: templates/base.html:7 templates/base.html:24 templates/base.html:37
+#: templates/base.html:55
 msgid "Learning Center CRM"
 msgstr "CRM учебного центра"
 
-#: templates/base.html:42
+#: templates/base.html:43
 msgid "Menu"
 msgstr "Меню"
 
-#: templates/base.html:59 templates/components/app_nav.html:29
+#: templates/base.html:60 templates/components/app_nav.html:29
 msgid "Language"
 msgstr "Язык"
 
@@ -3930,6 +3951,45 @@ msgstr "Подходит"
 msgid "No group with a free seat fits yet."
 msgstr "Пока нет подходящей группы со свободным местом."
 
+#: templates/waitlist/board.html:6
 #: templates/waitlist/student_applications_region.html:6
 msgid "New application"
 msgstr "Новая заявка"
+
+#: templates/waitlist/board.html:31
+msgid ""
+"Drag a card to another column, or use its «⋯» menu. A refusal or a "
+"postponement asks for the reason."
+msgstr "Перетащите карточку в другой столбец или выберите его в меню «⋯». Для отказа и переноса на потом система спросит причину."
+
+#: templates/waitlist/board_columns.html:12
+#, python-format
+msgid "Last %(days)s days"
+msgstr "За последние %(days)s дней"
+
+#: templates/waitlist/board_columns.html:22
+#, python-format
+msgid "Move %(name)s"
+msgstr "Перенести: %(name)s"
+
+#: templates/waitlist/board_columns.html:25
+#, python-format
+msgid "To «%(label)s»"
+msgstr "В «%(label)s»"
+
+#: templates/waitlist/board_columns.html:36
+#, python-format
+msgid "Call back %(date)s"
+msgstr "Перезвонить %(date)s"
+
+#: templates/waitlist/board_columns.html:41
+msgid "Empty"
+msgstr "Пусто"
+
+#: templates/waitlist/tabs.html:5
+msgid "List"
+msgstr "Список"
+
+#: templates/waitlist/tabs.html:7
+msgid "Board"
+msgstr "Доска"

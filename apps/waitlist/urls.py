@@ -2,10 +2,12 @@
 namespace (``/applications/``, ``/applications/<pk>/``, ``/applications/add/``).
 """
 
+from django.urls import path
+
 from apps.comments.urls import comment_urls
 from apps.ui.urls import archivable_urls
 
-from . import views
+from . import board, views
 from .forms import ApplicationForm
 
 app_name = "waitlist"
@@ -23,4 +25,13 @@ urlpatterns = [
         restore_view=views.ApplicationRestoreView,
     ),
     *comment_urls("applications", host_view=views.ApplicationDetailView),
+    path("applications/board/", board.ApplicationBoardView.as_view(), name="application_board"),
+    path(
+        "applications/<int:pk>/status/",
+        board.ApplicationStatusView.as_view(),
+        name="application_status",
+    ),
+    path(
+        "applications/<int:pk>/move/", board.ApplicationMoveView.as_view(), name="application_move"
+    ),
 ]
