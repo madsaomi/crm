@@ -4083,3 +4083,60 @@ msgstr "Итого за год"
 msgctxt "expense category"
 msgid "Other"
 msgstr "Прочее"
+
+msgid "Communication"
+msgstr "Общение"
+
+msgid "Changes"
+msgstr "Изменения"
+
+msgid "Yesterday"
+msgstr "Вчера"
+
+msgid "Payment %(amount)s"
+msgstr "Оплата %(amount)s"
+
+msgid "Charge %(amount)s for %(month)s"
+msgstr "Начисление %(amount)s за %(month)s"
+
+msgid "Discount: %(discount)s"
+msgstr "Скидка: %(discount)s"
+
+msgid "Catch-up: %(status)s"
+msgstr "Отработка: %(status)s"
+
+msgid "Left group %(group)s"
+msgstr "Ушёл из группы %(group)s"
+
+msgid "Transferred from %(group)s"
+msgstr "Переведён из группы %(group)s"
+
+msgid "Transferred to %(group)s"
+msgstr "Переведён в группу %(group)s"
+
+msgid "Enrolled in %(group)s"
+msgstr "Зачислен в группу %(group)s"
+
+msgid "Application: %(direction)s (%(status)s)"
+msgstr "Заявка: %(direction)s (%(status)s)"
+
+msgid "Contract %(number)s (%(status)s)"
+msgstr "Договор %(number)s (%(status)s)"
+
+msgid "Task: %(title)s (%(status)s)"
+msgstr "Задача: %(title)s (%(status)s)"
+
+msgid "Card changes"
+msgstr "Изменения карточки"
+
+msgid "No events yet."
+msgstr "Событий пока нет."
+
+msgid "Timeline"
+msgstr "Лента"
+
+msgid "Timeline filters"
+msgstr "Фильтры ленты"
+
+msgid "Load more"
+msgstr "Показать ещё"
