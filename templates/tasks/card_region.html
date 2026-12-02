@@ -1,0 +1,18 @@
+{% load i18n %}
+<section class="card card-padded" id="record-tasks" {% include "ui/live_attrs.html" with fragment="record-tasks" topic=region.topic %}>
+  {% include "ui/live_notice.html" %}
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-lg font-semibold">{% translate "Tasks" %}</h2>
+    {% if region.create_url %}<a class="btn btn-sm" href="{{ region.create_url }}">{% translate "New task" %}</a>{% endif %}
+  </div>
+  {% if region.tasks %}
+    <div class="sheet-boxed">
+      <table class="sheet">
+        <thead><tr><th scope="col">{% translate "Task" %}</th><th scope="col">{% translate "Assignee" %}</th><th scope="col">{% translate "Due" %}</th></tr></thead>
+        <tbody>{% for task in region.tasks %}
+          <tr><td><a href="{{ task.get_absolute_url }}" class="link">{{ task.title }}</a></td><td>{{ task.assignee }}</td><td>{% include "tasks/due.html" with value=task %}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  {% else %}<p class="text-sm text-muted">{% translate "No open tasks." %}</p>{% endif %}
+</section>

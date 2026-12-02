@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n ui %}
 {# Header buttons of a record card; the URLs are set only for users who may use them. #}
 {# Archive / Restore post "next" so the user comes back to this card. #}
 <div class="flex flex-wrap items-center gap-2">
@@ -8,6 +8,7 @@
     <form method="post" action="{{ archive_url }}" hx-post="{{ archive_url }}"
           hx-confirm="{% translate 'Move this record to the archive?' %}">
       {% csrf_token %}
+      {% if version_actions %}{% record_version_input object %}{% endif %}
       <input type="hidden" name="next" value="{{ request.path }}">
       <button type="submit" class="btn btn-danger">{% translate "Archive" %}</button>
     </form>
@@ -15,6 +16,7 @@
   {% if restore_url %}
     <form method="post" action="{{ restore_url }}" hx-post="{{ restore_url }}">
       {% csrf_token %}
+      {% if version_actions %}{% record_version_input object %}{% endif %}
       <input type="hidden" name="next" value="{{ request.path }}">
       <button type="submit" class="btn">{% translate "Restore" %}</button>
     </form>

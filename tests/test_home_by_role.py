@@ -57,9 +57,15 @@ def test_supporter_panel_puts_own_catchups_first(world):
 
 
 def test_stats_follow_the_roles(world):
-    assert stat_labels(world["teacher"]) == []
-    assert stat_labels(world["supporter"]) == ["Заявки в работе", "Пропуски без отработки"]
+    # «Overdue tasks» (task 18) is for everyone and comes first.
+    assert stat_labels(world["teacher"]) == ["Просроченные задачи"]
+    assert stat_labels(world["supporter"]) == [
+        "Просроченные задачи",
+        "Заявки в работе",
+        "Пропуски без отработки",
+    ]
     assert stat_labels(world["manager"]) == [
+        "Просроченные задачи",
         "Долги",
         "Заявки в работе",
         "Пропуски без отработки",
@@ -73,10 +79,15 @@ def test_panels_follow_the_roles(world):
     def templates(user):
         return [panel.template_name for panel in panels_for(user, today)]
 
-    assert templates(world["teacher"]) == ["attendance/home_panel.html"]
-    assert templates(world["supporter"]) == ["catchups/home_panel.html"]
-    assert templates(world["manager"]) == []
-    assert templates(world["admin"]) == ["attendance/home_panel.html", "catchups/home_panel.html"]
+    mine = "tasks/home_panel.html"  # «My tasks» (task 18), for everyone, first
+    assert templates(world["teacher"]) == [mine, "attendance/home_panel.html"]
+    assert templates(world["supporter"]) == [mine, "catchups/home_panel.html"]
+    assert templates(world["manager"]) == [mine]
+    assert templates(world["admin"]) == [
+        mine,
+        "attendance/home_panel.html",
+        "catchups/home_panel.html",
+    ]
 
 
 def test_debts_stat_sums_the_debts(world):

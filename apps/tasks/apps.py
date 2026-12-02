@@ -1,0 +1,15 @@
+from django.apps import AppConfig
+from django.utils.translation import gettext_lazy as _
+
+
+class TasksConfig(AppConfig):
+    name = "apps.tasks"
+    verbose_name = _("Tasks")
+
+    def ready(self) -> None:
+        # Nothing below imports this app: it plugs into the menu, the home page,
+        # the student / group / application cards and the realtime topics.
+        from . import interaction_cards, registration
+
+        registration.register()
+        interaction_cards.register()

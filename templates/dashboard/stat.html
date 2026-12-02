@@ -1,0 +1,10 @@
+{% if stat.value.fragment_id %}
+<div id="{{ stat.value.fragment_id }}" {% include "ui/live_attrs.html" with fragment=stat.value.fragment_id topic=stat.value.topic fragment_url=stat.value.fragment_url %}>
+  {% include "ui/live_notice.html" %}
+{% endif %}
+  <a href="{{ stat.value.url }}" class="card card-padded stat-tile h-full">
+    <span class="text-sm text-muted">{{ stat.label }}</span>
+    <span class="stat-value {% if stat.value.alert %}text-danger{% endif %}">{{ stat.value.value }}</span>
+    {% if stat.value.note %}<span class="text-xs text-muted">{{ stat.value.note }}</span>{% endif %}
+  </a>
+{% if stat.value.fragment_id %}</div>{% endif %}

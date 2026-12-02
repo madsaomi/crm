@@ -11,5 +11,6 @@ media/
 .claude/agent-memory-local/
 /.task12-tools/
 /.task14-tools/
+/.task18-tools/
 /backups/
 .env.prod
