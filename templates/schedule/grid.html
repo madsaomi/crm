@@ -7,12 +7,12 @@
 {% include "ui/presence.html" %}
 {% include "components/messages.html" %}
 
-<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4" role="search">
   <input type="hidden" name="mode" value="{{ selection.mode }}">
   <input type="hidden" name="days" value="{{ selection.day_set.value }}">
   <input type="hidden" name="layout" value="{{ selection.layout }}">
   {% if branches %}
-    <div>
+    <div class="w-full sm:w-auto min-w-0">
       <label for="schedule-branch" class="field-label">{% translate "Branch" %}</label>
       <select id="schedule-branch" name="branch" class="input">
         {% for branch in branches %}
@@ -21,22 +21,24 @@
       </select>
     </div>
   {% endif %}
-  <div>
+  <div class="w-full sm:w-auto min-w-0">
     <label for="schedule-date" class="field-label">{% translate "Date" %}</label>
     <input id="schedule-date" type="date" name="date" value="{{ selection.date|date:'Y-m-d' }}" class="input">
   </div>
   {% if offers_only_mine %}
-    <label class="flex items-center gap-2 py-2">
+    <label class="flex w-full items-center gap-2 py-2 sm:w-auto">
       <input type="checkbox" name="mine" value="1" {% if selection.only_mine %}checked{% endif %}>
       {% translate "Only my groups" %}
     </label>
   {% endif %}
-  <button type="submit" class="btn">{% translate "Apply" %}</button>
-  {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+  <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    <button type="submit" class="btn">{% translate "Apply" %}</button>
+    {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+  </div>
 </form>
 
-<div class="mb-4 flex flex-wrap items-center gap-4 text-sm">
-  <nav class="flex items-center gap-2" aria-label="{% translate 'Dates' %}">
+<div class="mb-4 flex flex-wrap items-center gap-3 sm:gap-4 text-sm">
+  <nav class="flex flex-wrap items-center gap-2" aria-label="{% translate 'Dates' %}">
     <a href="{{ selection.previous_query }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Earlier' %}">{% icon "chevron-left" %}</a>
     <a href="{{ today_query }}" class="btn btn-sm" {% if is_today %}aria-current="date"{% endif %}>{% translate "Today" %}</a>
     <a href="{{ selection.next_query }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Later' %}">{% icon "chevron-right" %}</a>
@@ -51,7 +53,7 @@
       <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
   </nav>
-  <nav class="flex items-center gap-1" aria-label="{% translate 'Layout' %}">
+  <nav class="flex flex-wrap items-center gap-1" aria-label="{% translate 'Layout' %}">
     {% for tab in layout_tabs %}
       <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
