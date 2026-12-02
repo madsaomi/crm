@@ -4496,3 +4496,12 @@ msgid_plural "Import %(counter)s students"
 msgstr[0] "Импортировать %(counter)s ученика"
 msgstr[1] "Импортировать %(counter)s учеников"
 msgstr[2] "Импортировать %(counter)s учеников"
+
+msgid "Students: %(seats)s"
+msgstr "Учеников: %(seats)s"
+
+msgid "%(counter)s seat"
+msgid_plural "%(counter)s seats"
+msgstr[0] "%(counter)s место"
+msgstr[1] "%(counter)s места"
+msgstr[2] "%(counter)s мест"

@@ -1,3 +1,4 @@
 {% load i18n %}
-{# A room's heading in the schedule grid. Param: room. An archived room still shows the blocks left in it. #}
-{{ room.name }} <span class="text-xs text-muted">({% blocktranslate with capacity=room.capacity %}seats: {{ capacity }}{% endblocktranslate %})</span>{% if room.is_archived %} <span class="badge ml-2">{% translate "Archived" %}</span>{% endif %}
+{# A room's heading in the schedule grid: the name, the seats below it. Param: room. An archived room still shows the blocks left in it. #}
+<span class="block truncate font-medium text-ink" title="{{ room.name }}">{{ room.name }}{% if room.is_archived %} <span class="badge ml-1">{% translate "Archived" %}</span>{% endif %}</span>
+<span class="block text-xs font-normal text-muted">{% blocktranslate count counter=room.capacity %}{{ counter }} seat{% plural %}{{ counter }} seats{% endblocktranslate %}</span>

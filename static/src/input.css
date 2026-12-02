@@ -459,11 +459,50 @@
   }
 
   /* --- schedule blocks ---------------------------------------------------- */
+  /* Fixed layout: the first column keeps its width, the others share the
+     rest equally (so a long name is cut, with a tooltip, instead of widening
+     its column); --schedule-columns (set on the table) keeps each at least
+     5rem (a half-hour slot) or 12rem (a room) wide. */
+  .schedule-grid {
+    @apply table-fixed;
+  }
+  .schedule-grid .schedule-corner {
+    @apply text-xs;
+  }
+  .schedule-grid-times {
+    width: max(100%, calc(10rem + var(--schedule-columns) * 5rem));
+  }
+  .schedule-grid-times .schedule-corner { @apply w-40; }
+  .schedule-grid-times .schedule-col { @apply text-xs tabular-nums; }
+  .schedule-grid-rooms {
+    width: max(100%, calc(4.5rem + var(--schedule-columns) * 12rem));
+  }
+  .schedule-grid-rooms .schedule-corner { @apply w-18; }
+  .schedule-grid-rooms .schedule-col { @apply align-bottom; }
+  .schedule-room {
+    @apply align-top;
+  }
+  .schedule-time {
+    @apply h-10 py-1 align-top text-xs font-medium whitespace-nowrap tabular-nums text-ink-soft;
+  }
+  /* The half hour is a quieter line than the hour. */
+  .schedule-time-half {
+    @apply font-normal text-muted;
+  }
+  .schedule-cell {
+    @apply p-1 align-top;
+  }
   .grid-block {
-    @apply rounded-md border-l-3 px-2 py-1 text-xs leading-snug;
+    @apply min-w-0 overflow-hidden rounded-md border-l-3 px-2 py-1 text-xs leading-snug;
   }
   .grid-block .link {
     @apply text-inherit;
+  }
+  .grid-block-title {
+    @apply block truncate font-semibold;
+  }
+  .grid-block-line {
+    @apply flex min-w-0 items-center gap-2 whitespace-nowrap;
   }
   .tint-0 { @apply border-tint-0-edge bg-tint-0 text-tint-0-ink; }
   .tint-1 { @apply border-tint-1-edge bg-tint-1 text-tint-1-ink; }

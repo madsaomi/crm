@@ -1,22 +1,30 @@
 {% load i18n %}
 {# One block of the schedule grid. Registered sources can supply a template. #}
+{# Two short lines; the block's place in the grid already shows the time, so the full details are in the tooltip. #}
 {# Colour: .tint-booking for a booking, .tint-<block.tint> (by direction) for a group; the text takes the tint's own dark ink. #}
 {% if block.template_name %}
   {% include block.template_name with block=block only %}
 {% elif block.kind == "booking" %}
-  <div class="grid-block tint-booking">
-    <a href="{{ block.url }}" class="link">{% blocktranslate with reason=block.reason %}Booking: {{ reason }}{% endblocktranslate %}</a>
-    <div>{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
+  {% blocktranslate with reason=block.reason asvar booking_title %}Booking: {{ reason }}{% endblocktranslate %}
+  <div class="grid-block tint-booking" title="{{ booking_title }} · {% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}">
+    <a href="{{ block.url }}" class="grid-block-title link">{{ booking_title }}</a>
+    <div class="grid-block-line">{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
   </div>
 {% else %}
-  <div class="grid-block tint-{{ block.tint }}">
+  <div class="grid-block tint-{{ block.tint }}" title="{{ block.level }} · {{ block.teacher }} · {{ block.time_label }}{% if block.days_note %} · {{ block.days_note }}{% endif %} · {% blocktranslate with seats=block.seats %}Students: {{ seats }}{% endblocktranslate %}">
     {% if block.url %}
-      <a href="{{ block.url }}" class="link">{{ block.teacher }}</a>
+      <a href="{{ block.url }}" class="grid-block-title link">{{ block.level }}</a>
     {% else %}
-      <span class="font-medium">{{ block.teacher }}</span>
+      <span class="grid-block-title">{{ block.level }}</span>
     {% endif %}
-    <div>{{ block.level }}</div>
-    <div>{{ block.time_label }}{% if block.days_note %} · {{ block.days_note }}{% endif %}</div>
-    <div class="tabular-nums">{{ block.seats }}{% if block.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</div>
+    <div class="grid-block-line">
+      <span class="truncate">{{ block.teacher }}</span>
+      {% if block.is_full %}
+        <span class="badge badge-alert ml-auto shrink-0">{% translate "No seats" %}</span>
+      {% else %}
+        <span class="ml-auto shrink-0 tabular-nums">{{ block.seats }}</span>
+      {% endif %}
+    </div>
+    {% if block.days_note %}<div class="grid-block-line opacity-80">{{ block.days_note }}</div>{% endif %}
   </div>
 {% endif %}

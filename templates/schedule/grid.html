@@ -47,9 +47,9 @@
   </nav>
   <nav class="flex flex-wrap items-center gap-1 print:hidden" aria-label="{% translate 'Days' %}">
     {% for tab in selection.set_tabs %}
-      <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+      <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}{% if tab.title %} title="{{ tab.title }}"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
-    <span class="mx-1 text-muted" aria-hidden="true">|</span>
+    <span class="mx-1 h-4 w-px bg-line" aria-hidden="true"></span>
     {% for tab in selection.day_tabs %}
       <a href="{{ tab.query }}" class="tab {% if tab.is_current %}tab-current{% endif %}" {% if tab.is_current %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
@@ -63,13 +63,15 @@
 
 {% if rooms and has_blocks %}
 <div class="card sheet-frame">
-  <table class="sheet sheet-sticky-col" id="schedule-grid">
+  {# Fixed layout: the first column keeps its width and the time slot (or room) columns share the rest equally, never narrower than 5rem (12rem for a room). #}
+  <table class="sheet sheet-sticky-col schedule-grid {% if grid.spans_rows %}schedule-grid-rooms{% else %}schedule-grid-times{% endif %}" id="schedule-grid"
+         style="--schedule-columns: {{ grid.column_headings|length }}">
     <thead>
       <tr>
-        <th scope="col">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
+        <th scope="col" class="schedule-corner">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
         {% for heading in grid.column_headings %}
-          <th scope="col">
-            {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}{{ heading }}{% endif %}
+          <th scope="col" class="schedule-col">
+            {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}<span class="tabular-nums">{{ heading }}</span>{% endif %}
           </th>
         {% endfor %}
       </tr>
@@ -77,11 +79,13 @@
     <tbody>
       {% for row in grid.rows %}
         <tr>
-          <th scope="row" class="align-top font-medium whitespace-nowrap text-ink-soft">
-            {% if grid.spans_rows %}{{ row.heading }}{% else %}{% include "schedule/room_heading.html" with room=row.heading %}{% endif %}
-          </th>
+          {% if grid.spans_rows %}
+            <th scope="row" class="schedule-time{% if row.heading|slice:'3:' == '30' %} schedule-time-half{% endif %}">{{ row.heading }}</th>
+          {% else %}
+            <th scope="row" class="schedule-room">{% include "schedule/room_heading.html" with room=row.heading %}</th>
+          {% endif %}
           {% for cell in row.cells %}
-            <td {% if grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="min-w-36 p-1 align-top">
+            <td {% if grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="schedule-cell">
               {% if not cell.is_empty %}
                 {% if cell.has_conflict %}<span class="badge badge-alert mb-1">{% translate "Overlap" %}</span>{% endif %}
                 <div class="flex flex-col gap-1">

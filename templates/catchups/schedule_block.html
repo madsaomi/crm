@@ -1,8 +1,8 @@
-<div class="grid-block tint-catchup">
+<div class="grid-block tint-catchup" title="{{ block.label }} · {% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}">
   {% if block.url %}
-    <a href="{{ block.url }}" class="link">{{ block.label }}</a>
+    <a href="{{ block.url }}" class="grid-block-title link">{{ block.label }}</a>
   {% else %}
-    <span class="font-medium">{{ block.label }}</span>
+    <span class="grid-block-title">{{ block.label }}</span>
   {% endif %}
-  <div>{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
+  <div class="grid-block-line">{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
 </div>

@@ -38,6 +38,7 @@ class Tab:
     label: str
     query: str
     is_current: bool
+    title: str = ""  # tooltip: the days behind MWF / TTS
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,7 @@ class ScheduleSelection:
         return [
             Tab(
                 label=str(pattern.label),
+                title=", ".join(day.abbreviation for day in from_mask(pattern.mask)),
                 query=self.query(mode=DayMode.SET, day_set=pattern),
                 is_current=self.mode is DayMode.SET and self.day_set is pattern,
             )
