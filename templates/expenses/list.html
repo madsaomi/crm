@@ -1,7 +1,7 @@
 {% extends "ui/list.html" %}
 {% load i18n %}
 {% block extra_filters %}
-<div>
+<div class="w-full sm:w-auto min-w-0">
   <label for="expense-month" class="field-label">{% translate "Month" %}</label>
   <input id="expense-month" name="month" type="month" value="{{ expense_month }}" class="input" required>
 </div>
