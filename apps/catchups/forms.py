@@ -11,7 +11,7 @@ from apps.accounts.models import User
 from apps.accounts.roles import Role
 from apps.attendance.models import Attendance
 from apps.catalog.models import Room
-from apps.groups.forms import StudentChoiceField
+from apps.students.forms import StudentChoiceField
 from apps.students.models import Student
 from apps.ui.forms import StyledFormMixin
 
@@ -44,6 +44,12 @@ class CatchUpForm(StyledFormMixin, forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         help_text=_("Leave empty for a student falling behind; then explain why."),
     )
+    fieldsets = [
+        (_("Student and absences"), ["student", "missed"]),
+        (_("Place and time"), ["date", "start_time", "duration_minutes", "room", "supporter"]),
+        (_("Details"), ["reason", "note"]),
+    ]
+    wide_fields = ("student",)
 
     class Meta:
         model = CatchUp
@@ -69,24 +75,16 @@ class CatchUpForm(StyledFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["student"].queryset = students
         self.fields["missed"].queryset = absences.select_related("lesson")
+        self.fields["missed"].refresh_from_student_url = student_select_url
         self.fields["room"].queryset = Room.objects.select_related("branch")
         self.fields["supporter"].queryset = active_supporters()
-        if student_select_url:
-            self.fields["student"].widget.attrs.update(
-                {
-                    "data-select-url": student_select_url,
-                    "onchange": (
-                        "var u=this.dataset.selectUrl;"
-                        "if(this.value)location.href=u+(u.indexOf('?')===-1?'?':'&')"
-                        "+'student='+this.value;"
-                    ),
-                }
-            )
 
 
 class CatchUpUpdateForm(StyledFormMixin, forms.ModelForm):
     """Editing a planned catch-up: only its slot may move (date, time, room,
     supporter); the student and the missed marks stay as they are."""
+
+    fieldsets = CatchUpForm.fieldsets[1:]
 
     class Meta:
         model = CatchUp

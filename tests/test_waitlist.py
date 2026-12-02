@@ -737,7 +737,13 @@ def _form_data(world, student, **fields):
 def test_the_form_saves_the_application_with_its_scores(world, client):
     student = world["student"]()
     client.force_login(world["manager"])
-    response = client.post(reverse("waitlist:application_create"), _form_data(world, student))
+    url = reverse("waitlist:application_create")
+    page = client.get(url, {"student": student.pk}).content.decode()
+    assert 'role="combobox"' in page
+    assert f'<option value="{student.pk}" selected>' in page
+    assert reverse("students:student_picker") in page
+
+    response = client.post(url, _form_data(world, student))
     assert response.status_code == 302
     application = Application.objects.get(student=student)
     assert application.days == MWF

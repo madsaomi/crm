@@ -360,6 +360,10 @@ def test_enroll_page_enrolls_and_returns_to_the_card(world, students, groups, cl
     page = client.get(url, {"q": "Петр"}).content.decode()
     assert "Петрова" in page and "Иванов" not in page
 
+    results = client.get(url, {"student_picker": "1", "picker_q": "Иван"}).content.decode()
+    assert f'data-student-id="{students["ivan"].pk}"' in results
+    assert 'role="option"' in results
+
     response = client.post(
         url,
         {"student": students["ivan"].pk, "contract_number": "LS5-1", "start_date": "2026-09-02"},
@@ -380,9 +384,47 @@ def test_enroll_search_says_when_nothing_matches_and_offers_reset(world, student
     missing = client.get(url, {"q": "Несуществующий"}).content.decode()
     plain = client.get(url).content.decode()
 
-    assert "По этому запросу ученики не найдены." not in found
-    assert "По этому запросу ученики не найдены." in missing
+    # The picker always carries the message for its live search (data-message);
+    # the visible note shows only after a search without matches.
+    note = 'role="status">По этому запросу ученики не найдены.'
+    assert note not in found
+    assert note in missing
     assert "Сбросить" in missing and "Сбросить" not in plain
+
+
+def test_student_picker_obeys_student_and_contact_visibility(world, students, groups, client):
+    own, other, archived = students.values()
+    for student in (own, other, archived):
+        student.first_name = "Picker"
+        student.save()
+    own.institution = "School 37"
+    own.grade = 8
+    own.save()
+    enroll(own, groups["a"], world["manager"], number="PICK-1")
+    enroll(other, groups["b"], world["manager"], number="PICK-2")
+    archived.archive(by=world["manager"])
+    Contact.objects.create(student=own, phone=PHONE, kind=ContactKind.OWN)
+    url = reverse("students:student_picker")
+    own_option = f'data-student-id="{own.pk}"'
+    other_option = f'data-student-id="{other.pk}"'
+    archived_option = f'data-student-id="{archived.pk}"'
+
+    assert client.get(url, {"picker_q": "Picker"}).status_code == 302
+    client.force_login(world["aysulu"])
+    matches = client.get(url, {"picker_q": "Picker"}).content.decode()
+    assert own_option in matches and other_option not in matches and archived_option not in matches
+    assert "School 37" in matches
+    assert own_option not in client.get(url, {"picker_q": PHONE}).content.decode()
+
+    client.force_login(world["manager"])
+    matches = client.get(url, {"picker_q": "Picker"}).content.decode()
+    assert own_option in matches and other_option in matches and archived_option not in matches
+    phone_matches = client.get(url, {"picker_q": PHONE}).content.decode()
+    assert own_option in phone_matches and PHONE not in phone_matches
+
+    enroll_url = reverse("groups:group_enroll", args=[groups["a"].pk])
+    matches = client.get(enroll_url, {"student_picker": "1", "picker_q": "Picker"}).content.decode()
+    assert other_option in matches and own_option not in matches and archived_option not in matches
 
 
 def test_transfer_page_suggests_a_start_after_the_current_one(world, students, groups, client):

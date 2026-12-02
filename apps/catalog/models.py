@@ -23,6 +23,8 @@ class Branch(AuditedModel):
     # inherited from AuditedModel; see simple_history ``m2m_fields``).
     _history_m2m_fields = ["staff"]
 
+    create_title = _("New branch")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("branch")
         verbose_name_plural = _("branches")
@@ -47,6 +49,8 @@ class Room(AuditedModel):
     capacity = models.PositiveSmallIntegerField(
         _("capacity"), validators=[MinValueValidator(1)], help_text=_("Number of seats.")
     )
+
+    create_title = _("New room")
 
     class Meta(AuditedModel.Meta):
         verbose_name = _("room")
@@ -73,6 +77,8 @@ class Direction(AuditedModel):
 
     name = models.CharField(_("name"), max_length=100)
 
+    create_title = _("New direction")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("direction")
         verbose_name_plural = _("directions")
@@ -97,6 +103,8 @@ class Level(AuditedModel):
     order = models.PositiveSmallIntegerField(
         _("order"), default=0, help_text=_("Lower numbers come first.")
     )
+
+    create_title = _("New level")
 
     class Meta(AuditedModel.Meta):
         verbose_name = _("level")
@@ -125,6 +133,8 @@ class Textbook(AuditedModel):
         null=True,
         blank=True,
     )
+
+    create_title = _("New textbook")
 
     class Meta(AuditedModel.Meta):
         verbose_name = _("textbook")

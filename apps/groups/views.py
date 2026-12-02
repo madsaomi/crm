@@ -34,7 +34,7 @@ from apps.comments.models import Comment
 from apps.core.versions import EditVersion
 from apps.students.models import Student
 from apps.students.policy import can_see_contacts, visible_students
-from apps.students.search import student_search_condition
+from apps.students.search import render_picker_results, student_search_condition
 from apps.ui.activity import Note, build_activity
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
@@ -380,6 +380,11 @@ class EnrollView(GroupChildFormView):
     template_name = "groups/enroll_form.html"
     success_message = _("The student is enrolled.")
 
+    def get(self, request, *args, **kwargs):
+        if request.GET.get("student_picker") == "1":
+            return render_picker_results(request, self.student_choices())
+        return super().get(request, *args, **kwargs)
+
     def get_page_title(self) -> str:
         return gettext("Enrollment: %(group)s") % {"group": self.group}
 
@@ -426,6 +431,9 @@ class EnrollView(GroupChildFormView):
             next=next_url,
             reset_url=reset_url,
             has_matches=bool(search) and context["form"].fields["student"].queryset.exists(),
+            student_picker_url=(
+                self.request.path + "?" + urlencode({"student_picker": "1", "q": search})
+            ),
         )
         return context
 

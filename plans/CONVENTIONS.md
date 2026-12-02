@@ -63,7 +63,7 @@ core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  
 ## Интерфейс
 - Дизайн (ветка `ui-refresh`): таблицы и сетка — «как Google Таблицы» (`.sheet`, `.sheet-frame`), остальное — SaaS: `.card card-padded`, `.btn`, `.btn-primary`, `.btn-danger`, `.input`, `.badge`, `.badge-alert`, `.avatar`, `.seat-bar`, `.nav-link`, `.tab`. Цвета — только токены темы из `static/src/input.css` (никаких `bg-amber-50` в шаблонах).
 - Перед новым экраном: скилл `ui-consistency:finding-patterns` (чек-лист), потом строить из общих компонентов (`components/page_header.html`, `empty_state.html`, `messages.html`, `form_field.html`, `avatar.html`, `seat_bar.html`, `nav_item.html`).
-- Принятые отличия: форма ученика `max-w-3xl` (остальные формы `max-w-xl`); сетка расписания плотнее списков.
+- Формы с секциями используют `max-w-3xl`, короткие формы по умолчанию — `max-w-xl`. Сетка расписания плотнее списков.
 - Иконкам — `aria-hidden`, кнопкам из одной иконки — `aria-label`. Контраст текста — не ниже WCAG AA.
 - Тихая кнопка внутри шапки листа (меню «⋯» столбца) — `btn btn-sm btn-icon btn-ghost`; `.btn-ghost` — общий класс в `static/src/input.css`, свой «прозрачный» стиль в шаблоне не писать.
 - Всплывающее меню — компонент Alpine `popupMenu()` из `static/js/menu.js` (подключён в `base.html`). Разметка называет только части:

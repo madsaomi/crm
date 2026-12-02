@@ -13,6 +13,11 @@ app_name = "students"
 
 urlpatterns = [
     path(
+        "students/picker/",
+        views.StudentPickerView.as_view(),
+        name="student_picker",
+    ),
+    path(
         "students/export/", views.StudentListView.as_view(export_xlsx=True), name="student_export"
     ),
     path("students/import/", import_views.upload, name="student_import"),

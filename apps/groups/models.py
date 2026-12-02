@@ -129,6 +129,8 @@ class Group(AuditedModel):
 
     history_formatters = {"weekdays": days_label, "monthly_price": format_sum}
 
+    create_title = _("New group")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("group")
         verbose_name_plural = _("groups")
@@ -345,6 +347,8 @@ class RoomBooking(AuditedModel):
         blank=True,
         editable=False,
     )
+
+    create_title = _("New room booking")
 
     class Meta(AuditedModel.Meta):
         verbose_name = _("room booking")

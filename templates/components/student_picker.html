@@ -1,0 +1,37 @@
+{% load i18n %}
+{% url "students:student_picker" as default_picker_url %}
+<div data-student-picker>
+  <label class="field-label" for="{{ field.id_for_label }}" data-picker-label>{{ field.label }}</label>
+  <div data-picker-fallback>
+    {{ field }}
+  </div>
+  <div data-picker-enhanced hidden>
+    <div class="student-picker-selection" data-picker-selection hidden>
+      <span class="min-w-0 wrap-break-word" data-picker-name></span>
+      <button class="btn btn-sm" type="button" data-picker-change
+              aria-label="{% translate 'Change student' %}">{% translate "Change" %}</button>
+    </div>
+    <div class="relative" data-picker-search hidden>
+      <input id="{{ field.auto_id }}_search" class="input" type="text" name="picker_q"
+             role="combobox" aria-autocomplete="list" aria-expanded="false"
+             aria-controls="{{ field.auto_id }}_results"
+             {% if field.field.required %}aria-required="true"{% endif %}
+             {% if field.errors %}aria-invalid="true"{% endif %}
+             {% if field.aria_describedby %}aria-describedby="{{ field.aria_describedby }}"{% endif %}
+             autocomplete="off" maxlength="100" placeholder="{% translate 'Find a student' %}"
+             hx-get="{% if student_picker_url %}{{ student_picker_url }}{% else %}{{ default_picker_url }}{% if search %}?q={{ search|urlencode }}{% endif %}{% endif %}"
+             hx-trigger="input delay:300ms" hx-target="#{{ field.auto_id }}_results" hx-select="[data-student-id]"
+             hx-sync="this:replace">
+      <ul id="{{ field.auto_id }}_results" class="student-picker-results" role="listbox"
+          aria-label="{{ field.label }}" hidden></ul>
+      <p class="mt-1 text-sm text-muted" role="status" data-picker-empty
+         data-message="{% translate 'No students match this search.' %}"></p>
+    </div>
+  </div>
+  {% if search %}
+    {% if not has_matches %}
+      <p class="mt-1 text-sm text-muted" role="status">{% translate "No students match this search." %}</p>
+    {% endif %}
+    <a href="{{ reset_url }}" class="link text-sm">{% translate "Reset" %}</a>
+  {% endif %}
+</div>

@@ -6,8 +6,11 @@ from functools import reduce
 from operator import or_
 
 from django.db.models import Q
+from django.shortcuts import render
 
+from .forms import student_choice_label
 from .phones import phone_search_variants
+from .policy import can_see_contacts
 
 NAME_FIELDS = ("last_name", "first_name", "middle_name")
 MIN_PHONE_SEARCH_DIGITS = 3
@@ -36,3 +39,19 @@ def student_search_condition(term: str, *, by_phone: bool) -> Q:
         contacts__archived_at__isnull=True,
     )
     return by_name | phone_match
+
+
+def render_picker_results(request, students):
+    """Return a small set of active choices from an already scoped queryset."""
+    term = request.GET.get("picker_q", "").strip()
+    if 0 < len(term) <= 100:
+        students = students.filter(
+            student_search_condition(term, by_phone=can_see_contacts(request.user)),
+            archived_at__isnull=True,
+        ).distinct()
+        choices = [(student.pk, student_choice_label(student)) for student in students[:15]]
+    else:
+        choices = []
+    response = render(request, "components/student_picker_results.html", {"choices": choices})
+    response["Cache-Control"] = "private, no-store"
+    return response

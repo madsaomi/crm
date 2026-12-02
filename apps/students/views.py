@@ -30,6 +30,7 @@ from apps.ui.views import (
     ArchivableListView,
     ArchiveView,
     InlineFormsetMixin,
+    ReadRequiredMixin,
     ScreenMixin,
     SectionAccessMixin,
     WriteCreateView,
@@ -40,7 +41,7 @@ from .archiving import archive_student
 from .forms import ContactFormSet
 from .models import MAX_GRADE, Contact, OccupationType, Student
 from .policy import can_see_contacts, visible_students
-from .search import student_search_condition
+from .search import render_picker_results, student_search_condition
 from .timeline_sources import timeline_context
 
 LIST_CONTACTS = 2  # phones shown per row of the list
@@ -58,6 +59,17 @@ class StudentSection(SectionAccessMixin, ScreenMixin):
     @classmethod
     def scope_queryset(cls, queryset: QuerySet, user) -> QuerySet:
         return visible_students(queryset, user)
+
+
+class StudentPickerView(StudentSection, ReadRequiredMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        students = self.scope_queryset(Student.objects.all(), request.user)
+        term = request.GET.get("q", "").strip()
+        if term:
+            students = students.filter(
+                student_search_condition(term, by_phone=can_see_contacts(request.user))
+            )
+        return render_picker_results(request, students.order_by("last_name", "first_name", "pk"))
 
 
 def _contacts_summary(student: Student) -> str:

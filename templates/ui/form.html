@@ -5,7 +5,7 @@
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title %}
 {% include "ui/presence.html" %}
-<div class="{% if modal %}modal-form{% else %}card card-padded {% block form_width %}max-w-xl{% endblock %}{% endif %}">
+<div class="{% if modal %}modal-form{% else %}card card-padded {% block form_width %}{% if form.fieldsets %}max-w-3xl{% else %}max-w-xl{% endif %}{% endblock %}{% endif %}">
   {% block form_intro %}{% endblock %}
   <form method="post"{% if modal %} hx-post="{{ request.get_full_path }}" hx-target="#modal-body" hx-swap="innerHTML" hx-headers='{"X-CRM-Modal": "1"}'{% if form.is_multipart %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
     {% csrf_token %}
@@ -16,9 +16,22 @@
       <a class="btn btn-sm" href="{{ request.get_full_path }}">{% translate "Refresh" %}</a>
     {% endif %}
     {% for field in form.hidden_fields %}{{ field }}{% endfor %}
-    {% for field in form.visible_fields %}
-      {% include "components/form_field.html" %}
-    {% endfor %}
+    {% if form.fieldsets %}
+      {% for title, fields in form.layout_sections %}
+        <fieldset class="form-section">
+          {% if title %}<legend class="form-section-title">{{ title }}</legend>{% endif %}
+          <div class="form-section-grid">
+            {% for field, wide in fields %}
+              {% include "components/form_field.html" with wide=wide %}
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+    {% else %}
+      {% for field in form.visible_fields %}
+        {% include "components/form_field.html" %}
+      {% endfor %}
+    {% endif %}
     {% block form_extra %}{% endblock %}
     <div class="flex flex-wrap gap-2">
       <button type="submit" class="btn {{ submit_style|default:'btn-primary' }}">{% if submit_label %}{{ submit_label }}{% else %}{% translate "Save" %}{% endif %}</button>
@@ -27,6 +40,7 @@
       {% else %}
         <a href="{{ cancel_url|default:list_url }}" class="btn">{% if cancel_label %}{{ cancel_label }}{% else %}{% translate "Cancel" %}{% endif %}</a>
       {% endif %}
+      {% block form_actions %}{% endblock %}
     </div>
   </form>
 </div>

@@ -114,6 +114,32 @@
 }
 
 @layer components {
+  .form-section {
+    @apply min-w-0 border-t border-line pt-3;
+  }
+  .form-section-title {
+    @apply pr-3 text-sm font-semibold text-ink;
+  }
+  .form-section-grid {
+    @apply grid gap-x-4 gap-y-3 sm:grid-cols-2;
+  }
+  .form-field-wide {
+    @apply sm:col-span-2;
+  }
+
+  .student-picker-selection:not([hidden]) {
+    @apply flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line px-3 py-1 text-sm;
+  }
+  .student-picker-results {
+    @apply absolute inset-x-0 top-full z-20 mt-1 max-h-60 overflow-auto rounded-md border border-line bg-surface p-1 shadow-card;
+  }
+  .student-picker-option {
+    @apply cursor-pointer rounded px-3 py-2 text-sm wrap-break-word;
+  }
+  .student-picker-option:hover,
+  .student-picker-option[aria-selected="true"] {
+    @apply bg-accent-soft text-accent;
+  }
   /* --- buttons ------------------------------------------------------------ */
   .btn {
     @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-ink shadow-xs hover:bg-hover sm:h-9;

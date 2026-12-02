@@ -10,8 +10,8 @@ from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Branch, Direction, Level
-from apps.groups.forms import StudentChoiceField
 from apps.groups.weekdays import DaysPattern, day_choices, from_mask, pattern_of, to_mask
+from apps.students.forms import StudentChoiceField
 from apps.students.models import Student
 from apps.ui.forms import ArchivingInlineFormSet, StyledFormMixin, selectable
 

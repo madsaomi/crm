@@ -902,9 +902,45 @@ def test_create_form_loads_selected_student_absences(world, client):
     assert response.status_code == 200
     body = response.content.decode()
     assert f'name="missed" value="{mark.pk}"' in body
-    # The dropdown reloads the page with ``?student=`` so the checkboxes update.
-    assert "data-select-url" in body
-    assert "onchange" in body
+    assert '<select name="student"' in body and 'id="id_student"' in body
+    assert 'role="combobox"' in body
+    assert 'name="load_missed"' in body
+
+    fragment = client.get(
+        url("create"), {"student_missed": "1", "student": world["student"].pk}
+    ).content.decode()
+    assert f'name="missed" value="{mark.pk}"' in fragment
+    assert "<form" not in fragment
+    other = client.get(
+        url("create"), {"student_missed": "1", "student": world["behind"].pk}
+    ).content.decode()
+    assert f'name="missed" value="{mark.pk}"' not in other
+
+
+def test_create_form_preserves_values_when_loading_absences_and_saves(world, client):
+    mark = make_absence(world)
+    client.force_login(world["supporter"])
+    data = {
+        "student": world["student"].pk,
+        "date": _next_mwf(timezone.localdate()).isoformat(),
+        "start_time": "15:00",
+        "duration_minutes": "60",
+        "room": world["room"].pk,
+        "supporter": world["supporter"].pk,
+        "reason": "",
+        "note": "Keep this note",
+    }
+    fallback = client.post(url("create"), {**data, "load_missed": "1"})
+    assert fallback.status_code == 200
+    assert fallback.context["form"]["note"].value() == "Keep this note"
+    assert f'name="missed" value="{mark.pk}"' in fallback.content.decode()
+    assert not CatchUp.objects.exists()
+
+    response = client.post(url("create"), {**data, "missed": [mark.pk]})
+    assert response.status_code == 302
+    catchup = CatchUp.objects.get()
+    assert catchup.student == world["student"]
+    assert catchup.note == "Keep this note"
 
 
 # --- access gaps (review item 13) ----------------------------------------------
