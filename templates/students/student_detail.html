@@ -1,5 +1,6 @@
 {% extends "ui/detail.html" %}
 {% load i18n %}
+{% block page_header %}{% include "components/page_header.html" with title=page_title actions="ui/detail_actions.html" printable=True %}{% endblock %}
 {% block card_main %}
 <section class="card card-padded" aria-labelledby="details-title">
   <h2 id="details-title" class="text-lg font-semibold">{% translate "Details" %}</h2>

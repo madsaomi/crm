@@ -1,6 +1,6 @@
 {% load i18n l10n ui %}
 {% if saved_views %}
-<div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="{% translate 'Saved views' %}">
+<div class="mb-4 flex flex-wrap items-center gap-2 print:hidden" role="group" aria-label="{% translate 'Saved views' %}">
   {% for view in saved_views.items %}
     <div class="inline-flex max-w-full items-center gap-1">
       <a href="{{ view.url }}" class="btn btn-sm min-w-0 max-w-full {% if view.active %}tab-current{% endif %}" {% if view.active %}aria-current="true"{% endif %}><span class="truncate">{{ view.name }}</span>{% if view.shared %} <span class="shrink-0 text-muted">· {% translate "For everyone" %}</span>{% endif %}</a>

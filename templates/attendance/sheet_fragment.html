@@ -17,7 +17,7 @@
                     <div class="text-xs font-normal text-muted">{{ lesson.effective_date|date:"D" }}</div>
                   </div>
                   {% if column.actions %}
-                    <div x-data="popupMenu()" x-bind="root">
+                    <div x-data="popupMenu()" x-bind="root" class="print:hidden">
                       <button type="button" id="lesson-{{ lesson.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="btn btn-sm btn-icon btn-ghost"
                               aria-label="{% blocktranslate with date=lesson.effective_date|date:'d.m' %}Actions for lesson {{ date }}{% endblocktranslate %}">{% icon "dots" %}</button>
                       <div id="lesson-{{ lesson.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="lesson-{{ lesson.pk }}-trigger" class="menu font-normal">
@@ -78,7 +78,7 @@
   <div class="card card-padded">
     <p class="text-sm text-muted">{% translate "No lessons have been opened for this month yet." %}</p>
     {% if can_manage %}
-      <form method="post" action="{{ open_month_url }}" class="mt-3">
+      <form method="post" action="{{ open_month_url }}" class="mt-3 print:hidden">
         {% csrf_token %}
         <input type="hidden" name="billing_month" value="{{ month|date:'Y-m' }}">
         <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>

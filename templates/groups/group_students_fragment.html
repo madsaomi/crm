@@ -4,7 +4,7 @@
   {% include "ui/live_notice.html" %}
   <div class="flex flex-wrap items-center justify-between gap-4">
     <h2 id="students-title" class="text-lg font-semibold">{% translate "Students of the group" %}</h2>
-    {% if enroll_url %}<a href="{{ enroll_url }}" class="btn btn-primary btn-sm">{% translate "Enroll" %}</a>{% endif %}
+    {% if enroll_url %}<a href="{{ enroll_url }}" class="btn btn-primary btn-sm print:hidden">{% translate "Enroll" %}</a>{% endif %}
   </div>
   {% include "groups/enrollments_table.html" with table=enrollments %}
 </section>

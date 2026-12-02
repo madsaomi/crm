@@ -85,6 +85,32 @@
   [x-cloak] {
     display: none !important;
   }
+
+  @page {
+    margin: 12mm;
+  }
+  @page landscape {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  @media print {
+    body {
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+    main {
+      max-width: none !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    a,
+    .link {
+      color: inherit !important;
+      text-decoration: none !important;
+    }
+  }
 }
 
 @layer components {
@@ -449,4 +475,75 @@
   .tint-7 { @apply border-tint-7-edge bg-tint-7 text-tint-7-ink; }
   .tint-booking { @apply border-booking-edge bg-booking text-booking-ink; }
   .tint-catchup { @apply border-catchup-edge bg-catchup text-catchup-ink; }
+
+  /* --- print -------------------------------------------------------------- */
+  @media print {
+    .print-landscape {
+      page: landscape;
+    }
+    .app-sidebar,
+    .nav-toggle,
+    .modal,
+    .menu,
+    .btn,
+    [data-live-notice],
+    [data-presence-topic],
+    section:has([data-lazy-placeholder]) {
+      display: none !important;
+    }
+    .card {
+      border-color: #cbd5e1 !important;
+      border-radius: 0 !important;
+      background: #ffffff !important;
+      box-shadow: none !important;
+      color: #000000 !important;
+    }
+    .sheet-frame {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    .sheet-boxed {
+      overflow: visible !important;
+      border-radius: 0 !important;
+      border-color: #cbd5e1 !important;
+    }
+    .sheet th,
+    .sheet td,
+    .sheet thead th {
+      border-color: #cbd5e1 !important;
+    }
+    .sheet thead {
+      display: table-header-group;
+    }
+    .sheet tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .sheet-frame .sheet thead th,
+    .sheet-sticky-col tbody th:first-child,
+    .sheet-sticky-col thead th:first-child {
+      position: static !important;
+      top: auto !important;
+      left: auto !important;
+      z-index: auto !important;
+      box-shadow: none !important;
+    }
+    #schedule-grid {
+      table-layout: fixed;
+      width: 100%;
+      font-size: 0.75rem;
+    }
+    #schedule-grid th,
+    #schedule-grid td {
+      min-width: 0 !important;
+      padding: 0.25rem !important;
+      white-space: normal !important;
+    }
+    .grid-block,
+    .mark,
+    .badge {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
 }

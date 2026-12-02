@@ -3,7 +3,7 @@
 <div x-data="quickSearch()" x-cloak x-show="isOpen"
      @open-search.window="open()"
      @keydown.window.ctrl.k.prevent="open()" @keydown.window.meta.k.prevent="open()"
-     class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
+     class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] print:hidden">
   <div class="absolute inset-0 bg-ink/40" @click="close()" aria-hidden="true"></div>
   <div role="dialog" aria-modal="true" aria-label="{% translate 'Search' %}" class="search-dialog"
        @keydown.escape.prevent="close()" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"

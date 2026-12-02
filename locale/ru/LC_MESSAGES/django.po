@@ -4299,3 +4299,5 @@ msgstr "За выбранный месяц с этими фильтрами ух
 
 msgid "No attendance or enrollment data for the selected month and filters."
 msgstr "За выбранный месяц с этими фильтрами нет данных о посещаемости и зачислениях."
+msgid "Print"
+msgstr "Печать"

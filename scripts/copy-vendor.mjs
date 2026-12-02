@@ -39,6 +39,7 @@ const icons = [
   "layout-sidebar-left-collapse", // fold the menu to icons
   "layout-sidebar-left-expand",
   "menu-2", // header sections on a phone
+  "printer", // print button
   "receipt", // payments
   "receipt-2",
   "rotate-clockwise", // catch-ups (retakes)
