@@ -1,18 +1,46 @@
-{% load ui %}
-{# Params: actions — (RowAction, url) pairs; querystring (optional, kept on POST targets); next (optional: page a POST or a linked form comes back to, e.g. the card showing child rows; added to links as ?next=). #}
-<div class="flex justify-end gap-2">
-  {% for action, url in actions %}
-    {% if action.method == "post" %}
-      <form method="post" action="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
-            hx-post="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
-            {% if action.confirm %}hx-confirm="{{ action.confirm }}"{% endif %}>
-        {% csrf_token %}
-        {% if action.versioned %}{% record_version_input record %}{% endif %}
-        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-        <button type="submit" class="{{ action.style }} btn-sm">{{ action.label }}</button>
-      </form>
-    {% else %}
-      <a href="{{ url }}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ action.style }} btn-sm"{% if action.modal %} data-modal{% endif %}>{{ action.label }}</a>
-    {% endif %}
-  {% endfor %}
-</div>
+{% load i18n ui %}
+{# Params: actions — (RowAction, url) pairs; menu (optional: compact «⋯» popup menu); row_id (unique suffix when menu=True); querystring (optional, kept on POST targets); next (optional: page a POST or a linked form comes back to, e.g. the card showing child rows; added to links as ?next=). #}
+{% if menu %}
+  <div x-data="popupMenu()" x-bind="root" class="flex justify-end">
+    <button type="button" id="row-{{ row_id }}-actions-trigger" x-ref="trigger" x-bind="trigger"
+            class="btn btn-sm btn-icon btn-ghost"
+            aria-label="{% translate 'Actions' %}">{% icon "dots" "size-4" %}</button>
+    <div id="row-{{ row_id }}-actions-menu" x-ref="menu" x-bind="menu" x-cloak role="menu"
+         aria-labelledby="row-{{ row_id }}-actions-trigger" class="menu">
+      {% for action, url in actions %}
+        {% if action.method == "post" %}
+          <form method="post" action="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
+                hx-post="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
+                {% if action.confirm %}hx-confirm="{{ action.confirm }}"{% endif %}>
+            {% csrf_token %}
+            {% if action.versioned %}{% record_version_input record %}{% endif %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <button type="submit" role="menuitem" tabindex="-1"
+                    class="menu-item{% if 'btn-danger' in action.style %} menu-item-danger{% endif %}">{{ action.label }}</button>
+          </form>
+        {% else %}
+          <a href="{{ url }}{% if next %}?next={{ next|urlencode }}{% endif %}"
+             role="menuitem" tabindex="-1" class="menu-item"
+             {% if action.modal %} data-modal{% endif %}>{{ action.label }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+{% else %}
+  <div class="flex justify-end gap-2">
+    {% for action, url in actions %}
+      {% if action.method == "post" %}
+        <form method="post" action="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
+              hx-post="{{ url }}{% if querystring %}?{{ querystring }}{% endif %}"
+              {% if action.confirm %}hx-confirm="{{ action.confirm }}"{% endif %}>
+          {% csrf_token %}
+          {% if action.versioned %}{% record_version_input record %}{% endif %}
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+          <button type="submit" class="{{ action.style }} btn-sm">{{ action.label }}</button>
+        </form>
+      {% else %}
+        <a href="{{ url }}{% if next %}?next={{ next|urlencode }}{% endif %}" class="{{ action.style }} btn-sm"{% if action.modal %} data-modal{% endif %}>{{ action.label }}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endif %}

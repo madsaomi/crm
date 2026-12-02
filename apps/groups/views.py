@@ -56,7 +56,7 @@ from . import services
 from .enrollment_table import group_enrollments_table
 from .events import notify_enrolled
 from .forms import EnrollForm, LeaveForm, TransferForm
-from .models import Enrollment, Group, GroupStatus
+from .models import Enrollment, Group, GroupStatus, _short_name
 from .policy import (
     can_see_contracts,
     can_see_price,
@@ -153,16 +153,38 @@ class GroupListView(ExcelExportMixin, GroupSection, ArchivableListView):
         ),
     )
     columns = (
-        Column(label=_("Group"), value="name", link=Group.get_absolute_url, sort="direction__name"),
-        Column(label=_("Branch · room"), value="room"),
-        Column(label=_("Days and time"), value=_slot, sort="start_time"),
-        Column(label=_("Teacher"), value="teacher", sort="teacher__last_name"),
+        Column(
+            label=_("Group"),
+            value="name",
+            link=Group.get_absolute_url,
+            sort="direction__name",
+            nowrap=True,
+        ),
+        Column(
+            label=_("Room"),
+            value=lambda group: group.room.name,
+            sort="room__name",
+            nowrap=True,
+        ),
+        Column(label=_("Days and time"), value=_slot, sort="start_time", nowrap=True),
+        Column(
+            label=_("Teacher"),
+            value=lambda group: _short_name(group.teacher),
+            sort="teacher__last_name",
+            nowrap=True,
+        ),
         Column(
             label=_("Students / seats"),
             value=seats_label,
-            badge=lambda group: _("No seats") if is_full(group) else None,
+            template_name="groups/_seats_cell.html",
+            sort="enrolled_count",
         ),
-        Column(label=_("Status"), value=lambda group: group.get_status_display(), sort="status"),
+        Column(
+            label=_("Status"),
+            value=lambda group: group.get_status_display(),
+            template_name="groups/_status_cell.html",
+            sort="status",
+        ),
     )
     empty_text = _("No groups yet.")
 

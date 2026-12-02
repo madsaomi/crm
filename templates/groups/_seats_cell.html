@@ -1,0 +1,5 @@
+{% if object.enrolled_count >= object.capacity %}
+  {% include "components/seat_bar.html" with count=object.enrolled_count capacity=object.capacity is_full=True %}
+{% else %}
+  {% include "components/seat_bar.html" with count=object.enrolled_count capacity=object.capacity is_full=False %}
+{% endif %}

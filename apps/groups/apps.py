@@ -14,6 +14,7 @@ class GroupsConfig(AppConfig):
         from apps.students.models import Student
         from apps.students.policy import register_teacher_student_scope
         from apps.ui.card_regions import CardRegion, register_card_region
+        from apps.ui.listing import Column, ListColumnAddon, register_list_column
         from apps.ui.navigation import HeaderLink, register_header_link
 
         from .models import Enrollment, Group
@@ -24,6 +25,7 @@ class GroupsConfig(AppConfig):
             visible_groups,
         )
         from .student_card import student_groups_region
+        from .student_list import prepare_student_groups, student_groups_text
         from .timeline import register_groups_timeline
         from .views import GroupSection
 
@@ -76,6 +78,18 @@ class GroupsConfig(AppConfig):
                 fragment_id="student-groups",
                 build=student_groups_region,
                 order=10,
+            )
+        )
+        register_list_column(
+            ListColumnAddon(
+                list_url_name="students:student_list",
+                column=Column(
+                    label=_("Groups"),
+                    value=student_groups_text,
+                    template_name="groups/_student_groups_cell.html",
+                ),
+                position=2,
+                prepare=prepare_student_groups,
             )
         )
         register_groups_timeline()
