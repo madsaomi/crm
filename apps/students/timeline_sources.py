@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from urllib.parse import quote
 
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -86,8 +87,6 @@ def timeline_context(
     if kind:
         more_params.append(f"kind={kind}")
     if page.next_before:
-        from urllib.parse import quote
-
         more_params.append(f"before={quote(page.next_before)}")
     more_url = f"{timeline_url}?{'&'.join(more_params)}" if more_params else timeline_url
     return {
@@ -103,5 +102,7 @@ def timeline_context(
 
 
 def student_timeline_region(student, user) -> RegionContent | None:
-    """The «Timeline» full-width region at the bottom of the student card."""
-    return RegionContent(context=timeline_context(student, user))
+    """The «Timeline» full-width region at the bottom of the student card (lazy-loaded)."""
+    return RegionContent(
+        context={"timeline_url": reverse("students:student_timeline", args=[student.pk])}
+    )

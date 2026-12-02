@@ -46,9 +46,7 @@ def interaction_events(
     return events
 
 
-def task_events(
-    student, user, before: datetime.datetime | None, limit: int
-) -> list[TimelineEvent]:
+def task_events(student, user, before: datetime.datetime | None, limit: int) -> list[TimelineEvent]:
     qs = visible_tasks(Task.objects.filter(student=student), user).select_related(
         "assignee", "done_by"
     )

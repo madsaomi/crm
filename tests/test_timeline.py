@@ -13,7 +13,7 @@ from apps.catchups.models import CatchUp
 from apps.comments.models import Comment
 from apps.contracts.models import Contract
 from apps.groups.models import Enrollment
-from apps.students.models import Contact, Student
+from apps.students.models import Contact, ContactKind, Student
 from apps.students.timeline import (
     KIND_ATTENDANCE,
     KIND_BILLING,
@@ -28,9 +28,12 @@ from apps.students.timeline import (
     unregister_timeline_source,
 )
 from apps.tasks.models import Interaction, InteractionDirection, InteractionKind
-from tests.test_groups import make_group, world  # noqa: F401
+from tests import test_groups
 
 pytestmark = pytest.mark.django_db
+
+world = test_groups.world
+make_group = test_groups.make_group
 
 
 def _make_student(last_name="Иванов", first_name="Иван", **extra) -> Student:
@@ -44,20 +47,39 @@ def test_timeline_merges_and_orders_descending(make_user):
 
     def src_a(s, u, before, limit):
         return [
-            TimelineEvent(at=now - datetime.timedelta(hours=3), kind=KIND_CHANGES, icon="history", title="Old A"),
-            TimelineEvent(at=now - datetime.timedelta(hours=1), kind=KIND_CHANGES, icon="history", title="New A"),
+            TimelineEvent(
+                at=now - datetime.timedelta(hours=3),
+                kind=KIND_CHANGES,
+                icon="history",
+                title="Old A",
+            ),
+            TimelineEvent(
+                at=now - datetime.timedelta(hours=1),
+                kind=KIND_CHANGES,
+                icon="history",
+                title="New A",
+            ),
         ]
 
     def src_b(s, u, before, limit):
         return [
-            TimelineEvent(at=now - datetime.timedelta(hours=2), kind=KIND_BILLING, icon="cash", title="Mid B"),
+            TimelineEvent(
+                at=now - datetime.timedelta(hours=2),
+                kind=KIND_BILLING,
+                icon="cash",
+                title="Mid B",
+            ),
         ]
 
     register_timeline_source(
-        TimelineSource(key="_test_a", label="A", roles=(Role.ADMIN,), events=src_a, kind=KIND_CHANGES)
+        TimelineSource(
+            key="_test_a", label="A", roles=(Role.ADMIN,), events=src_a, kind=KIND_CHANGES
+        )
     )
     register_timeline_source(
-        TimelineSource(key="_test_b", label="B", roles=(Role.ADMIN,), events=src_b, kind=KIND_BILLING)
+        TimelineSource(
+            key="_test_b", label="B", roles=(Role.ADMIN,), events=src_b, kind=KIND_BILLING
+        )
     )
     try:
         events = timeline_for(student, admin, limit=10)
@@ -74,13 +96,12 @@ def test_timeline_limit_and_load_more_pagination(client, make_user):
     base = timezone.now()
 
     for i in range(5):
-        Comment.objects.create(
+        comment = Comment.objects.create(
             target=student,
             author=admin,
             text=f"Comment {i}",
         )
-        # Ensure distinct created_at timestamps
-        Comment.all_objects.filter(pk=Comment.objects.latest("pk").pk).update(
+        Comment.all_objects.filter(pk=comment.pk).update(
             created_at=base - datetime.timedelta(minutes=5 - i)
         )
 
@@ -136,7 +157,9 @@ def test_timeline_filter_by_kind_and_attendance_only_absences(client, world, mak
         duration_minutes=90,
         billing_month=datetime.date(2026, 9, 1),
     )
-    Attendance.objects.create(lesson=lesson1, enrollment=enrollment, status=AttendanceStatus.PRESENT)
+    Attendance.objects.create(
+        lesson=lesson1, enrollment=enrollment, status=AttendanceStatus.PRESENT
+    )
     Attendance.objects.create(lesson=lesson2, enrollment=enrollment, status=AttendanceStatus.ABSENT)
     Payment.objects.create(
         student=student,
@@ -163,7 +186,7 @@ def test_timeline_filter_by_kind_and_attendance_only_absences(client, world, mak
 
     att_events = timeline_for(student, manager, kind=KIND_ATTENDANCE)
     assert len(att_events) == 1
-    assert "04.09" not in att_events[0].title or att_events[0].kind == KIND_ATTENDANCE
+    assert att_events[0].kind == KIND_ATTENDANCE
 
     bill_events = timeline_for(student, manager, kind=KIND_BILLING)
     assert len(bill_events) == 1
@@ -183,13 +206,13 @@ def test_timeline_filter_by_kind_and_attendance_only_absences(client, world, mak
     assert "Called parent" not in resp.content.decode("utf-8")
 
 
-def test_timeline_permissions_teacher_and_foreign_student(client, world, make_user):
+def test_timeline_permissions_teacher_and_foreign_student(client, world):
     manager = world["manager"]
     teacher_own = world["aysulu"]
     teacher_other = world["bekzod"]
     group = make_group(world, teacher=teacher_own)
     student = _make_student()
-    Contact.objects.create(student=student, phone="998901234567", who="Мама")
+    Contact.objects.create(student=student, phone="998901234567", kind=ContactKind.MOTHER)
     Enrollment.objects.create(
         student=student, group=group, contract_number="LS-999", start_date=group.start_date
     )
@@ -202,7 +225,7 @@ def test_timeline_permissions_teacher_and_foreign_student(client, world, make_us
         received_by=manager,
     )
 
-    # Own teacher sees student timeline, but NO payments, NO contracts, NO contract numbers, NO phones
+    # Own teacher sees student timeline, but NO payments, contracts, contract numbers or phones.
     teacher_events = timeline_for(student, teacher_own)
     assert teacher_events
     joined = "\n".join(f"{e.title} {e.details}" for e in teacher_events)
@@ -212,14 +235,14 @@ def test_timeline_permissions_teacher_and_foreign_student(client, world, make_us
     assert "998901234567" not in joined
     assert all(e.kind != KIND_BILLING for e in teacher_events)
 
-    # Foreign teacher sees nothing and gets 404 on endpoint
+    # Foreign teacher sees nothing and gets 404 on endpoint.
     assert timeline_for(student, teacher_other) == []
     client.force_login(teacher_other)
     url = reverse("students:student_timeline", args=[student.pk])
     assert client.get(url).status_code == 404
 
 
-def test_timeline_query_count_bounded(django_assert_max_num_queries, world, make_user):
+def test_timeline_query_count_bounded(client, django_assert_max_num_queries, world):
     manager = world["manager"]
     group = make_group(world)
     student = _make_student()
@@ -246,9 +269,12 @@ def test_timeline_query_count_bounded(django_assert_max_num_queries, world, make
             lesson=lesson, enrollment=enrollment, status=AttendanceStatus.ABSENT
         )
 
-    with django_assert_max_num_queries(20):
-        events = timeline_for(student, manager, limit=30)
-    assert len(events) > 5
+    client.force_login(manager)
+    url = reverse("students:student_timeline", args=[student.pk])
+    with django_assert_max_num_queries(25):
+        resp = client.get(url)
+    assert resp.status_code == 200
+    assert b"Note 5" in resp.content
 
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER])
@@ -263,3 +289,4 @@ def test_student_card_opens_with_timeline_for_all_roles(client, world, make_user
     resp = client.get(student.get_absolute_url())
     assert resp.status_code == 200
     assert b'id="student-timeline"' in resp.content
+    assert b'hx-trigger="load"' in resp.content

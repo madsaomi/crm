@@ -77,8 +77,6 @@ def card_regions_for(
         content = region.build(record, user)
         if content is not None:
             rendered.append(
-                RenderedRegion(
-                    region.template_name, content, region.fragment_id, region.full_width
-                )
+                RenderedRegion(region.template_name, content, region.fragment_id, region.full_width)
             )
     return rendered

@@ -4140,3 +4140,6 @@ msgstr "Фильтры ленты"
 
 msgid "Load more"
 msgstr "Показать ещё"
+
+msgid "Loading…"
+msgstr "Загрузка…"

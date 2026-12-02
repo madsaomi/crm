@@ -1,8 +1,15 @@
 {% load i18n %}
-{# The full-width «Timeline» region at the bottom of the student card. #}
+{# The full-width «Timeline» region at the bottom of the student card, loaded lazily via HTMX. #}
 <section id="student-timeline" class="card card-padded" aria-labelledby="timeline-title">
   <h2 id="timeline-title" class="text-lg font-semibold">{% translate "Timeline" %}</h2>
-  <div id="student-timeline-body" class="mt-4">
-    {% include "students/_timeline_body.html" %}
+  <div
+    id="student-timeline-body"
+    class="mt-4"
+    hx-get="{{ region.timeline_url }}"
+    hx-trigger="load"
+    hx-swap="innerHTML"
+    aria-busy="true"
+  >
+    <p class="text-sm text-muted">{% translate "Loading…" %}</p>
   </div>
 </section>

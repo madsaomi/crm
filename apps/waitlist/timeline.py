@@ -21,9 +21,7 @@ from .policy import WAITLIST_ROLES
 def application_events(
     student, user, before: datetime.datetime | None, limit: int
 ) -> list[TimelineEvent]:
-    qs = Application.objects.filter(student=student).select_related(
-        "direction", "level", "branch"
-    )
+    qs = Application.objects.filter(student=student).select_related("direction", "level", "branch")
     if before is not None:
         qs = qs.filter(created_at__lt=before)
     qs = qs.order_by("-created_at", "-pk")[:limit]
