@@ -8,14 +8,26 @@ class AttendanceConfig(AppConfig):
     verbose_name = _("Attendance")
 
     def ready(self) -> None:
+        from apps.accounts.roles import Role
         from apps.groups.models import Group
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
+        from apps.ui.home import HomePanel, register_home_panel
 
         from .card_regions import group_attendance_region, student_attendance_region
+        from .home import teacher_home_panel
         from .realtime import register
 
         register()
+        register_home_panel(
+            HomePanel(
+                key="lessons-today",
+                roles=(Role.TEACHER,),
+                template_name="attendance/home_panel.html",
+                build=teacher_home_panel,
+                order=10,
+            )
+        )
         register_card_region(
             CardRegion(
                 key="attendance",

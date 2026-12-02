@@ -143,6 +143,14 @@
     @apply p-6 sm:p-7;
   }
 
+  /* A key number on the home page (apps.ui.home): label, big value, note. */
+  .stat-tile {
+    @apply flex flex-col gap-1 transition hover:border-accent;
+  }
+  .stat-value {
+    @apply text-2xl font-semibold tabular-nums;
+  }
+
   /* --- badges, avatars, seats -------------------------------------------- */
   /* Pill marking a record that is out of use (archived, deactivated). */
   .badge {

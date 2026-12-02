@@ -1,12 +1,37 @@
 {% extends "base.html" %}
 {% load i18n %}
+{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats), the panels other apps register (lessons today, catch-ups today), then «My groups» for managers and administrators. #}
 {% block content %}
+{% blocktranslate asvar welcome %}Hello, {{ user }}{% endblocktranslate %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">{{ welcome }}</h1>
+  <p class="text-sm text-muted">{{ today|date:"l, j E Y" }} · {{ user.get_role_display }}</p>
+</div>
+
+{% if home_stats %}
+  <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {% for stat in home_stats %}
+      <a href="{{ stat.value.url }}" class="card card-padded stat-tile">
+        <span class="text-sm text-muted">{{ stat.label }}</span>
+        <span class="stat-value {% if stat.value.alert %}text-danger{% endif %}">{{ stat.value.value }}</span>
+        {% if stat.value.note %}<span class="text-xs text-muted">{{ stat.value.note }}</span>{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% for home_panel in home_panels %}
+  {% include home_panel.template_name with panel=home_panel.context %}
+{% endfor %}
+
 {% if my_groups %}
-  {% include "components/page_header.html" with title=title actions="dashboard/_my_groups_toggle.html" %}
+  {# A section of the page under the greeting (the page's one h1), so its title is an h2. #}
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+    <h2 id="my-groups-title" class="text-xl font-semibold">{{ title }}</h2>
+    {% include "dashboard/_my_groups_toggle.html" %}
+  </div>
   {% include "dashboard/_my_groups.html" %}
-{% else %}
-  {% blocktranslate asvar welcome %}Welcome, {{ user }}{% endblocktranslate %}
-  {% include "components/page_header.html" with title=welcome %}
-  <p class="text-muted">{% translate "Groups, students and payments will appear here." %}</p>
+{% elif not home_stats and not home_panels %}
+  <p class="text-muted">{% translate "Choose a section in the menu." %}</p>
 {% endif %}
 {% endblock %}
