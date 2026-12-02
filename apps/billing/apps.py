@@ -21,6 +21,7 @@ class BillingConfig(AppConfig):
             group_billing_region,
             student_billing_region,
         )
+        from .timeline import register_billing_timeline
         from .home import debts_stat
         from .policy import MONEY_ROLES
         from .realtime import register
@@ -83,3 +84,4 @@ class BillingConfig(AppConfig):
                 order=30,
             )
         )
+        register_billing_timeline()

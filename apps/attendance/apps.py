@@ -15,6 +15,7 @@ class AttendanceConfig(AppConfig):
         from apps.ui.home import HomePanel, register_home_panel
 
         from .card_regions import group_attendance_region, student_attendance_region
+        from .timeline import register_attendance_timeline
         from .home import teacher_home_panel
         from .realtime import register
 
@@ -46,3 +47,4 @@ class AttendanceConfig(AppConfig):
                 order=20,
             )
         )
+        register_attendance_timeline()

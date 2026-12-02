@@ -14,6 +14,7 @@ class ContractsConfig(AppConfig):
         from apps.ui.card_regions import CardRegion, register_card_region
 
         from .card_regions import student_contracts_region
+        from .timeline import register_contracts_timeline
 
         register_card_region(
             CardRegion(
@@ -24,3 +25,4 @@ class ContractsConfig(AppConfig):
                 order=40,
             )
         )
+        register_contracts_timeline()

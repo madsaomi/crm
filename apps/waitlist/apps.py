@@ -18,6 +18,7 @@ class WaitlistConfig(AppConfig):
 
         from . import realtime
         from .card_regions import student_applications_region
+        from .timeline import register_waitlist_timeline
         from .home import active_applications_stat
         from .hooks import mark_application_enrolled
         from .quick_search import search_applications
@@ -65,4 +66,5 @@ class WaitlistConfig(AppConfig):
             )
         )
         register_enrollment_listener(mark_application_enrolled)
+        register_waitlist_timeline()
         realtime.register()

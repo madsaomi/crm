@@ -26,6 +26,7 @@ class CatchUpsConfig(AppConfig):
 
         from . import realtime
         from .card_regions import student_catchups_region
+        from .timeline import register_catchups_timeline
         from .home import queue_stat, supporter_home_panel
         from .notes import mark_catchup_note
         from .policy import READ_ROLES
@@ -87,3 +88,4 @@ class CatchUpsConfig(AppConfig):
                 order=35,
             )
         )
+        register_catchups_timeline()

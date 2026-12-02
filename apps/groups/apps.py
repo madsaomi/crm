@@ -24,6 +24,7 @@ class GroupsConfig(AppConfig):
             visible_groups,
         )
         from .student_card import student_groups_region
+        from .timeline import register_groups_timeline
         from .views import GroupSection
 
         register_topic_access(Group._meta.label_lower, record_access(Group, visible_groups))
@@ -77,3 +78,4 @@ class GroupsConfig(AppConfig):
                 order=10,
             )
         )
+        register_groups_timeline()
