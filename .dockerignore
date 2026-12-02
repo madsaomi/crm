@@ -10,3 +10,5 @@ media
 # Local tool folders left by external agents
 .task*-tools/
 .venv-tools/
+backups
+.env.prod
