@@ -453,56 +453,125 @@
   .mark-note {
     @apply ml-0.5 inline-flex text-success;
   }
+  /* --- the attendance sheet, laid out like the centre's sheet -------------- */
+  /* Narrow rows and one narrow column per lesson, so a month fits on a screen. */
+  .att-sheet th,
+  .att-sheet td {
+    @apply py-0.5;
+  }
+  .att-sheet tr > :first-child {
+    @apply px-2;
+  }
+  .att-sheet .mark-trigger {
+    @apply h-6 min-w-8;
+  }
+  /* The row's number in front of the name («1  Айтимов Бекмурат»). */
+  .att-num {
+    @apply mr-2 inline-block w-5 text-right text-xs font-normal text-muted tabular-nums;
+  }
+  /* A lesson's column: its number over its date, then a short note. */
+  .att-col {
+    @apply relative w-11 min-w-11 px-0.5 pt-1 pb-1 text-center align-top leading-tight;
+  }
+  .att-col-num {
+    @apply block text-[0.6875rem] font-normal text-muted tabular-nums;
+  }
+  .att-col-date {
+    @apply block text-xs font-semibold text-ink tabular-nums;
+  }
+  .att-col-note {
+    @apply mt-0.5 block text-[0.625rem] font-normal leading-tight whitespace-normal text-muted;
+  }
+  .att-col-off .att-col-date {
+    @apply text-muted line-through;
+  }
+  /* The lesson's «⋯» menu: in the corner, seen on hover or keyboard focus
+     (always on a touch screen, which has no hover). */
+  .att-col-menu {
+    @apply absolute top-0 right-0 opacity-0 transition-opacity;
+  }
+  .att-col:hover .att-col-menu,
+  .att-col:focus-within .att-col-menu,
+  .att-col-menu:has([aria-expanded="true"]) {
+    @apply opacity-100;
+  }
+  @media (hover: none) {
+    .att-col-menu {
+      @apply opacity-100;
+    }
+  }
+  .att-col-trigger {
+    @apply inline-flex size-5 items-center justify-center rounded text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent;
+  }
   /* A cell outside the student's dates or of a cancelled lesson. */
   .cell-off {
     @apply bg-hover;
   }
 
   /* --- schedule blocks ---------------------------------------------------- */
-  /* Fixed layout: the first column keeps its width, the others share the
-     rest equally (so a long name is cut, with a tooltip, instead of widening
-     its column); --schedule-columns (set on the table) keeps each at least
-     5rem (a half-hour slot) or 12rem (a room) wide. */
+  /* The grid, as on the centre's sheet: rooms down the side, half hours
+     across, one line per block. Fixed layout: the first column keeps its
+     width and the others share the rest equally, so a long name is cut (the
+     tooltip has it) instead of widening its column; --schedule-columns (set
+     on the table) keeps each at least 3.25rem (a half hour) or 11rem (a
+     room) wide. */
   .schedule-grid {
-    @apply table-fixed;
+    @apply table-fixed text-xs;
+  }
+  .schedule-grid th,
+  .schedule-grid td {
+    @apply px-1.5 py-0;
   }
   .schedule-grid .schedule-corner {
-    @apply text-xs;
+    @apply h-8 text-xs;
   }
   .schedule-grid-times {
-    width: max(100%, calc(10rem + var(--schedule-columns) * 5rem));
+    width: max(100%, calc(6.5rem + var(--schedule-columns) * 3.25rem));
   }
-  .schedule-grid-times .schedule-corner { @apply w-40; }
-  .schedule-grid-times .schedule-col { @apply text-xs tabular-nums; }
+  .schedule-grid-times .schedule-corner { @apply w-26; }
+  .schedule-grid-times .schedule-col { @apply px-1 text-center font-semibold tabular-nums; }
+  .schedule-grid-times .schedule-col-half { @apply font-normal text-muted; }
   .schedule-grid-rooms {
-    width: max(100%, calc(4.5rem + var(--schedule-columns) * 12rem));
+    width: max(100%, calc(4rem + var(--schedule-columns) * 11rem));
   }
-  .schedule-grid-rooms .schedule-corner { @apply w-18; }
-  .schedule-grid-rooms .schedule-col { @apply align-bottom; }
+  .schedule-grid-rooms .schedule-corner { @apply w-16; }
   .schedule-room {
-    @apply align-top;
+    @apply h-8 align-middle;
   }
   .schedule-time {
-    @apply h-10 py-1 align-top text-xs font-medium whitespace-nowrap tabular-nums text-ink-soft;
+    @apply h-8 align-middle font-semibold whitespace-nowrap tabular-nums text-ink-soft;
   }
   /* The half hour is a quieter line than the hour. */
   .schedule-time-half {
     @apply font-normal text-muted;
   }
   .schedule-cell {
-    @apply p-1 align-top;
+    @apply h-8 p-0.5 align-middle;
+  }
+  /* The MWF / TTS band heading of week mode. */
+  .schedule-grid .schedule-band > th {
+    @apply static h-7 shadow-none border-t-2 border-line-strong bg-sheet-head py-0 text-left text-xs font-semibold text-ink;
+  }
+  .schedule-band-label {
+    @apply sticky left-2 rounded bg-accent-soft px-1.5 py-0.5 text-accent;
   }
   .grid-block {
-    @apply min-w-0 overflow-hidden rounded-md border-l-3 px-2 py-1 text-xs leading-snug;
+    @apply flex h-6 min-w-0 items-center gap-1 overflow-hidden rounded border-l-3 px-1.5 text-xs leading-none;
   }
-  .grid-block .link {
-    @apply text-inherit;
+  a.grid-block {
+    @apply hover:brightness-95 focus-visible:outline-2 focus-visible:outline-accent;
   }
-  .grid-block-title {
-    @apply block truncate font-semibold;
+  .grid-block-name {
+    @apply min-w-0 flex-1 truncate;
   }
-  .grid-block-line {
-    @apply flex min-w-0 items-center gap-2 whitespace-nowrap;
+  .grid-block-seats {
+    @apply shrink-0 tabular-nums opacity-80;
+  }
+  .grid-block-full {
+    @apply rounded bg-danger-soft px-1 font-semibold text-danger opacity-100;
+  }
+  .legend-swatch {
+    @apply inline-block size-3 rounded-sm border-l-3;
   }
   .tint-0 { @apply border-tint-0-edge bg-tint-0 text-tint-0-ink; }
   .tint-1 { @apply border-tint-1-edge bg-tint-1 text-tint-1-ink; }

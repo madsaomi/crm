@@ -67,6 +67,8 @@ def get_grid(client, user, **params):
     # day set follows the date's weekday (MWF/TTS), so "today" made these tests
     # pass or fail depending on the day they ran.
     params.setdefault("date", MONDAY.isoformat())
+    # One day set unless a test asks otherwise; week mode (both sets) has its own tests.
+    params.setdefault("mode", "set")
     client.force_login(user)
     return client.get(GRID, params)
 
@@ -163,7 +165,7 @@ def test_bad_parameters_fall_back_to_defaults():
     assert selection == ScheduleSelection(
         branch_id=1,
         date=MONDAY,
-        mode=DayMode.SET,
+        mode=DayMode.WEEK,
         day_set=DaysPattern.MWF,
         layout=Layout.ROOMS_AS_COLUMNS,
     )
@@ -558,3 +560,75 @@ def test_grid_without_any_branch_says_to_add_one(client, make_user):
 
     assert "Филиалов пока нет" in content
     assert "В этом филиале пока нет кабинетов" not in content
+
+
+# --- week mode: MWF above TTS, as on the centre's sheet ----------------------------------
+
+
+def week_grid(client, user, **params):
+    params.setdefault("date", MONDAY.isoformat())
+    client.force_login(user)
+    return client.get(GRID, params)
+
+
+def band_groups(response) -> list[list[Group]]:
+    return [
+        [
+            group_of(item)
+            for row in band["grid"].rows
+            for cell in row.cells
+            for item in cell.items
+            if item.kind == "group"
+        ]
+        for band in response.context["bands"]
+    ]
+
+
+def test_week_is_the_default_and_stacks_mwf_above_tts(world, client):
+    mwf = group(world)
+    tts = group(world, weekdays=TTS, teacher=world["bekzod"], room=world["room2"])
+    response = week_grid(client, world["manager"])
+    assert response.context["selection"].mode is DayMode.WEEK
+    assert [band["label"] for band in response.context["bands"]] == ["MWF", "TTS"]
+    assert band_groups(response) == [[mwf], [tts]]
+    html = response.content.decode()
+    assert html.index('class="schedule-band-label">MWF') < html.index(
+        'class="schedule-band-label">TTS'
+    )
+
+
+def test_week_bands_share_columns(world, client):
+    group(world, start_time=datetime.time(9))
+    group(
+        world,
+        weekdays=TTS,
+        teacher=world["bekzod"],
+        room=world["room2"],
+        start_time=datetime.time(18),
+    )
+    response = week_grid(client, world["manager"], layout="times")
+    mwf, tts = response.context["bands"]
+    assert mwf["grid"].column_headings == tts["grid"].column_headings
+    assert [room.pk for room in mwf["rooms"]] == [room.pk for room in tts["rooms"]]
+
+
+def test_rooms_sort_naturally():
+    from apps.catalog.models import Room
+    from apps.schedule.timetable import room_sort_key
+
+    rooms = [Room(pk=index, name=name) for index, name in enumerate(["10", "2", "1", "Зал"])]
+    assert [room.name for room in sorted(rooms, key=room_sort_key)] == ["1", "2", "10", "Зал"]
+
+
+def test_week_legend_lists_directions_once(world, client):
+    group(world)
+    group(world, weekdays=TTS, teacher=world["bekzod"], room=world["room2"])
+    legend = week_grid(client, world["manager"]).context["legend"]
+    assert [name for _tint, name in legend] == [str(world["kids56"].direction)]
+
+
+def test_week_mode_hides_money_from_teachers(world, client):
+    group(world, monthly_price=777_777)
+    group(world, weekdays=TTS, teacher=world["bekzod"], room=world["room2"], monthly_price=777_777)
+    html = week_grid(client, world["aysulu"]).content.decode()
+    assert format_sum(777_777) not in html

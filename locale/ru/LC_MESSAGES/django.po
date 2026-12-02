@@ -4505,3 +4505,10 @@ msgid_plural "%(counter)s seats"
 msgstr[0] "%(counter)s место"
 msgstr[1] "%(counter)s места"
 msgstr[2] "%(counter)s мест"
+
+#. Schedule week mode
+msgid "Week"
+msgstr "Неделя"
+
+msgid "MWF and TTS together"
+msgstr "MWF и TTS вместе"

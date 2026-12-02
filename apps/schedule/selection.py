@@ -17,6 +17,8 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from urllib.parse import urlencode
 
+from django.utils.translation import gettext
+
 from apps.groups.weekdays import DaysPattern, Weekday, from_mask
 
 from .grid import Layout
@@ -27,8 +29,9 @@ DAY_SETS = (DaysPattern.MWF, DaysPattern.TTS)
 
 
 class DayMode(StrEnum):
-    """A set of days (MWF / TTS) or one weekday."""
+    """Both sets (MWF above TTS, as on the centre's sheet), one set, or one weekday."""
 
+    WEEK = "week"
     SET = "set"
     DAY = "day"
 
@@ -72,7 +75,7 @@ class ScheduleSelection:
         return cls(
             branch_id=_parse_choice(query.get("branch"), branch_ids, default_branch_id),
             date=date,
-            mode=_parse_enum(DayMode, query.get("mode"), DayMode.SET),
+            mode=_parse_enum(DayMode, query.get("mode"), DayMode.WEEK),
             day_set=_parse_day_set(query.get("days"), date),
             layout=_parse_enum(Layout, query.get("layout"), default_layout),
             only_mine=offers_only_mine and query.get("mine") == "1",
@@ -102,7 +105,16 @@ class ScheduleSelection:
         """The weekdays shown: the set, or the chosen date's weekday."""
         if self.mode is DayMode.DAY:
             return 1 << self.date.weekday()
+        if self.mode is DayMode.WEEK:
+            return DaysPattern.MWF.mask | DaysPattern.TTS.mask
         return self.day_set.mask
+
+    def bands(self) -> list[ScheduleSelection]:
+        """What the grid stacks: in week mode MWF then TTS (each a set of its
+        own), otherwise just this selection."""
+        if self.mode is not DayMode.WEEK:
+            return [self]
+        return [replace(self, mode=DayMode.SET, day_set=pattern) for pattern in DAY_SETS]
 
     @property
     def week_start(self) -> datetime.date:
@@ -141,15 +153,24 @@ class ScheduleSelection:
 
     @property
     def set_tabs(self) -> list[Tab]:
-        """MWF / TTS (switching to set mode)."""
+        """The whole week (MWF and TTS together), MWF, TTS."""
+        week = Tab(
+            label=gettext("Week"),
+            title=gettext("MWF and TTS together"),
+            query=self.query(mode=DayMode.WEEK),
+            is_current=self.mode is DayMode.WEEK,
+        )
         return [
-            Tab(
-                label=str(pattern.label),
-                title=", ".join(day.abbreviation for day in from_mask(pattern.mask)),
-                query=self.query(mode=DayMode.SET, day_set=pattern),
-                is_current=self.mode is DayMode.SET and self.day_set is pattern,
-            )
-            for pattern in DAY_SETS
+            week,
+            *[
+                Tab(
+                    label=str(pattern.label),
+                    title=", ".join(day.abbreviation for day in from_mask(pattern.mask)),
+                    query=self.query(mode=DayMode.SET, day_set=pattern),
+                    is_current=self.mode is DayMode.SET and self.day_set is pattern,
+                )
+                for pattern in DAY_SETS
+            ],
         ]
 
     @property

@@ -122,34 +122,67 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
         user = self.request.user
         branches = list(Branch.objects.order_by("name", "pk"))
         selection = self.get_selection(branches)
-        table = timetable.timetable_for(selection, user)
-        placements = table.placements()
-        time_range = TimeRange.covering(((p.start, p.end) for p in placements), default=DEFAULT_DAY)
+        bands = self.get_bands(selection)
         today = timezone.localdate()
         context.update(
             page_title=_("Schedule"),
             realtime_topic=SCHEDULE_TOPIC,
             selection=selection,
             branches=branches,
-            rooms=table.rooms,
-            grid=build_grid(
-                [(room.pk, room) for room in table.rooms], placements, time_range, selection.layout
-            ),
+            rooms=bands[0]["rooms"],
+            bands=bands,
+            grid=bands[0]["grid"],
+            legend=_legend(band["blocks"] for band in bands),
             layout_tabs=selection.layout_tabs(LAYOUT_LABELS),
             today_query=selection.today_query(today),
             is_today=selection.date == today,
             offers_only_mine=is_teacher(user),
             book_url=self._book_url(selection),
             book_label=BookingSection.create_label,
-            has_blocks=bool(table.blocks),
+            has_blocks=any(band["blocks"] for band in bands),
             is_filtered=bool(self.request.GET),
         )
         return context
+
+    def get_bands(self, selection: ScheduleSelection) -> list[dict[str, Any]]:
+        """One grid per band (MWF and TTS in week mode, else one), over the
+        same rooms and hours, so the bands' columns line up."""
+        user = self.request.user
+        tables = [(band, timetable.timetable_for(band, user)) for band in selection.bands()]
+        rooms = {room.pk: room for _band, table in tables for room in table.rooms}
+        lanes = [(room.pk, room) for room in sorted(rooms.values(), key=timetable.room_sort_key)]
+        placements = [(band, table.placements()) for band, table in tables]
+        time_range = TimeRange.covering(
+            ((p.start, p.end) for _band, items in placements for p in items), default=DEFAULT_DAY
+        )
+        week = len(tables) > 1
+        return [
+            {
+                "label": band.day_set.label if week else None,
+                "days": ", ".join(day.abbreviation for day in band.shown_weekdays),
+                "rooms": [room for _pk, room in lanes],
+                "blocks": table.blocks,
+                "grid": build_grid(lanes, items, time_range, selection.layout),
+            }
+            for (band, table), (_same, items) in zip(tables, placements, strict=True)
+        ]
 
     def _book_url(self, selection: ScheduleSelection) -> str | None:
         if not can_act_as(self.request.user, *BookingSection.write_roles):
             return None
         return f"{reverse('schedule:booking_create')}?date={selection.date.isoformat()}"
+
+
+def _legend(block_lists) -> list[tuple[int, str]]:
+    """``(tint, direction)`` of the groups shown, by direction name: the key to
+    the colours, since a block itself names only teacher and level."""
+    seen: dict[str, int] = {}
+    for blocks in block_lists:
+        for block in blocks:
+            if block.kind == "group":
+                seen.setdefault(block.direction, block.tint)
+    by_name = sorted(seen.items(), key=lambda item: item[0].casefold())
+    return [(tint, name) for name, tint in by_name]
 
 
 # --- bookings --------------------------------------------------------------

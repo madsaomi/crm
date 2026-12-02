@@ -62,33 +62,46 @@
 </div>
 
 {% if rooms and has_blocks %}
+{% if legend %}
+  <ul class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft" aria-label="{% translate 'Directions' %}">
+    {% for tint, name in legend %}
+      <li class="flex items-center gap-1.5"><span class="legend-swatch tint-{{ tint }}" aria-hidden="true"></span>{{ name }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
 <div class="card sheet-frame">
-  {# Fixed layout: the first column keeps its width and the time slot (or room) columns share the rest equally, never narrower than 5rem (12rem for a room). #}
+  {# Fixed layout: the first column keeps its width and the time slot (or room) columns share the rest equally (see .schedule-grid in input.css). Week mode stacks MWF above TTS over the same columns, as on the centre's sheet. #}
   <table class="sheet sheet-sticky-col schedule-grid {% if grid.spans_rows %}schedule-grid-rooms{% else %}schedule-grid-times{% endif %}" id="schedule-grid"
          style="--schedule-columns: {{ grid.column_headings|length }}">
     <thead>
       <tr>
         <th scope="col" class="schedule-corner">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
         {% for heading in grid.column_headings %}
-          <th scope="col" class="schedule-col">
-            {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}<span class="tabular-nums">{{ heading }}</span>{% endif %}
+          <th scope="col" class="schedule-col{% if not grid.spans_rows and heading|slice:'3:' == '30' %} schedule-col-half{% endif %}">
+            {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}{{ heading }}{% endif %}
           </th>
         {% endfor %}
       </tr>
     </thead>
+    {% for band in bands %}
     <tbody>
-      {% for row in grid.rows %}
+      {% if band.label %}
+        <tr class="schedule-band">
+          <th scope="rowgroup" colspan="{{ band.grid.column_headings|length|add:1 }}"><span class="schedule-band-label">{{ band.label }}</span> <span class="font-normal text-muted">{{ band.days }}</span></th>
+        </tr>
+      {% endif %}
+      {% for row in band.grid.rows %}
         <tr>
-          {% if grid.spans_rows %}
+          {% if band.grid.spans_rows %}
             <th scope="row" class="schedule-time{% if row.heading|slice:'3:' == '30' %} schedule-time-half{% endif %}">{{ row.heading }}</th>
           {% else %}
             <th scope="row" class="schedule-room">{% include "schedule/room_heading.html" with room=row.heading %}</th>
           {% endif %}
           {% for cell in row.cells %}
-            <td {% if grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="schedule-cell">
+            <td {% if band.grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="schedule-cell">
               {% if not cell.is_empty %}
-                {% if cell.has_conflict %}<span class="badge badge-alert mb-1">{% translate "Overlap" %}</span>{% endif %}
-                <div class="flex flex-col gap-1">
+                {% if cell.has_conflict %}<span class="badge badge-alert mb-0.5">{% translate "Overlap" %}</span>{% endif %}
+                <div class="flex flex-col gap-0.5">
                   {% for block in cell.items %}{% include "schedule/block.html" %}{% endfor %}
                 </div>
               {% endif %}
@@ -97,6 +110,7 @@
         </tr>
       {% endfor %}
     </tbody>
+    {% endfor %}
   </table>
 </div>
 {% elif rooms %}

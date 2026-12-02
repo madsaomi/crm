@@ -1,30 +1,23 @@
 {% load i18n %}
-{# One block of the schedule grid. Registered sources can supply a template. #}
-{# Two short lines; the block's place in the grid already shows the time, so the full details are in the tooltip. #}
+{# One block of the schedule grid: one line, as on the centre's sheet («Umida · Kids 8 · 5/12»). The colour names the direction (legend above the grid); the full details are in the tooltip. Registered sources can supply a template. #}
 {# Colour: .tint-booking for a booking, .tint-<block.tint> (by direction) for a group; the text takes the tint's own dark ink. #}
 {% if block.template_name %}
   {% include block.template_name with block=block only %}
 {% elif block.kind == "booking" %}
   {% blocktranslate with reason=block.reason asvar booking_title %}Booking: {{ reason }}{% endblocktranslate %}
-  <div class="grid-block tint-booking" title="{{ booking_title }} · {% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}">
-    <a href="{{ block.url }}" class="grid-block-title link">{{ booking_title }}</a>
-    <div class="grid-block-line">{% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}</div>
-  </div>
+  <a href="{{ block.url }}" class="grid-block tint-booking" title="{{ booking_title }} · {% if block.date_label %}{{ block.date_label }}, {% endif %}{{ block.time_label }}">
+    <span class="grid-block-name">{{ booking_title }}</span>
+  </a>
 {% else %}
-  <div class="grid-block tint-{{ block.tint }}" title="{{ block.level }} · {{ block.teacher }} · {{ block.time_label }}{% if block.days_note %} · {{ block.days_note }}{% endif %} · {% blocktranslate with seats=block.seats %}Students: {{ seats }}{% endblocktranslate %}">
-    {% if block.url %}
-      <a href="{{ block.url }}" class="grid-block-title link">{{ block.level }}</a>
+  {% blocktranslate with seats=block.seats asvar seats_title %}Students: {{ seats }}{% endblocktranslate %}
+  {% with details=block.direction|add:" · "|add:block.level_name|add:" · "|add:block.teacher|add:" · "|add:block.time_label %}
+  {% if block.url %}<a href="{{ block.url }}"{% else %}<div{% endif %} class="grid-block tint-{{ block.tint }}" title="{{ details }}{% if block.days_note %} · {{ block.days_note }}{% endif %} · {{ seats_title }}">
+    <span class="grid-block-name"><span class="font-semibold">{{ block.teacher_short }}</span> {{ block.level_name }}{% if block.days_note %} <span class="opacity-75">({{ block.days_note }})</span>{% endif %}</span>
+    {% if block.is_full %}
+      <span class="grid-block-seats grid-block-full" aria-label="{% translate 'No seats' %}">{{ block.seats }}</span>
     {% else %}
-      <span class="grid-block-title">{{ block.level }}</span>
+      <span class="grid-block-seats">{{ block.seats }}</span>
     {% endif %}
-    <div class="grid-block-line">
-      <span class="truncate">{{ block.teacher }}</span>
-      {% if block.is_full %}
-        <span class="badge badge-alert ml-auto shrink-0">{% translate "No seats" %}</span>
-      {% else %}
-        <span class="ml-auto shrink-0 tabular-nums">{{ block.seats }}</span>
-      {% endif %}
-    </div>
-    {% if block.days_note %}<div class="grid-block-line opacity-80">{{ block.days_note }}</div>{% endif %}
-  </div>
+  {% if block.url %}</a>{% else %}</div>{% endif %}
+  {% endwith %}
 {% endif %}
