@@ -5,7 +5,8 @@ first column differs: the group card lists students, the student card
 lists groups. Links point only at records the reader may open, and the row
 actions ("Transfer", "Mark as left") are offered only to who may change
 groups, on active enrollments of groups not in the archive. The contract
-column is left out for who may not see contract numbers (teachers).
+column is left out for who may not see contract numbers (teachers); the
+group card's phone column, for who may not see contacts.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from apps.students.models import Student
-from apps.students.policy import visible_students
+from apps.students.policy import can_see_contacts, visible_students
 from apps.ui.listing import RowAction
 
 from .models import Enrollment, Group
@@ -67,6 +68,22 @@ class EnrollmentTable:
     empty_text: str | Promise
     show_contract: bool
     has_actions: bool = False
+    show_contacts: bool = False
+
+    @property
+    def roster_columns(self) -> int:
+        """Columns of the group card's list: №, student, study, textbook, dates,
+        status, and the optional phone, contract and actions."""
+        return 6 + self.show_contacts + self.show_contract + self.has_actions
+
+    @property
+    def active_rows(self) -> list[EnrollmentRow]:
+        return [row for row in self.rows if not row.muted]
+
+    @property
+    def former_rows(self) -> list[EnrollmentRow]:
+        """Transferred and left students, listed under the current ones."""
+        return [row for row in self.rows if row.muted]
 
 
 def _ordered(enrollments: QuerySet) -> list[Enrollment]:
@@ -77,9 +94,21 @@ def _ordered(enrollments: QuerySet) -> list[Enrollment]:
     return rows
 
 
+def _by_name(enrollments: list[Enrollment]) -> list[Enrollment]:
+    """Current students by name (as numbered on the sheet), then the former ones."""
+    return sorted(
+        enrollments,
+        key=lambda e: (not e.is_active, e.student.full_name.casefold() if e.is_active else ""),
+    )
+
+
 def group_enrollments_table(group: Group, user, *, can_change: bool) -> EnrollmentTable:
     """The group card's students; ``can_change`` adds the row actions."""
-    enrollments = _ordered(Enrollment.objects.filter(group=group))
+    show_contacts = can_see_contacts(user)
+    queryset = Enrollment.objects.filter(group=group)
+    if show_contacts:
+        queryset = queryset.prefetch_related("student__contacts")
+    enrollments = _by_name(_ordered(queryset))
     readable = set(
         visible_students(
             Student.objects.filter(pk__in={e.student_id for e in enrollments}), user
@@ -102,6 +131,7 @@ def group_enrollments_table(group: Group, user, *, can_change: bool) -> Enrollme
         empty_text=_("No students in this group yet."),
         show_contract=can_see_contracts(user),
         has_actions=any(row.actions for row in rows),
+        show_contacts=show_contacts,
     )
 
 

@@ -1,0 +1,36 @@
+{% load i18n %}
+{# The group card's list of students, numbered as on the group's tab of the centre's sheet: the current students by name, then (muted, with the reason) the ones who were transferred or left. Param: table — apps.groups.enrollment_table.EnrollmentTable (group_enrollments_table). Phones only with table.show_contacts, contracts only with table.show_contract. #}
+{% if table.rows %}
+  <div class="sheet-boxed mt-4">
+    <table class="sheet roster">
+      <thead>
+        <tr>
+          <th scope="col" class="roster-num">№</th>
+          <th scope="col">{% translate "Student" %}</th>
+          {% if table.show_contacts %}<th scope="col">{% translate "Phone" %}</th>{% endif %}
+          <th scope="col">{% translate "School or university" %}</th>
+          {% if table.show_contract %}<th scope="col">{% translate "Contract" %}</th>{% endif %}
+          <th scope="col">{% translate "Textbook" %}</th>
+          <th scope="col">{% translate "Dates" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          {% if table.has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table.active_rows %}
+          {% include "groups/group_roster_row.html" with number=forloop.counter %}
+        {% endfor %}
+        {% if table.former_rows %}
+          <tr class="roster-split">
+            <th scope="rowgroup" colspan="{{ table.roster_columns }}">{% translate "Left the group" %}</th>
+          </tr>
+          {% for row in table.former_rows %}
+            {% include "groups/group_roster_row.html" with number="" %}
+          {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="mt-4 text-sm text-muted">{{ table.empty_text }}</p>
+{% endif %}

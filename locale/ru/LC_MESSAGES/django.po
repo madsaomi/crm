@@ -4512,3 +4512,11 @@ msgstr "Неделя"
 
 msgid "MWF and TTS together"
 msgstr "MWF и TTS вместе"
+
+#. Group card laid out like the sheet
+msgid "Left the group"
+msgstr "Ушли из группы"
+
+msgctxt "textbook"
+msgid "given"
+msgstr "есть"

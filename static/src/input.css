@@ -222,6 +222,45 @@
     @apply rounded-lg border border-dashed border-line-strong p-3 text-center text-xs text-muted;
   }
 
+  /* --- a record's facts in one strip (the group card) ---------------------- */
+  .facts {
+    @apply flex flex-wrap gap-x-8 gap-y-3 text-sm;
+  }
+  .fact dt {
+    @apply text-xs text-muted;
+  }
+  .fact dd {
+    @apply mt-1 font-medium text-ink;
+  }
+  /* Secondary facts under the strip, set only when filled in. */
+  .facts-more {
+    @apply mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-sm;
+  }
+  .facts-more > div {
+    @apply flex gap-1;
+  }
+  .facts-more dt {
+    @apply text-muted;
+  }
+  /* The group's numbered list of students; former students under a divider row. */
+  .roster .roster-num {
+    @apply w-10 text-right text-muted tabular-nums;
+  }
+  .roster .roster-split > th {
+    @apply border-t-2 border-line-strong bg-sheet-head py-1 text-xs font-semibold text-ink-soft;
+  }
+  /* A folded card section (the long change history of a group). */
+  .history-fold-summary {
+    @apply flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden;
+  }
+  .history-fold-summary::before {
+    content: "▸";
+    @apply text-muted transition-transform;
+  }
+  .history-fold[open] .history-fold-summary::before {
+    @apply rotate-90;
+  }
+
   /* --- badges, avatars, seats -------------------------------------------- */
   /* Pill marking a record that is out of use (archived, deactivated). */
   .badge {

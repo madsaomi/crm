@@ -1,7 +1,10 @@
 {% load i18n %}
-{# Param: entries — from apps.ui.history.history_entries (newest first). #}
-<section class="card card-padded" aria-labelledby="history-title">
+{# Params: entries — from apps.ui.history.history_entries (newest first); collapsed (optional) — folded under its heading until opened, for cards where the history is long and rarely read. #}
+{% if collapsed %}<details class="card card-padded history-fold">
+  <summary class="history-fold-summary"><h2 id="history-title" class="text-lg font-semibold">{% translate "Change history" %}</h2><span class="text-sm text-muted tabular-nums">{{ entries|length }}</span></summary>
+{% else %}<section class="card card-padded" aria-labelledby="history-title">
   <h2 id="history-title" class="text-lg font-semibold">{% translate "Change history" %}</h2>
+{% endif %}
   {% if entries %}
     <ol class="mt-4 divide-y divide-line">
       {% for entry in entries %}
@@ -27,4 +30,4 @@
   {% else %}
     <p class="mt-4 text-sm text-muted">{% translate "No changes recorded yet." %}</p>
   {% endif %}
-</section>
+{% if collapsed %}</details>{% else %}</section>{% endif %}
