@@ -1,0 +1,10 @@
+{% extends "ui/form.html" %}
+{% load i18n %}
+{% block form_extra %}
+  <details>
+    <summary class="text-sm font-medium">{% translate "Selected records" %}</summary>
+    <ul class="mt-2 space-y-1 text-sm" role="list">
+      {% for record in records %}<li>{{ record }}</li>{% endfor %}
+    </ul>
+  </details>
+{% endblock %}

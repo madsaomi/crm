@@ -1,7 +1,11 @@
-{% load i18n %}
+{% load i18n l10n %}
 <div id="catchup-queue" class="space-y-6" {% include "ui/live_attrs.html" with fragment="catchup-queue" topic=queue_topic %}>
 {% include "ui/live_notice.html" %}
 {% if rows %}
+{% if bulk_actions %}
+<div x-data="{ selected: [] }">
+  {% include "ui/bulk_actions.html" %}
+{% endif %}
 <form method="post" action="{{ assign_url }}">
   {% csrf_token %}
   <input type="hidden" name="branch" value="{{ selected_branch }}">
@@ -10,7 +14,7 @@
     <table class="sheet">
       <thead>
         <tr>
-          {% if can_change %}<th scope="col" class="w-px"><span class="sr-only">{% translate "Select" %}</span></th>{% endif %}
+          {% if can_change or bulk_actions %}<th scope="col" class="w-px"><span class="sr-only">{% translate "Select" %}</span></th>{% endif %}
           <th scope="col">{% translate "Student" %}</th>
           <th scope="col">{% translate "Group" %}</th>
           <th scope="col">{% translate "Lesson" %}</th>
@@ -21,8 +25,8 @@
       <tbody>
         {% for row in rows %}
           <tr>
-            {% if can_change %}
-              <td><input type="checkbox" name="missed" value="{{ row.mark.pk }}"
+            {% if can_change or bulk_actions %}
+              <td><input type="checkbox" {% if can_change %}name="missed"{% endif %} {% if bulk_actions %}x-model="selected"{% endif %} value="{{ row.mark.pk|unlocalize }}"
                          aria-label="{% blocktranslate with student=row.student date=row.lesson.effective_date|date:'d.m' %}Select {{ student }} · {{ date }}{% endblocktranslate %}"></td>
             {% endif %}
             <td><a href="{{ row.student.get_absolute_url }}" class="link">{{ row.student }}</a></td>
@@ -41,6 +45,7 @@
     </div>
   {% endif %}
 </form>
+{% if bulk_actions %}</div>{% endif %}
 {% elif is_filtered %}
   {% translate "Nothing matches these filters." as nothing_found %}
   {% include "components/empty_state.html" with text=nothing_found %}

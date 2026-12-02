@@ -41,3 +41,10 @@ def task_changed(task, *, by, previous=None):
     if previous is not None:
         topics.add(personal_topic(previous.assignee_id))
     notify_changes(topics, by=by, kind="task")
+
+
+def tasks_created(tasks, *, by):
+    # Newly created tasks have no open detail screens to invalidate.
+    topics = {LIST_TOPIC, personal_topic(by.pk)}
+    topics.update(personal_topic(task.assignee_id) for task in tasks)
+    notify_changes(topics, by=by, kind="task")

@@ -10,7 +10,7 @@ from . import policy
 from .models import Task
 
 
-class TaskForm(StyledFormMixin, forms.ModelForm):
+class TaskFieldsForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = Task
         fields = (
@@ -19,9 +19,6 @@ class TaskForm(StyledFormMixin, forms.ModelForm):
             "assignee",
             "due_date",
             "due_time",
-            "student",
-            "group",
-            "application",
         )
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
@@ -37,6 +34,14 @@ class TaskForm(StyledFormMixin, forms.ModelForm):
             .objects.filter(Q(pk__in=assignees.values("pk")) | Q(pk=self.instance.assignee_id))
             .order_by("last_name", "first_name", "username")
         )
+
+
+class TaskForm(TaskFieldsForm):
+    class Meta(TaskFieldsForm.Meta):
+        fields = (*TaskFieldsForm.Meta.fields, "student", "group", "application")
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, user=user, **kwargs)
         fields = {
             "student": policy.linkable_students(user),
             "group": policy.linkable_groups(user),

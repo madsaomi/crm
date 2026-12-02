@@ -1,0 +1,14 @@
+{% extends modal|yesno:"ui/modal_frame.html,ui/section.html" %}
+{% load i18n %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block section_content %}
+{% include "components/page_header.html" with title=page_title %}
+<div class="{% if modal %}modal-form{% else %}card card-padded max-w-xl{% endif %} space-y-4">
+  <p class="text-sm text-danger" role="alert">{{ error }}</p>
+  {% if modal %}
+    <button type="button" class="btn" data-modal-close>{% translate "Close" %}</button>
+  {% else %}
+    <a href="{{ cancel_url }}" class="btn">{% translate "Cancel" %}</a>
+  {% endif %}
+</div>
+{% endblock %}

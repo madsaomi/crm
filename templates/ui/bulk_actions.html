@@ -1,0 +1,15 @@
+{% load i18n %}
+<form method="post" class="mb-3 flex flex-wrap items-center gap-2" x-cloak x-show="selected.length">
+  {% csrf_token %}
+  <input type="hidden" name="ids" :value="selected.join(',')">
+  <span class="text-sm" role="status">{% translate "Selected:" %} <span x-text="selected.length"></span></span>
+  {% for action in bulk_actions %}
+    {% if action.modal %}
+      <a href="{{ action.url }}" data-modal class="btn btn-sm"
+         :href="$el.getAttribute('data-action-url') + '?' + new URLSearchParams({ ids: selected.join(','), next: window.location.pathname + window.location.search })"
+         data-action-url="{{ action.url }}">{{ action.label }}</a>
+    {% else %}
+      <button type="submit" formaction="{{ action.url }}" class="btn btn-sm" :disabled="!selected.length">{{ action.label }}</button>
+    {% endif %}
+  {% endfor %}
+</form>

@@ -6,19 +6,26 @@ the last link of the lock order in ``plans/CONVENTIONS.md`` (after
 only points to. Logging an interaction locks nothing: it inserts one row (and
 maybe a follow-up task). Edits compare the form's ``record_version`` with the
 locked row, so a second editor does not silently overwrite the first.
+Bulk creation locks only the author's user row, before checking for retries.
 Realtime notices go out after commit (``realtime.task_changed``).
 """
 
 from __future__ import annotations
 
 import datetime
+from collections import Counter
+from collections.abc import Sequence
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from simple_history.utils import bulk_create_with_history
 
+from apps.accounts.roles import can_act_as
 from apps.core.versions import EditVersion
 from apps.realtime.publish import notify_changed
 from apps.realtime.topics import topic_for
@@ -74,6 +81,58 @@ def save_task(task: Task, *, by: AbstractBaseUser, version: EditVersion | None =
         task.save_as(by)
         realtime.task_changed(task, by=by, previous=previous)
     return task
+
+
+@transaction.atomic
+def create_tasks_for(
+    records: Sequence[Student] | Sequence[Application], *, template_task_fields: dict, by
+) -> int:
+    """Create tasks for rows already scoped by their source list.
+
+    Identical open tasks by the same author today count toward the batch,
+    including their multiplicity when multiple absences refer to one student.
+    """
+    if not can_act_as(by, *policy.TASK_ROLES):
+        raise PermissionDenied
+    if not records:
+        return 0
+
+    template = Task(**template_task_fields, created_by=by)
+    _ensure_assignee_allowed(by, template, None)
+    template.full_clean()
+    fields = {
+        "title": template.title,
+        "description": template.description,
+        "assignee_id": template.assignee_id,
+        "due_date": template.due_date,
+        "due_time": template.due_time,
+    }
+    link = "student_id" if isinstance(records[0], Student) else "application_id"
+    requested = Counter(record.pk for record in records)
+    # Serialise retries without blocking foreign keys to the author.
+    get_user_model().objects.select_for_update(no_key=True).only("pk").get(pk=by.pk)
+    existing = (
+        Task.objects.filter(
+            **fields,
+            **{f"{link}__in": requested},
+            created_by=by,
+            created_at__date=timezone.localdate(),
+            status=TaskStatus.OPEN,
+        )
+        .order_by()
+        .values_list(link)
+        .annotate(total=Count("pk"))
+    )
+    requested.subtract(dict(existing))
+    tasks = [
+        Task(**fields, **{link: pk}, created_by=by)
+        for pk, count in requested.items()
+        for index in range(count)
+    ]
+    if tasks:
+        bulk_create_with_history(tasks, Task, default_user=by)
+        realtime.tasks_created(tasks, by=by)
+    return len(tasks)
 
 
 def close_task(
