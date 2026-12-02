@@ -949,3 +949,25 @@
 - Проверены `git diff --check`, покрытие новых строк русскими переводами, отсутствие дубликатов, `fuzzy` и переводов из одних вопросительных знаков, синтаксис изменений скрипта копирования и наличие локальных SVG и нужных классов в собранном CSS. CSS не менялся; в `static/` добавлены только два SVG.
 - Не запущены Ruff, проверка миграций, компиляция переводов, pytest и браузерный обход: `docker compose -p crm20` недоступен (нет `docker`), запуск локального Python запрещён, загрузка утилит не удалась, `npm` не найден. Ревьюеру: выполнить проверки из `plans/README.md` с `docker compose -p crm20` и открыть список, карточку, отчёт и главную на русском под админом, менеджером и преподавателем.
 - Коммиты не созданы: каждая попытка `git add` завершалась `Permission denied` на `.git/worktrees/CRM-wt20/index.lock`. Изменения остались в рабочем дереве; ветка не менялась, мержей и пушей не было.
+
+### 2026-12-02 17:18 · Gemini 4 Hydrogen · задача 23 · ветка step-23-timeline
+**Статус:** на проверке
+**Сделано:**
+- Реестр ленты событий `apps/students/timeline.py` (`TimelineEvent`, `TimelineSource`, `register_timeline_source`, `timeline_for`, `timeline_page`, `group_events_by_day`, `timeline_kinds_for`) и поддержка полноширинных регионов карточки (`full_width=True` в `apps/ui/card_regions.py` и `templates/ui/detail.html`).
+- Источники событий зарегистрированы в `AppConfig.ready()`:
+  - `apps/billing/timeline.py`: оплаты, начисления, скидки (`MONEY_ROLES`);
+  - `apps/attendance/timeline.py`: только пропуски (`ABSENT`, `EXCUSED`) в видимых группах;
+  - `apps/catchups/timeline.py`: отработки (`READ_ROLES`);
+  - `apps/groups/timeline.py`: зачисления, переводы, уходы (без номера договора для преподавателя);
+  - `apps/waitlist/timeline.py`: заявки;
+  - `apps/contracts/timeline.py`: договоры (`CONTRACT_ROLES`);
+  - `apps/tasks/timeline.py`: журнал общения и задачи (`visible_tasks`);
+  - `apps/comments/timeline.py`: комментарии;
+  - `apps/students/timeline_sources.py`: изменения карточки ученика и контактов (контакты скрыты от преподавателя).
+- Экран: полноширинный регион `#student-timeline` на карточке ученика (`templates/students/timeline_region.html`, `_timeline_body.html`, `_timeline_items.html`), HTMX-эндпоинт `/students/<pk>/timeline/` (`StudentTimelineView`) с фильтр-чипами по типам и пагинацией «Показать ещё» по курсору `before`.
+- Русские переводы в `locale/ru/LC_MESSAGES/django.po` (UTF-8, без `fuzzy` и `???`).
+- Тесты в `tests/test_timeline.py`: слияние и порядок, курсорная пагинация и `400` на битый `before`, фильтры по типам и только пропуски в посещаемости, права (преподаватель не видит деньги/договоры/телефоны, чужой ученик → 404), ограничение числа запросов (`django_assert_max_num_queries`), открытие карточки под всеми ролями.
+**Не сделано / осталось:** не запущены `ruff`, `makemigrations --check --dry-run`, `compilemessages` и `pytest` в Docker (нет сети/контейнеров в песочнице); не проверено в браузере.
+**Тронутые файлы:** `apps/ui/card_regions.py`, `templates/ui/detail.html`, `apps/students/{timeline,timeline_sources,views,urls,apps}.py`, `apps/{billing,attendance,catchups,groups,waitlist,contracts,tasks,comments}/{timeline,apps}.py`, `templates/students/{timeline_region,_timeline_body,_timeline_items}.html`, `locale/ru/LC_MESSAGES/django.po`, `tests/test_timeline.py`, `plans/{STATUS,HANDOFF}.md`.
+**Проверки:** `python -m py_compile` ✓ · проверка `.po` (UTF-8, без дублей и `???`) ✓ · `ruff`/`pytest`/`compilemessages` не запускались.
+**Следующий шаг:** в Docker-окружении прогнать `ruff check .`, `ruff format --check .`, `makemigrations --check --dry-run`, `compilemessages -l ru --ignore=node_modules --ignore=.venv`, `pytest -q` и проверить ленту на `/students/<pk>/` в браузере под разными ролями.

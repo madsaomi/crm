@@ -1,0 +1,27 @@
+{% load i18n %}
+<nav class="flex flex-wrap gap-1.5" aria-label="{% translate 'Timeline filters' %}">
+  <button
+    type="button"
+    class="tab {% if not region.selected_kind %}tab-current{% endif %}"
+    hx-get="{{ region.timeline_url }}"
+    hx-target="#student-timeline-body"
+    hx-swap="innerHTML"
+  >{% translate "All" %}</button>
+  {% for kind_key, kind_label in region.kinds %}
+    <button
+      type="button"
+      class="tab {% if region.selected_kind == kind_key %}tab-current{% endif %}"
+      hx-get="{{ region.timeline_url }}?kind={{ kind_key }}"
+      hx-target="#student-timeline-body"
+      hx-swap="innerHTML"
+    >{{ kind_label }}</button>
+  {% endfor %}
+</nav>
+
+<div class="mt-4">
+  {% if region.days %}
+    {% include "students/_timeline_items.html" %}
+  {% else %}
+    {% include "components/empty_state.html" with text=region.empty_text %}
+  {% endif %}
+</div>

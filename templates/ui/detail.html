@@ -9,10 +9,11 @@
 <div class="grid gap-6 xl:grid-cols-2">
   <div class="min-w-0 space-y-6">
     {% block card_main %}{% endblock %}
-    {% for card_region in card_regions %}{% include card_region.template_name with region=card_region.content.context %}{% endfor %}
+    {% for card_region in card_regions %}{% if not card_region.full_width %}{% include card_region.template_name with region=card_region.content.context %}{% endif %}{% endfor %}
   </div>
   <div class="min-w-0 space-y-6">{% block card_aside %}{% endblock %}</div>
 </div>
+{% for card_region in card_regions %}{% if card_region.full_width %}<div class="mt-6">{% include card_region.template_name with region=card_region.content.context %}</div>{% endif %}{% endfor %}
 {% block card_below %}{% endblock %}
 <div class="mt-6">
   {% include "components/history.html" with entries=history %}

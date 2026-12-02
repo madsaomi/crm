@@ -21,6 +21,7 @@ class WaitlistConfig(AppConfig):
         from .home import active_applications_stat
         from .hooks import mark_application_enrolled
         from .quick_search import search_applications
+        from .timeline import register_waitlist_timeline
         from .views import ApplicationSection
 
         register_search_provider(
@@ -65,4 +66,5 @@ class WaitlistConfig(AppConfig):
             )
         )
         register_enrollment_listener(mark_application_enrolled)
+        register_waitlist_timeline()
         realtime.register()
