@@ -340,17 +340,16 @@
   }
   /* The modal window for short forms (apps/ui/modal.py, static/js/modal.js). */
   .modal {
-    @apply m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-line bg-surface p-0 text-ink shadow-xl;
-    max-height: calc(100dvh - 2rem);
+    @apply m-auto w-[calc(100%-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] overflow-hidden rounded-xl border border-line bg-surface p-0 text-ink shadow-xl sm:w-[calc(100%-2rem)] sm:max-h-[calc(100dvh-2rem)];
   }
   .modal::backdrop {
     background: rgb(15 23 42 / 0.45);
   }
   .modal-close {
-    @apply absolute top-3 right-3;
+    @apply absolute top-2 right-2 z-10 size-11 sm:top-3 sm:right-3 sm:size-7;
   }
   .modal-content {
-    @apply max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 pr-12;
+    @apply max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 pr-13 sm:max-h-[calc(100dvh-2rem)] sm:p-5 sm:pr-12;
   }
   .modal-content h1 {
     @apply text-lg;
