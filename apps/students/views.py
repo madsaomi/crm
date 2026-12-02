@@ -72,9 +72,9 @@ class StudentPickerView(StudentSection, ReadRequiredMixin, View):
         return render_picker_results(request, students.order_by("last_name", "first_name", "pk"))
 
 
-def _contacts_summary(student: Student) -> str:
-    contacts = list(student.contacts.all())  # prefetched; archived contacts excluded
-    return ", ".join(str(contact) for contact in contacts[:LIST_CONTACTS]) or "—"
+def _primary_contact_summary(student: Student) -> str:
+    contact = student.primary_contact
+    return str(contact) if contact is not None else "—"
 
 
 def _grade_choices(user):
@@ -85,13 +85,14 @@ def _yes_no_choices(user):
     return [("1", _("Yes")), ("0", _("No"))]
 
 
-CONTACTS_COLUMN = Column(label=_("Contacts"), value=_contacts_summary)
+CONTACTS_COLUMN = Column(
+    label=_("Primary contact"), value=_primary_contact_summary, nowrap=True
+)
 
 
 class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
     export_url_name = "students:student_export"
     select_related = ("family",)
-    prefetch_related = ("contacts",)
     filters = (
         ListFilter(
             param="occupation",
@@ -108,8 +109,13 @@ class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
         ),
     )
     columns = (
+        Column(label="№", value="", row_number=True, numeric=True),
         Column(
-            label=_("Full name"), value="full_name", link=Student.get_absolute_url, sort="last_name"
+            label=_("Full name"),
+            value="full_name",
+            link=Student.get_absolute_url,
+            sort="last_name",
+            nowrap=True,
         ),
         Column(
             label=_("School or university, grade / year"),
@@ -120,7 +126,13 @@ class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
     )
     empty_text = _("No students yet.")
 
-    def get_columns(self) -> tuple[Column, ...]:
+    def get_queryset(self) -> QuerySet:
+        queryset = super().get_queryset()
+        if can_see_contacts(self.request.user):
+            queryset = queryset.prefetch_related("contacts")
+        return queryset
+
+    def get_base_columns(self) -> tuple[Column, ...]:
         if can_see_contacts(self.request.user):
             return self.columns
         return tuple(column for column in self.columns if column is not CONTACTS_COLUMN)

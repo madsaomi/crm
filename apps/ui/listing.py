@@ -29,19 +29,28 @@ def _always(obj: Model, user: AbstractBaseUser) -> bool:
     return True
 
 
-def render_row(obj, columns, actions, user, *, badge=None) -> dict:
+def render_row(
+    obj, columns, actions, user, *, badge=None, row_number: int | None = None
+) -> dict:
+    badge_index = next(
+        (idx for idx, column in enumerate(columns) if not column.row_number),
+        0,
+    )
     return {
         "object": obj,
         "cells": [
             {
-                "value": column.render(obj),
+                "value": column.render(obj, row_number=row_number),
                 "url": column.url(obj),
                 "badge": column.badge_for(obj),
                 "badge_style": column.badge_style_for(obj),
+                "row_badge": badge if idx == badge_index else None,
                 "template_name": column.template_name,
                 "numeric": column.numeric,
+                "nowrap": column.nowrap,
+                "row_number": column.row_number,
             }
-            for column in columns
+            for idx, column in enumerate(columns)
         ],
         "badge": badge,
         "muted": badge is not None,
@@ -77,12 +86,14 @@ class Column:
     template_name: str | None = None
     sort: str | None = None
     numeric: bool = False
+    nowrap: bool = False
+    row_number: bool = False
 
     def sort_field(self, model: type[Model]) -> str | None:
         """What a click on the header orders by, or ``None`` (not sortable)."""
         if self.sort:
             return self.sort
-        if isinstance(self.value, str):
+        if isinstance(self.value, str) and self.value:
             try:
                 field = model._meta.get_field(self.value)
             except Exception:  # a property or a method, not a column
@@ -90,7 +101,9 @@ class Column:
             return self.value if getattr(field, "concrete", False) else None
         return None
 
-    def render(self, obj: Model) -> Any:
+    def render(self, obj: Model, *, row_number: int | None = None) -> Any:
+        if self.row_number:
+            return row_number if row_number is not None else ""
         if callable(self.value):
             return self.value(obj)
         return getattr(obj, self.value)
@@ -180,3 +193,26 @@ class RowAction:
         if self.url_for is not None:
             return self.url_for(obj)
         return reverse(self.url_name, args=[obj.pk])
+
+
+@dataclass(frozen=True, kw_only=True)
+class ListColumnAddon:
+    """An extra column an upper app plugs into another app's list screen."""
+
+    list_url_name: str
+    column: Column
+    position: int | None = None
+    prepare: Callable[[list[Any], AbstractBaseUser], None] | None = None
+
+
+_COLUMN_ADDONS: dict[str, list[ListColumnAddon]] = {}
+
+
+def register_list_column(addon: ListColumnAddon) -> None:
+    """Register an extra column for ``addon.list_url_name``."""
+    _COLUMN_ADDONS.setdefault(addon.list_url_name, []).append(addon)
+
+
+def list_column_addons_for(list_url_name: str) -> tuple[ListColumnAddon, ...]:
+    """Return registered extra columns for ``list_url_name``."""
+    return tuple(_COLUMN_ADDONS.get(list_url_name, ()))

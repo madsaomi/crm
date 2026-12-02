@@ -4639,3 +4639,10 @@ msgid_plural "%(days)s days"
 msgstr[0] "%(days)s день"
 msgstr[1] "%(days)s дня"
 msgstr[2] "%(days)s дней"
+#. lists
+msgid "Room"
+msgstr "Кабинет"
+
+#. lists
+msgid "Primary contact"
+msgstr "Контакт"

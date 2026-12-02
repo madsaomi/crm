@@ -458,8 +458,61 @@ def test_list_row_shows_seats_and_links_to_card(world, client):
     content = client.get(reverse("groups:group_list")).content.decode()
 
     assert group.get_absolute_url() in content
-    assert "0/12" in content
+    assert "0 из 12" in content
+    assert 'class="seat-bar ' in content
+    assert 'class="badge">' in content
     assert "MWF 09:00–10:30" in content
+    assert f">{group.room.name}<" in content or f">{group.room.name}</td>" in content
+    assert "Сараев · 101" not in content
+    assert "Aysulu Karimova" not in content
+
+
+def test_group_list_export_outputs_plain_text(world, client):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    group = make_group(world)
+    client.force_login(world["admin"])
+
+    response = client.get(reverse("groups:group_export"))
+
+    assert response.status_code == 200
+    wb = load_workbook(BytesIO(b"".join(response.streaming_content)))
+    rows = list(wb.active.iter_rows(values_only=True))
+    assert rows[1] == (
+        group.name,
+        group.room.name,
+        "MWF 09:00–10:30",
+        "Aysulu",
+        "0/12",
+        group.get_status_display(),
+    )
+
+
+def test_group_list_queries_stay_constant(world, client):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    make_group(world)
+    client.force_login(world["manager"])
+    url = reverse("groups:group_list")
+
+    with CaptureQueriesContext(connection) as one_group:
+        assert client.get(url).status_code == 200
+
+    for idx in range(5):
+        make_group(
+            world,
+            room=world["room2"] if idx % 2 else world["uni_room"],
+            teacher=world["bekzod"] if idx % 2 else world["aysulu"],
+            start_time=datetime.time(11 + idx, 0),
+        )
+
+    with CaptureQueriesContext(connection) as many_groups:
+        assert client.get(url).status_code == 200
+
+    assert len(many_groups) == len(one_group)
 
 
 def test_manager_creates_group_from_the_form(world, client):

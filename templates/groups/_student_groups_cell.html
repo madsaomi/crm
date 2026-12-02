@@ -1,0 +1,9 @@
+{% if object.listed_groups %}
+  <div class="flex flex-wrap gap-1">
+    {% for group in object.listed_groups %}
+      <a href="{{ group.url }}" class="badge hover:border-accent hover:text-accent">{{ group.label }}</a>
+    {% endfor %}
+  </div>
+{% else %}
+  —
+{% endif %}

@@ -581,3 +581,172 @@ def test_new_family_is_not_created_without_commit():  # OO-019
     form.save(commit=False)
 
     assert not Family.objects.exists()
+
+
+@pytest.mark.django_db
+def test_list_rows_use_popup_menu_for_actions(login, student):
+    content = login(Role.MANAGER).get(reverse("students:student_list")).content.decode()
+
+    assert 'x-data="popupMenu()"' in content
+    assert 'role="menu"' in content
+    assert 'role="menuitem"' in content
+    assert "aria-labelledby=" in content
+    assert "hx-confirm=" in content
+    assert reverse("students:student_update", args=[student.pk]) in content
+
+
+@pytest.mark.django_db
+def test_student_list_shows_row_numbers_groups_and_primary_contact(client, make_user):
+    import datetime
+
+    from apps.catalog.models import Branch, Direction, Level, Room
+    from apps.groups.models import Enrollment, Group
+    from apps.groups.weekdays import MWF
+
+    branch = Branch.objects.create(name="Сараев")
+    room = Room.objects.create(branch=branch, name="101", capacity=12)
+    direction = Direction.objects.create(name="Kids English")
+    level = Level.objects.create(direction=direction, name="Kids 5-6")
+    teacher = make_user("aysulu", Role.TEACHER, first_name="Aysulu")
+    group = Group.objects.create(
+        direction=direction,
+        level=level,
+        teacher=teacher,
+        room=room,
+        weekdays=MWF,
+        start_time=datetime.time(9, 0),
+        duration_minutes=90,
+        start_date=datetime.date(2026, 9, 1),
+        capacity=12,
+        monthly_price=690_000,
+    )
+    student = make_student()
+    add_contact(student, "901112233", kind=ContactKind.FATHER)
+    add_contact(student, "934856080", kind=ContactKind.OWN)
+    Enrollment.objects.create(
+        student=student,
+        group=group,
+        contract_number="LS5-1",
+        start_date=datetime.date(2026, 9, 1),
+    )
+
+    client.force_login(make_user("mgr", Role.MANAGER))
+    response = client.get(reverse("students:student_list"))
+    content = response.content.decode()
+
+    assert response.context["rows"][0]["cells"][0]["value"] == 1
+    assert "Kids 5-6 · MWF 09:00" in content
+    assert group.get_absolute_url() in content
+    assert "93 485 60 80" in content
+    assert "90 111 22 33" not in content
+
+
+@pytest.mark.django_db
+def test_student_list_teacher_does_not_see_phones_or_other_groups(client, make_user):
+    import datetime
+
+    from apps.catalog.models import Branch, Direction, Level, Room
+    from apps.groups.models import Enrollment, Group
+    from apps.groups.weekdays import MWF, TTS
+
+    branch = Branch.objects.create(name="Сараев")
+    room1 = Room.objects.create(branch=branch, name="101", capacity=12)
+    room2 = Room.objects.create(branch=branch, name="102", capacity=12)
+    direction = Direction.objects.create(name="Kids English")
+    level1 = Level.objects.create(direction=direction, name="Kids 5-6")
+    level2 = Level.objects.create(direction=direction, name="Kids 7-8")
+    teacher1 = make_user("t1", Role.TEACHER, first_name="Aysulu")
+    teacher2 = make_user("t2", Role.TEACHER, first_name="Bekzod")
+    group1 = Group.objects.create(
+        direction=direction,
+        level=level1,
+        teacher=teacher1,
+        room=room1,
+        weekdays=MWF,
+        start_time=datetime.time(9, 0),
+        duration_minutes=90,
+        start_date=datetime.date(2026, 9, 1),
+        capacity=12,
+        monthly_price=690_000,
+    )
+    group2 = Group.objects.create(
+        direction=direction,
+        level=level2,
+        teacher=teacher2,
+        room=room2,
+        weekdays=TTS,
+        start_time=datetime.time(14, 0),
+        duration_minutes=90,
+        start_date=datetime.date(2026, 9, 1),
+        capacity=12,
+        monthly_price=690_000,
+    )
+    student = make_student()
+    add_contact(student, "934856080", kind=ContactKind.MOTHER)
+    Enrollment.objects.create(
+        student=student, group=group1, contract_number="C-1", start_date=datetime.date(2026, 9, 1)
+    )
+    Enrollment.objects.create(
+        student=student, group=group2, contract_number="C-2", start_date=datetime.date(2026, 9, 1)
+    )
+
+    client.force_login(teacher1)
+    content = client.get(reverse("students:student_list")).content.decode()
+
+    assert "93 485 60 80" not in content
+    assert "934856080" not in content
+    assert "Kids 5-6 · MWF 09:00" in content
+    assert "Kids 7-8 · TTS 14:00" not in content
+
+
+@pytest.mark.django_db
+def test_student_list_queries_stay_constant(client, make_user):
+    import datetime
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.catalog.models import Branch, Direction, Level, Room
+    from apps.groups.models import Enrollment, Group
+    from apps.groups.weekdays import MWF
+
+    branch = Branch.objects.create(name="Сараев")
+    room = Room.objects.create(branch=branch, name="101", capacity=12)
+    direction = Direction.objects.create(name="Kids English")
+    level = Level.objects.create(direction=direction, name="Kids 5-6")
+    teacher = make_user("aysulu", Role.TEACHER, first_name="Aysulu")
+    group = Group.objects.create(
+        direction=direction,
+        level=level,
+        teacher=teacher,
+        room=room,
+        weekdays=MWF,
+        start_time=datetime.time(9, 0),
+        duration_minutes=90,
+        start_date=datetime.date(2026, 9, 1),
+        capacity=12,
+        monthly_price=690_000,
+    )
+
+    def add_student_with_data(idx: int) -> None:
+        s = make_student("Иванов", f"Ученик {idx}")
+        add_contact(s, f"93485608{idx}", kind=ContactKind.OWN)
+        add_contact(s, f"90111223{idx}", kind=ContactKind.FATHER)
+        Enrollment.objects.create(
+            student=s, group=group, contract_number=f"C-{idx}", start_date=datetime.date(2026, 9, 1)
+        )
+
+    add_student_with_data(0)
+    client.force_login(make_user("mgr", Role.MANAGER))
+    url = reverse("students:student_list")
+
+    with CaptureQueriesContext(connection) as one_student:
+        assert client.get(url).status_code == 200
+
+    for idx in range(1, 6):
+        add_student_with_data(idx)
+
+    with CaptureQueriesContext(connection) as many_students:
+        assert client.get(url).status_code == 200
+
+    assert len(many_students) == len(one_student)
