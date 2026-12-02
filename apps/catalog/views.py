@@ -88,6 +88,8 @@ class TextbookListView(ReferenceListView):
     filters = (_DIRECTION_FILTER,)
     columns = (
         Column(label=_("Name"), value="name"),
-        Column(label=_("Direction"), value=lambda book: book.direction or "—"),
+        Column(
+            label=_("Direction"), value=lambda book: book.direction or "—", sort="direction__name"
+        ),
     )
     empty_text = _("No textbooks yet.")

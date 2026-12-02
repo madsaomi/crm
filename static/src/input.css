@@ -311,6 +311,17 @@
   .sheet-sticky-col tbody th:first-child {
     @apply z-[5];
   }
+  /* A sortable column header: the whole label is the link; the arrow shows the
+     direction (↑ / ↓) or, faintly, that it can be sorted (↕). */
+  .sort-link {
+    @apply inline-flex items-center gap-1 hover:text-ink;
+  }
+  .sort-mark {
+    @apply text-xs text-muted;
+  }
+  th:not([aria-sort]) .sort-mark {
+    @apply opacity-40;
+  }
   .sheet-num {
     @apply text-right tabular-nums;
   }

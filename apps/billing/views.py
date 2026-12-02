@@ -696,9 +696,14 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
         ),
     )
     columns = (
-        Column(label=gettext_lazy("Student"), value="full_name", link=Student.get_absolute_url),
+        Column(
+            label=gettext_lazy("Student"),
+            value="full_name",
+            link=Student.get_absolute_url,
+            sort="last_name",
+        ),
         Column(label=gettext_lazy("Groups"), value=_groups_label),
-        Column(label=gettext_lazy("Debt"), value=_debt_label),
+        Column(label=gettext_lazy("Debt"), value=_debt_label, sort="balance"),
     )
     search_fields = ("last_name", "first_name", "middle_name")
     empty_text = gettext_lazy("Nobody owes money.")
@@ -743,9 +748,17 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
             value="student",
             link=lambda p: p.student.get_absolute_url(),
         ),
-        Column(label=gettext_lazy("Amount"), value="amount_display"),
-        Column(label=gettext_lazy("Payment method"), value=lambda p: p.get_method_display()),
-        Column(label=gettext_lazy("Received by"), value=lambda p: p.received_by or "—"),
+        Column(label=gettext_lazy("Amount"), value="amount_display", sort="amount"),
+        Column(
+            label=gettext_lazy("Payment method"),
+            value=lambda p: p.get_method_display(),
+            sort="method",
+        ),
+        Column(
+            label=gettext_lazy("Received by"),
+            value=lambda p: p.received_by or "—",
+            sort="received_by__last_name",
+        ),
         Column(label=gettext_lazy("Comment"), value="comment"),
     )
     empty_text = gettext_lazy("No payments yet.")

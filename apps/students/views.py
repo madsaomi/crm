@@ -89,7 +89,9 @@ class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
         ),
     )
     columns = (
-        Column(label=_("Full name"), value="full_name", link=Student.get_absolute_url),
+        Column(
+            label=_("Full name"), value="full_name", link=Student.get_absolute_url, sort="last_name"
+        ),
         Column(
             label=_("School or university, grade / year"),
             value=lambda s: s.study_summary or "—",

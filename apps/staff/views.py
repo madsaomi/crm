@@ -83,9 +83,11 @@ class StaffListView(StaffSection, FilteredListView):
         ),
     )
     columns = (
-        Column(label=gettext_lazy("Name"), value=lambda u: u.get_full_name() or "—"),
+        Column(
+            label=gettext_lazy("Name"), value=lambda u: u.get_full_name() or "—", sort="last_name"
+        ),
         Column(label=gettext_lazy("Username"), value="username"),
-        Column(label=gettext_lazy("Role"), value=lambda u: u.get_role_display()),
+        Column(label=gettext_lazy("Role"), value=lambda u: u.get_role_display(), sort="role"),
         Column(
             label=gettext_lazy("Branches"),
             value=lambda u: ", ".join(b.name for b in u.branches.all()),

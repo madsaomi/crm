@@ -61,6 +61,11 @@ class Column:
     Unlike the row badge it does not mute the row. ``badge_style`` names the
     pill's extra classes (``"badge-alert"`` for something to act on; the
     default when a badge is shown).
+
+    ``sort`` names the field (a lookup path such as ``"student__last_name"``)
+    the list orders by when the column's header is clicked. A column whose
+    ``value`` is the name of a plain model field sorts by that field without
+    it; a computed column without ``sort`` is not sortable.
     """
 
     label: Label
@@ -69,6 +74,19 @@ class Column:
     badge: Callable[[Any], Label | None] | None = None
     badge_style: Callable[[Any], str] | None = None
     template_name: str | None = None
+    sort: str | None = None
+
+    def sort_field(self, model: type[Model]) -> str | None:
+        """What a click on the header orders by, or ``None`` (not sortable)."""
+        if self.sort:
+            return self.sort
+        if isinstance(self.value, str):
+            try:
+                field = model._meta.get_field(self.value)
+            except Exception:  # a property or a method, not a column
+                return None
+            return self.value if getattr(field, "concrete", False) else None
+        return None
 
     def render(self, obj: Model) -> Any:
         if callable(self.value):
