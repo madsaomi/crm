@@ -1,17 +1,18 @@
 {% load static i18n ui %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}">
+<html lang="{{ LANGUAGE_CODE }}"{% if nav_collapsed %} class="nav-collapsed"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=9">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
   <script src="{% static 'js/search.js' %}" defer></script>
   <script src="{% static 'js/board.js' %}" defer></script>
   <script src="{% static 'js/modal.js' %}" defer></script>
+  <script src="{% static 'js/nav.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -22,14 +23,22 @@
     <aside class="app-sidebar">
       <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2.5 px-5 pt-4 pb-1 font-semibold">
         <span class="logo-mark">{% icon "school" "size-5" %}</span>
-        <span>{% translate "Learning Center CRM" %}</span>
+        <span class="nav-label">{% translate "Learning Center CRM" %}</span>
       </a>
       <div class="px-3 pt-3">
-        <button type="button" class="search-trigger" @click="$dispatch('open-search')">
-          {% icon "search" %}<span class="flex-1 text-left">{% translate "Search" %}</span><kbd class="kbd">Ctrl K</kbd>
+        <button type="button" class="search-trigger" @click="$dispatch('open-search')" title="{% translate 'Search' %} (Ctrl K)">
+          {% icon "search" %}<span class="nav-label flex-1 text-left">{% translate "Search" %}</span><kbd class="kbd nav-label">Ctrl K</kbd>
         </button>
       </div>
       {% include "components/app_nav.html" with nav_id="sidebar" %}
+      {% translate "Collapse menu" as collapse_label %}{% translate "Expand menu" as expand_label %}
+      <button type="button" class="nav-toggle" data-nav-toggle
+              data-collapse-label="{{ collapse_label }}" data-expand-label="{{ expand_label }}"
+              aria-expanded="{{ nav_collapsed|yesno:'false,true' }}"
+              aria-label="{% if nav_collapsed %}{{ expand_label }}{% else %}{{ collapse_label }}{% endif %}"
+              title="{% if nav_collapsed %}{{ expand_label }}{% else %}{{ collapse_label }}{% endif %}">
+        {% icon "layout-sidebar-left-collapse" "size-4 nav-toggle-collapse" %}{% icon "layout-sidebar-left-expand" "size-4 nav-toggle-expand" %}<span class="nav-label">{{ collapse_label }}</span>
+      </button>
     </aside>
     <div class="min-w-0 flex-1">
       <header class="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden">

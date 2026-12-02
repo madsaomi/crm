@@ -11,24 +11,12 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from apps.accounts.roles import is_admin
 
+from .bulk import parse_selected_ids
 from .listing import BulkAction
 from .signals import list_exported
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_SELECTED_ROWS = 1000
-MAX_ROW_ID = 2**63 - 1
-
-
-def _parse_ids(raw):
-    if not raw or len(raw) > MAX_SELECTED_ROWS * 20 - 1:
-        return None
-    parts = raw.split(",")
-    if len(parts) > MAX_SELECTED_ROWS or any(
-        len(part) > 19 or not part.isascii() or not part.isdecimal() for part in parts
-    ):
-        return None
-    ids = {int(part) for part in parts}
-    return ids if min(ids) > 0 and max(ids) <= MAX_ROW_ID else None
 
 
 def _cell(value):
@@ -61,8 +49,10 @@ class ExcelExportMixin:
         if request.method == "HEAD":
             return FileResponse(content_type=XLSX_TYPE)
         selected_ids = None
-        if raw_ids is not None and (selected_ids := _parse_ids(raw_ids)) is None:
-            return HttpResponseBadRequest()
+        if raw_ids is not None:
+            selected_ids = parse_selected_ids(raw_ids, limit=MAX_SELECTED_ROWS)
+            if selected_ids is None:
+                return HttpResponseBadRequest()
 
         queryset = self.get_queryset()
         if selected_ids is not None:

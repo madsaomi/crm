@@ -36,6 +36,7 @@ from apps.groups.policy import visible_groups
 from apps.students.models import Student
 from apps.students.policy import can_see_contacts, visible_students
 from apps.students.search import student_search_condition
+from apps.ui.bulk import bulk_actions_for
 from apps.ui.forms import add_validation_error
 from apps.ui.listing import Column, ListFilter
 from apps.ui.versions import VersionedFormMixin
@@ -96,20 +97,36 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
 
     template_name = "catchups/queue.html"
     live_fragments = {"catchup-queue": "catchups/queue_fragment.html"}
+    list_url_name = "catchups:queue"
     nav_key = "queue"
 
     def _read_filter(self, param: str, options: list[tuple[int, str]]) -> str | None:
         value = self.request.GET.get(param)
-        allowed = {str(pk) for pk, _ in options}
+        allowed = {str(pk) for pk, label in options}
         return value if value in allowed else None
+
+    @cached_property
+    def branch_options(self):
+        return list(branch_choices())
+
+    @cached_property
+    def group_options(self):
+        return _group_choices(self.request.user)
+
+    @cached_property
+    def branch_filter(self):
+        return self._read_filter("branch", self.branch_options)
+
+    @cached_property
+    def group_filter(self):
+        return self._read_filter("group", self.group_options)
+
+    def get_queryset(self):
+        return queue.absence_queue(branch=self.branch_filter, group=self.group_filter)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        branches = list(branch_choices())
-        groups = _group_choices(user)
-        branch = self._read_filter("branch", branches)
-        group = self._read_filter("group", groups)
         today = timezone.localdate()
         rows = [
             {
@@ -120,22 +137,23 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
                 "status": mark.status,
                 "days_ago": (today - mark.lesson.effective_date).days,
             }
-            for mark in queue.absence_queue(branch=branch, group=group)
+            for mark in self.get_queryset()
         ]
         context.update(
             page_title=_("Catch-ups"),
             rows=rows,
+            bulk_actions=bulk_actions_for(self.get_list_url_name(), user),
             can_change=self.can_write(user),
             assign_url=links.assign_url(),
             # A student falling behind has no absence row to tick (S10-12):
             # the form opens empty, with no absences, and asks for the reason.
             behind_url=links.create_url(next_url=links.queue_url()),
             reset_url=links.queue_url(),
-            branch_options=branches,
-            group_options=groups,
-            selected_branch=branch or "",
-            selected_group=group or "",
-            is_filtered=bool(branch or group),
+            branch_options=self.branch_options,
+            group_options=self.group_options,
+            selected_branch=self.branch_filter or "",
+            selected_group=self.group_filter or "",
+            is_filtered=bool(self.branch_filter or self.group_filter),
             empty_text=_("No missed lessons are waiting for a catch-up."),
             queue_topic=realtime.QUEUE_TOPIC,
         )

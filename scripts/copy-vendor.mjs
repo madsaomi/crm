@@ -36,6 +36,8 @@ const icons = [
   "home", // home page
   "list-check", // catch-ups list
   "logout",
+  "layout-sidebar-left-collapse", // fold the menu to icons
+  "layout-sidebar-left-expand",
   "menu-2", // header sections on a phone
   "receipt", // payments
   "receipt-2",

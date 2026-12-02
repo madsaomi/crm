@@ -9,7 +9,7 @@
 </div>
 
 {% if home_stats %}
-  <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     {% for stat in home_stats %}
       {% include "dashboard/stat.html" %}
     {% endfor %}

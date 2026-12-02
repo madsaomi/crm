@@ -1,7 +1,7 @@
 {% load i18n %}
 {# Params: title; add_url (optional, shown only when given); add_label (optional, the add button's text, default «Add»); actions (optional: name of a template with the page's buttons, rendered with the page context) #}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-  <h1 class="text-2xl font-semibold"{% if modal %} id="modal-title"{% endif %}>{{ title }}</h1>
+  <h1 class="min-w-0 break-words text-2xl font-semibold"{% if modal %} id="modal-title"{% endif %}>{{ title }}</h1>
   {% if actions %}{% include actions %}{% endif %}
   {% if add_url %}<a href="{{ add_url }}" class="btn btn-primary">{% if add_label %}{{ add_label }}{% else %}{% translate "Add" %}{% endif %}</a>{% endif %}
 </div>

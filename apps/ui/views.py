@@ -41,6 +41,7 @@ from apps.accounts.roles import Role, can_act_as
 from apps.core.archiving import restore_record
 from apps.realtime.topics import topic_for
 
+from .bulk import bulk_actions_for
 from .card_regions import card_regions_for
 from .forms import ArchivingInlineFormSet, add_validation_error
 from .history import Withheld, field_names, history_entries
@@ -258,7 +259,7 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
         )
 
     def get_bulk_actions(self) -> tuple[BulkAction, ...]:
-        return ()
+        return bulk_actions_for(self.get_list_url_name(), self.request.user)
 
     def get_row_actions(self) -> tuple[RowAction, ...]:
         return ()

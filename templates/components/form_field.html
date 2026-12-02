@@ -1,16 +1,16 @@
 {# Param: field (a bound form field). Label, widget, help text and errors. #}
-<div>
+<div class="min-w-0">
   {% if field.widget_type == 'checkboxselectmultiple' or field.widget_type == 'radioselect' %}
     <fieldset>
       <legend class="field-label">{{ field.label }}</legend>
       <div class="space-y-1">
         {% for choice in field %}
-          <label class="flex items-center gap-2">{{ choice.tag }} {{ choice.choice_label }}</label>
+          <label class="flex min-h-11 items-center gap-2 sm:min-h-0">{{ choice.tag }} {{ choice.choice_label }}</label>
         {% endfor %}
       </div>
     </fieldset>
   {% elif field.widget_type == 'checkbox' %}
-    <label class="flex items-center gap-2" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+    <label class="flex min-h-11 items-center gap-2 sm:min-h-0" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
   {% else %}
     <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
     {{ field }}

@@ -139,6 +139,7 @@ class ListFilter:
 class BulkAction:
     label: Label
     url: str
+    modal: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
