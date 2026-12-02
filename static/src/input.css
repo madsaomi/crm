@@ -196,8 +196,22 @@
   }
 
   /* A key number on the home page (apps.ui.home): label, big value, note. */
+  /* As many tiles in a row as fit (all five on a laptop), never one left alone. */
+  .stat-grid {
+    @apply grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3;
+  }
   .stat-tile {
     @apply flex flex-col gap-1 transition hover:border-accent;
+  }
+  .stat-grid .card-padded {
+    @apply p-4 sm:p-5;
+  }
+  /* Home panels: today's lessons across the page, the rest two in a row from xl. */
+  .home-panels {
+    @apply grid items-start gap-6 xl:grid-cols-2;
+  }
+  .home-panels > div > section {
+    @apply mb-0;
   }
   .stat-value {
     @apply text-2xl font-semibold tabular-nums;

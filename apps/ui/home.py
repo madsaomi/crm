@@ -48,6 +48,7 @@ class HomePanel:
     template_name: str
     build: Callable[[Any, datetime.date], Mapping[str, Any] | None]
     order: int = 100
+    wide: bool = False  # the whole width of the page; the others sit two in a row
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class ShownStat:
 class ShownPanel:
     template_name: str
     context: Mapping[str, Any]
+    wide: bool = False
 
 
 _stats: dict[str, HomeStat] = {}
@@ -88,5 +90,6 @@ def panels_for(user, today: datetime.date) -> list[ShownPanel]:
     shown = []
     for panel in sorted(_panels.values(), key=lambda p: (p.order, p.key)):
         if can_act_as(user, *panel.roles) and (context := panel.build(user, today)) is not None:
-            shown.append(ShownPanel(panel.template_name, context))
-    return shown
+            shown.append(ShownPanel(panel.template_name, context, wide=panel.wide))
+    # Wide panels (today's lessons) lead; the narrow ones follow two in a row.
+    return sorted(shown, key=lambda panel: not panel.wide)

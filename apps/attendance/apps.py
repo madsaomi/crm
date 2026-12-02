@@ -40,6 +40,7 @@ class AttendanceConfig(AppConfig):
                 template_name="attendance/home_panel.html",
                 build=teacher_home_panel,
                 order=10,
+                wide=True,
             )
         )
         register_card_region(

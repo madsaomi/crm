@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats), the panels other apps register (lessons today, catch-ups today), then «My groups» for managers and administrators. #}
+{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats), the panels other apps register (lessons today across the page, then tasks and catch-ups two in a row), then «My groups» for managers and administrators. #}
 {% block content %}
 {% blocktranslate asvar welcome %}Hello, {{ user }}{% endblocktranslate %}
 <div class="mb-5">
@@ -9,16 +9,20 @@
 </div>
 
 {% if home_stats %}
-  <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="stat-grid mb-6">
     {% for stat in home_stats %}
       {% include "dashboard/stat.html" %}
     {% endfor %}
   </div>
 {% endif %}
 
-{% for home_panel in home_panels %}
-  {% include home_panel.template_name with panel=home_panel.context %}
-{% endfor %}
+{% if home_panels %}
+  <div class="home-panels mb-6">
+    {% for home_panel in home_panels %}
+      <div class="min-w-0{% if home_panel.wide %} xl:col-span-2{% endif %}">{% include home_panel.template_name with panel=home_panel.context %}</div>
+    {% endfor %}
+  </div>
+{% endif %}
 
 {% if my_groups %}
   {# A section of the page under the greeting (the page's one h1), so its title is an h2. #}
