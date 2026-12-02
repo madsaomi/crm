@@ -15,7 +15,7 @@
           {% with application=card.application %}
           <li class="board-card" {% if card.move_url %}draggable="true" @dragstart="drag($event)" data-move-url="{{ card.move_url }}" data-version="{{ card.version }}" data-status="{{ application.status }}"{% endif %}>
             <div class="flex items-start justify-between gap-2">
-              <a href="{{ application.get_absolute_url }}" class="link min-w-0">{{ application.student.full_name }}</a>
+              <a href="{{ application.get_absolute_url }}" class="link min-w-0 break-words">{{ application.student.full_name }}</a>
               {% if card.moves %}
                 <div x-data="popupMenu()" x-bind="root" class="-mt-1 -mr-1">
                   <button type="button" id="board-card-{{ application.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="btn btn-sm btn-icon btn-ghost"

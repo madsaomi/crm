@@ -8,7 +8,7 @@
           {% icon event.icon "size-4" %}
         </span>
         <div class="min-w-0 flex-1">
-          <p class="font-medium text-ink">
+          <p class="break-words font-medium text-ink">
             {% if event.url %}
               <a href="{{ event.url }}" class="link">{{ event.title }}</a>
             {% else %}
@@ -16,7 +16,7 @@
             {% endif %}
           </p>
           {% if event.details %}
-            <p class="mt-0.5 text-muted">{{ event.details }}</p>
+            <p class="mt-0.5 break-words text-muted">{{ event.details }}</p>
           {% endif %}
           <p class="mt-0.5 text-xs text-muted tabular-nums">
             <time datetime="{{ event.at|date:'c' }}">{{ event.at|date:"H:i" }}</time>{% if event.actor %} · {{ event.actor }}{% endif %}

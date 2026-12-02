@@ -20,7 +20,7 @@
       {% include "components/form_field.html" %}
     {% endfor %}
     {% block form_extra %}{% endblock %}
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       <button type="submit" class="btn {{ submit_style|default:'btn-primary' }}">{% if submit_label %}{{ submit_label }}{% else %}{% translate "Save" %}{% endif %}</button>
       {% if modal %}
         <button type="button" class="btn" data-modal-close>{% if cancel_label %}{{ cancel_label }}{% else %}{% translate "Cancel" %}{% endif %}</button>
