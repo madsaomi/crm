@@ -18,6 +18,7 @@ from .models import Lesson
 
 # Who opens attendance sheets at all (teachers: only their groups' sheets).
 ATTENDANCE_READ_ROLES = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
+ATTENDANCE_REPORT_ROLES = (Role.ADMIN, Role.MANAGER)
 
 # Who opens months and cancels / moves / replans lessons (the screens' write roles).
 LESSON_MANAGER_ROLES = (Role.ADMIN, Role.MANAGER)

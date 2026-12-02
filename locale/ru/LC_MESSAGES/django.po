@@ -4236,3 +4236,66 @@ msgstr "Свернуть меню"
 
 msgid "Expand menu"
 msgstr "Развернуть меню"
+
+msgid "Attendance and departures"
+msgstr "Посещаемость и уходы"
+
+msgid "Attendance (%)"
+msgstr "Посещаемость (%)"
+
+msgid "Average attendance (%)"
+msgstr "Средняя посещаемость (%)"
+
+msgid "Students at start"
+msgstr "Учеников на начало месяца"
+
+msgid "Students at end"
+msgstr "Учеников на конец месяца"
+
+msgid "Lessons held"
+msgstr "Проведено занятий"
+
+#, python-format
+msgid "Below %(threshold)s%%"
+msgstr "Ниже %(threshold)s%%"
+
+msgid "Unexcused absences"
+msgstr "Не были"
+
+msgid "Excused absences"
+msgstr "Отпросились"
+
+msgid "Total absences"
+msgstr "Пропусков всего"
+
+msgid "Students who left"
+msgstr "Ушло учеников"
+
+msgid "Students during month"
+msgstr "Учеников за месяц"
+
+msgid "By group"
+msgstr "По группам"
+
+msgid "By teacher"
+msgstr "По преподавателям"
+
+msgid "Departures"
+msgstr "Ушедшие за месяц"
+
+msgid "Filters"
+msgstr "Фильтры"
+
+msgid ""
+"Attendance is the share of present marks among all marks, including excused "
+"absences. Only lessons with marks are counted. Cancelled and rescheduled lessons "
+"are excluded."
+msgstr ""
+"Посещаемость — доля отметок «был» среди всех отметок, включая «отпросился». "
+"Учитываются занятия с отметками. Отменённые и перенесённые занятия исключаются."
+
+msgid "No departures for the selected month and filters."
+msgstr "За выбранный месяц с этими фильтрами уходов нет."
+
+msgid "No attendance or enrollment data for the selected month and filters."
+msgstr "За выбранный месяц с этими фильтрами нет данных о посещаемости и зачислениях."
