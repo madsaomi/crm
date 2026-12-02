@@ -12,7 +12,6 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from apps.accounts.roles import Role
-from apps.ui.history import EMPTY
 from apps.ui.listing import Column, RowAction, render_row
 from apps.ui.views import (
     ReadRequiredMixin,

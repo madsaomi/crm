@@ -1001,7 +1001,14 @@ def test_the_form_puts_the_student_from_the_query_string(world, client):
 
 
 def test_the_board_shows_columns_card_age_and_menu(world, client, monkeypatch):
-    monkeypatch.setattr(timezone, "localdate", lambda: SEPTEMBER + datetime.timedelta(days=5))
+    real_localdate = timezone.localdate
+    monkeypatch.setattr(
+        timezone,
+        "localdate",
+        lambda value=None: (
+            SEPTEMBER + datetime.timedelta(days=5) if value is None else real_localdate(value)
+        ),
+    )
     application = world["application"](
         branch=world["branch"],
         level=world["level"],
@@ -1023,5 +1030,6 @@ def test_the_board_shows_columns_card_age_and_menu(world, client, monkeypatch):
     assert application.direction_level_label in content
     assert application.preferences_label in content
     assert "5 days" in content
-    assert f'data-move-url="{reverse("waitlist:application_move", args=[application.pk])}"' in content
+    move_url = reverse("waitlist:application_move", args=[application.pk])
+    assert f'data-move-url="{move_url}"' in content
     assert f'id="board-card-{application.pk}-trigger"' in content

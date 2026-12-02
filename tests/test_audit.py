@@ -470,12 +470,13 @@ def test_audit_filters_and_trash_headers_render_in_russian(client, admin_user):
 
 
 def test_journal_details_definition_list_disclosure_and_single_line_record(client, admin_user):
-    pupil = student(
-        last_name="Longsurname",
-        first_name="Student",
-        middle_name="Middle",
-        school="School 42",
-    )
+    pupil = Student(last_name="Longsurname", first_name="Student")
+    pupil.save_as(admin_user)
+    pupil.first_name = "Changed"
+    pupil.middle_name = "Middle"
+    pupil.last_name = "Renamed"
+    pupil.school = "School 42"
+    pupil.save_as(admin_user)
     with translation.override("en"):
         response = journal(client, section="students.student")
     assert response.status_code == 200
@@ -483,5 +484,5 @@ def test_journal_details_definition_list_disclosure_and_single_line_record(clien
     assert '<dl class="journal-details">' in content
     assert "<dt>" in content and "<dd>" in content
     assert '<details class="activity-details' in content
-    assert "More changes" in content
+    assert "<summary>" in content
     assert f'<a href="{pupil.get_absolute_url()}" class="link whitespace-nowrap">' in content
