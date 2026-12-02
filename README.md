@@ -13,6 +13,9 @@ docker compose run --rm web python manage.py createsuperuser
 ```
 Открыть http://127.0.0.1:8000. Переводы компилируются при старте контейнера.
 
+## Установка на сервер центра
+Рабочий запуск (HTTPS внутри сети, ежедневные резервные копии, второй филиал через VPN) — [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Тесты
 ```powershell
 docker compose run --rm web pytest

@@ -1,0 +1,10 @@
+# HTTPS for the CRM inside the centre's network. `tls internal`: Caddy runs
+# its own certificate authority (no internet needed); each computer trusts it
+# once (docs/DEPLOY.md, «Сертификат»). CRM_HOST lists the names / addresses
+# people type, comma-separated: "crm.local, 192.168.1.10".
+{$CRM_HOST} {
+	tls internal
+	encode gzip
+	# WebSocket (live updates, «who is here») passes through as well.
+	reverse_proxy web:8000
+}
