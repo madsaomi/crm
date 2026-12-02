@@ -175,10 +175,10 @@
   /* --- applications board (task 21) -------------------------------------- */
   /* Columns side by side; the row scrolls sideways inside itself on a narrow screen. */
   .board {
-    @apply relative flex gap-4 overflow-x-auto pb-2;
+    @apply relative flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 sm:snap-none;
   }
   .board-column {
-    @apply flex w-64 shrink-0 flex-col rounded-xl border border-line bg-hover p-2 transition;
+    @apply flex w-[calc(100vw-3.5rem)] max-w-80 shrink-0 snap-start flex-col rounded-xl border border-line bg-hover p-2 transition sm:w-64 sm:max-w-none;
   }
   .board-column-over {
     @apply border-accent bg-accent-soft;
