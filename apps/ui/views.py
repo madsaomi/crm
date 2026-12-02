@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from functools import cached_property
 from typing import Any
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -43,8 +44,9 @@ from apps.realtime.topics import topic_for
 from .card_regions import card_regions_for
 from .forms import ArchivingInlineFormSet, add_validation_error
 from .history import Withheld, field_names, history_entries
-from .listing import Access, Column, ListFilter, Option, RowAction, render_row
+from .listing import Access, BulkAction, Column, ListFilter, Option, RowAction, render_row
 from .routing import screen_url_name
+from .saved_views import change_saved_view, saved_view_context
 from .signals import record_viewed
 from .versions import VersionedModelUpdateMixin
 
@@ -239,6 +241,25 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
     def get_create_url_name(self) -> str | None:
         return self.create_url_name
 
+    def get_saved_view_extra_params(self) -> dict[str, str]:
+        return {}
+
+    def get_saved_view_query(self) -> str:
+        keys = {"sort", *(list_filter.param for list_filter in self.filters)}
+        params = {key: value for key in keys if (value := self.request.GET.get(key))}
+        if self.is_searchable() and (term := self.get_search_term()):
+            params["q"] = term
+        params.update(self.get_saved_view_extra_params())
+        return urlencode(sorted(params.items()))
+
+    def post(self, request, *args, **kwargs):
+        return change_saved_view(
+            request, self.get_list_url_name(), self.get_list_url(), self.get_saved_view_query()
+        )
+
+    def get_bulk_actions(self) -> tuple[BulkAction, ...]:
+        return ()
+
     def get_row_actions(self) -> tuple[RowAction, ...]:
         return ()
 
@@ -365,7 +386,15 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
             ),
             empty_text=self.empty_text,
             create_label=self.create_label,
+            bulk_actions=self.get_bulk_actions(),
         )
+        if not self.live_target():
+            context["saved_views"] = saved_view_context(
+                self.request,
+                self.get_list_url_name(),
+                context["list_url"],
+                self.get_saved_view_query(),
+            )
         return context
 
     def permits(self, access: Access, user) -> bool:
@@ -409,6 +438,12 @@ class ArchivableListView(FilteredListView):
 
     def show_archived(self) -> bool:
         return self.request.GET.get("archived") == "1"
+
+    def get_saved_view_extra_params(self) -> dict[str, str]:
+        params = super().get_saved_view_extra_params()
+        if self.show_archived():
+            params["archived"] = "1"
+        return params
 
     def get_base_queryset(self) -> QuerySet:
         manager = self.model.all_objects if self.show_archived() else self.model.objects

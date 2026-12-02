@@ -96,6 +96,9 @@ class TaskListView(TaskSection, ArchivableListView):
         value = self.request.GET.get("assignee")
         return value if value in dict(self.assignee_options) else "mine"
 
+    def get_saved_view_extra_params(self):
+        return {**super().get_saved_view_extra_params(), "tab": self.tab, "assignee": self.assignee}
+
     def get_base_queryset(self):
         tasks = super().get_base_queryset()
         if self.assignee != "all":
