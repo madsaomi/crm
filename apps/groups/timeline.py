@@ -24,7 +24,10 @@ def enrollment_events(
     student, user, before: datetime.datetime | None, limit: int
 ) -> list[TimelineEvent]:
     qs = student_enrollments(student, user, include_archived=False).select_related(
-        "group", "transferred_from__group"
+        "group__teacher",
+        "group__level",
+        "transferred_from__group__teacher",
+        "transferred_from__group__level",
     )
     if before is not None:
         qs = qs.filter(created_at__lt=before)

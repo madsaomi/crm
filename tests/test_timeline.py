@@ -3,6 +3,8 @@
 import datetime
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -242,39 +244,50 @@ def test_timeline_permissions_teacher_and_foreign_student(client, world):
     assert client.get(url).status_code == 404
 
 
-def test_timeline_query_count_bounded(client, django_assert_max_num_queries, world):
+def test_timeline_query_count_does_not_grow_with_events(client, world):
+    """One page costs the same number of queries for 2 or 12 events of each kind (no N+1)."""
     manager = world["manager"]
     group = make_group(world)
     student = _make_student()
     enrollment = Enrollment.objects.create(
         student=student, group=group, contract_number="LS-200", start_date=group.start_date
     )
-    for day in range(1, 6):
-        Payment.objects.create(
-            student=student,
-            amount=100_000 * day,
-            paid_on=datetime.date(2026, 9, day),
-            method=PaymentMethod.CASH,
-            received_by=manager,
-        )
-        Comment.objects.create(target=student, author=manager, text=f"Note {day}")
-        lesson = Lesson.objects.create(
-            group=group,
-            date=datetime.date(2026, 9, day),
-            start_time=datetime.time(9, 0),
-            duration_minutes=90,
-            billing_month=datetime.date(2026, 9, 1),
-        )
-        Attendance.objects.create(
-            lesson=lesson, enrollment=enrollment, status=AttendanceStatus.ABSENT
-        )
+
+    def add_events(days):
+        for day in days:
+            Payment.objects.create(
+                student=student,
+                amount=100_000 * day,
+                paid_on=datetime.date(2026, 9, day),
+                method=PaymentMethod.CASH,
+                received_by=manager,
+            )
+            Comment.objects.create(target=student, author=manager, text=f"Note {day}")
+            lesson = Lesson.objects.create(
+                group=group,
+                date=datetime.date(2026, 9, day),
+                start_time=datetime.time(9, 0),
+                duration_minutes=90,
+                billing_month=datetime.date(2026, 9, 1),
+            )
+            Attendance.objects.create(
+                lesson=lesson, enrollment=enrollment, status=AttendanceStatus.ABSENT
+            )
 
     client.force_login(manager)
     url = reverse("students:student_timeline", args=[student.pk])
-    with django_assert_max_num_queries(25):
-        resp = client.get(url)
-    assert resp.status_code == 200
-    assert b"Note 5" in resp.content
+
+    def count_queries():
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(url)
+        assert response.status_code == 200
+        return len(queries)
+
+    add_events(range(1, 3))
+    few = count_queries()
+    add_events(range(3, 13))
+    assert count_queries() == few
+    assert few <= 32  # about ten sources, one or two queries each
 
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER])

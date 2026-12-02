@@ -30,7 +30,7 @@ def attendance_events(
         enrollment__student=student,
         lesson__group__in=allowed_groups,
         status__in=(AttendanceStatus.ABSENT, AttendanceStatus.EXCUSED),
-    ).select_related("lesson", "lesson__group")
+    ).select_related("lesson__group__teacher", "lesson__group__level")
 
     if before is not None:
         before_date = timezone.localdate(before)

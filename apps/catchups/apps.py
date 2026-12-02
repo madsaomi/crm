@@ -26,11 +26,11 @@ class CatchUpsConfig(AppConfig):
 
         from . import realtime
         from .card_regions import student_catchups_region
-        from .timeline import register_catchups_timeline
         from .home import queue_stat, supporter_home_panel
         from .notes import mark_catchup_note
         from .policy import READ_ROLES
         from .services import catchup_clash_messages
+        from .timeline import register_catchups_timeline
         from .timetable import catchup_blocks
 
         occupancy.register_room_occupancy_checker(catchup_clash_messages)

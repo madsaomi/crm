@@ -59,7 +59,9 @@ def payment_events(
 def charge_events(
     student, user, before: datetime.datetime | None, limit: int
 ) -> list[TimelineEvent]:
-    qs = Charge.objects.filter(enrollment__student=student).select_related("enrollment__group")
+    qs = Charge.objects.filter(enrollment__student=student).select_related(
+        "enrollment__group__teacher", "enrollment__group__level"
+    )
     if before is not None:
         qs = qs.filter(created_at__lt=before)
     qs = qs.order_by("-created_at", "-pk")[:limit]
@@ -88,7 +90,9 @@ def charge_events(
 def discount_events(
     student, user, before: datetime.datetime | None, limit: int
 ) -> list[TimelineEvent]:
-    qs = Discount.objects.filter(enrollment__student=student).select_related("enrollment__group")
+    qs = Discount.objects.filter(enrollment__student=student).select_related(
+        "enrollment__group__teacher", "enrollment__group__level"
+    )
     if before is not None:
         qs = qs.filter(created_at__lt=before)
     qs = qs.order_by("-created_at", "-pk")[:limit]

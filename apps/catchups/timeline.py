@@ -25,7 +25,10 @@ def catchup_events(
     student, user, before: datetime.datetime | None, limit: int
 ) -> list[TimelineEvent]:
     qs = CatchUp.objects.filter(student=student).select_related(
-        "room__branch", "supporter", "enrollment__group"
+        "room__branch",
+        "supporter",
+        "enrollment__group__teacher",
+        "enrollment__group__level",
     )
     if before is not None:
         local_before = timezone.localtime(before)

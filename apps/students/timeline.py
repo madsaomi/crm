@@ -118,9 +118,7 @@ def actor_name(user) -> str:
 
 def timeline_kinds_for(user) -> list[tuple[str, str | Promise]]:
     """Filter chip ``(kind, label)`` pairs available to ``user``."""
-    allowed_kinds = {
-        source.kind for source in _sources.values() if can_act_as(user, *source.roles)
-    }
+    allowed_kinds = {source.kind for source in _sources.values() if can_act_as(user, *source.roles)}
     return [(kind, label) for kind, label in TIMELINE_KINDS if kind in allowed_kinds]
 
 

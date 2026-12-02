@@ -21,10 +21,10 @@ class BillingConfig(AppConfig):
             group_billing_region,
             student_billing_region,
         )
-        from .timeline import register_billing_timeline
         from .home import debts_stat
         from .policy import MONEY_ROLES
         from .realtime import register
+        from .timeline import register_billing_timeline
 
         register()
         register_home_stat(

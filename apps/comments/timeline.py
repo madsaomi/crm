@@ -22,7 +22,7 @@ from .models import comments_for
 def comment_events(
     student, user, before: datetime.datetime | None, limit: int
 ) -> list[TimelineEvent]:
-    qs = comments_for(student)
+    qs = comments_for(student).select_related("author")
     if before is not None:
         qs = qs.filter(created_at__lt=before)
     qs = qs.order_by("-created_at", "-pk")[:limit]
