@@ -4180,3 +4180,9 @@ msgstr "Выбрать все строки на странице"
 #, python-format
 msgid "Select row %(number)s"
 msgstr "Выбрать строку %(number)s"
+
+msgid "Collapse menu"
+msgstr "Свернуть меню"
+
+msgid "Expand menu"
+msgstr "Развернуть меню"

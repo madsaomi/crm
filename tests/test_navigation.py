@@ -17,7 +17,8 @@ def url_names(user) -> list[str]:
 
 def current_links(html: str) -> list[str]:
     """Labels of the menu links marked current (sidebar and phone drawer)."""
-    return re.findall(r'aria-current="page">(?:<svg.*?</svg>)?([^<]+)</a>', html, re.S)
+    pattern = r'aria-current="page">(?:<svg.*?</svg>)?(?:<span class="nav-label">)?([^<]+)<'
+    return re.findall(pattern, html, re.S)
 
 
 def test_admin_sees_every_group_in_order(make_user):

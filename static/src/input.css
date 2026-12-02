@@ -232,6 +232,54 @@
   .app-sidebar {
     @apply hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-surface;
   }
+  /* The fold button at the bottom of the sidebar (static/js/nav.js). */
+  .nav-toggle {
+    @apply mx-3 mb-3 flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-muted hover:bg-canvas-hover hover:text-ink;
+  }
+  .nav-toggle-expand {
+    @apply hidden;
+  }
+  /* Folded sidebar (html.nav-collapsed, from 1024px): icons only, the names
+     stay for screen readers and show as tooltips (title). The phone drawer is
+     not affected. */
+  .nav-collapsed .app-sidebar {
+    @apply lg:w-16;
+  }
+  .nav-collapsed .app-sidebar .nav-label {
+    @apply sr-only;
+  }
+  .nav-collapsed .app-sidebar .nav-link,
+  .nav-collapsed .app-sidebar .search-trigger,
+  .nav-collapsed .app-sidebar .nav-toggle {
+    @apply justify-center px-0;
+  }
+  .nav-collapsed .app-sidebar > a:first-child {
+    @apply justify-center px-0;
+  }
+  .nav-collapsed .app-sidebar nav {
+    @apply px-2;
+  }
+  .nav-collapsed .app-sidebar .nav-heading {
+    @apply mx-2 mt-3 mb-1 border-t border-line p-0 first:mt-1 first:border-t-0;
+  }
+  .nav-collapsed .app-sidebar .nav-footer {
+    @apply px-2;
+  }
+  .nav-collapsed .app-sidebar .nav-footer > div {
+    @apply flex-col justify-center;
+  }
+  .nav-collapsed .app-sidebar .nav-footer-actions form {
+    @apply ml-0;
+  }
+  .nav-collapsed .app-sidebar .nav-toggle {
+    @apply mx-2;
+  }
+  .nav-collapsed .app-sidebar .nav-toggle-collapse {
+    @apply hidden;
+  }
+  .nav-collapsed .app-sidebar .nav-toggle-expand {
+    @apply block;
+  }
   /* A group heading of the menu («Обучение», «Финансы»). */
   .nav-heading {
     @apply px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted uppercase first:pt-1;
