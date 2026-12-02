@@ -64,7 +64,6 @@ def _journal_actions(rows):
 
 class AuditSection(SectionAccessMixin, ScreenMixin):
     section_key = "audit"
-    nav_template = "audit/nav.html"
     read_roles = (Role.ADMIN,)
 
 

@@ -8,7 +8,7 @@ class AuditConfig(AppConfig):
 
     def ready(self) -> None:
         from apps.accounts.roles import Role
-        from apps.ui.navigation import HeaderLink, register_header_link
+        from apps.ui.navigation import ADMIN, HeaderLink, register_header_link
 
         from . import receivers  # noqa: F401
 
@@ -18,7 +18,21 @@ class AuditConfig(AppConfig):
                 label=_("Audit log"),
                 url_name="audit:journal",
                 roles=(Role.ADMIN,),
-                order=95,
-                icon="clipboard-list",
+                group=ADMIN,
+                nav_key="journal",
+                order=30,
+                icon="history",
+            )
+        )
+        register_header_link(
+            HeaderLink(
+                key="audit",
+                label=_("Trash"),
+                url_name="audit:trash",
+                roles=(Role.ADMIN,),
+                group=ADMIN,
+                nav_key="trash",
+                order=40,
+                icon="trash",
             )
         )

@@ -56,7 +56,6 @@ class ScheduleScreen(ScreenMixin):
     """Header section and sidebar shared by the grid and the booking screens."""
 
     section_key = "schedule"
-    nav_template = "schedule/nav.html"
 
 
 class GridSection(SectionAccessMixin, ScheduleScreen):

@@ -12,7 +12,7 @@ class WaitlistConfig(AppConfig):
         from apps.groups.events import register_enrollment_listener
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
-        from apps.ui.navigation import HeaderLink, register_header_link
+        from apps.ui.navigation import PEOPLE, HeaderLink, register_header_link
 
         from . import realtime
         from .card_regions import student_applications_region
@@ -25,6 +25,7 @@ class WaitlistConfig(AppConfig):
                 label=_("Applications"),
                 url_name="waitlist:application_list",
                 roles=ApplicationSection.read_roles,
+                group=PEOPLE,
                 order=25,
                 icon="clipboard-list",
             )

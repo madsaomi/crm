@@ -17,13 +17,14 @@ def home(request: HttpRequest) -> HttpResponse:
     """Managers and administrators get «My groups» (SPEC §5.4.1); other roles the plain page."""
     user = request.user
     if not can_see_my_groups(user):
-        return render(request, "dashboard/home.html")
+        return render(request, "dashboard/home.html", {"section_key": "home"})
     everyone = wants_all_groups(user, request.GET.get("all") == "1")
     rows = my_groups_rows(user, today=timezone.localdate(), everyone=everyone)
     return render(
         request,
         "dashboard/home.html",
         {
+            "section_key": "home",
             "my_groups": True,
             "rows": rows,
             "everyone": everyone,

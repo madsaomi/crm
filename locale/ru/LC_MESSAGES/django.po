@@ -3358,3 +3358,18 @@ msgstr "Меню"
 
 msgid "Catch-up without an absence"
 msgstr "Отработка без пропуска"
+
+msgid "Teaching"
+msgstr "Обучение"
+
+msgid "Students and intake"
+msgstr "Ученики и набор"
+
+msgid "Finance"
+msgstr "Финансы"
+
+msgid "Administration"
+msgstr "Администрирование"
+
+msgid "Home"
+msgstr "Главная"

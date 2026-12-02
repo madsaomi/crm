@@ -37,11 +37,23 @@ class CatchUpsConfig(AppConfig):
         register_header_link(
             HeaderLink(
                 key="catchups",
-                label=_("Catch-ups"),
+                label=_("Absence queue"),
                 url_name="catchups:queue",
                 roles=READ_ROLES,
-                order=45,
+                nav_key="queue",
+                order=40,
                 icon="rotate-clockwise",
+            )
+        )
+        register_header_link(
+            HeaderLink(
+                key="catchups",
+                label=_("Catch-ups"),
+                url_name="catchups:catchup_list",
+                roles=READ_ROLES,
+                nav_key="list",
+                order=41,
+                icon="list-check",
             )
         )
         register_card_region(

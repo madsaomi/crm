@@ -1,9 +1,0 @@
-{% load i18n %}
-<nav aria-label="{% translate 'Money' %}">
-  <ul class="space-y-0.5">
-    {% url 'billing:debtor_list' as url %}{% translate "Debtors" as label %}
-    {% include "components/nav_item.html" with key="debtors" icon="users" %}
-    {% url 'billing:payment_list' as url %}{% translate "Payments" as label %}
-    {% include "components/nav_item.html" with key="payments" icon="cash" %}
-  </ul>
-</nav>

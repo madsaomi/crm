@@ -174,7 +174,16 @@
   .logo-mark {
     @apply inline-flex size-8 items-center justify-center rounded-lg bg-accent text-white;
   }
-  /* Header section links and sidebar items. */
+  /* The app menu: a sidebar beside the page from 1024px (lg); below that the
+     same menu opens from the «Меню» button (base.html). */
+  .app-sidebar {
+    @apply hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-surface;
+  }
+  /* A group heading of the menu («Обучение», «Финансы»). */
+  .nav-heading {
+    @apply px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted uppercase first:pt-1;
+  }
+  /* Menu links and the tabs of a section. */
   .nav-link {
     @apply flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-canvas-hover hover:text-ink;
   }

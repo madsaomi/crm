@@ -13,7 +13,7 @@ class ScheduleConfig(AppConfig):
         from apps.realtime.topics import register_topic_access
         from apps.ui.navigation import HeaderLink, register_header_link
 
-        from .views import SCHEDULE_TOPIC, GridSection, schedule_topic_access
+        from .views import SCHEDULE_TOPIC, BookingSection, GridSection, schedule_topic_access
 
         register_topic_access(SCHEDULE_TOPIC, schedule_topic_access)
         register_header_link(
@@ -22,7 +22,19 @@ class ScheduleConfig(AppConfig):
                 label=_("Schedule"),
                 url_name="schedule:grid",
                 roles=GridSection.read_roles,
+                nav_key=GridSection.nav_key,
                 order=30,
                 icon="calendar-week",
+            )
+        )
+        register_header_link(
+            HeaderLink(
+                key=BookingSection.section_key,
+                label=_("Room bookings"),
+                url_name="schedule:booking_list",
+                roles=BookingSection.read_roles,
+                nav_key=BookingSection.nav_key,
+                order=31,
+                icon="calendar-event",
             )
         )

@@ -20,7 +20,6 @@ from django.views.generic import FormView
 from apps.accounts.models import User
 from apps.accounts.roles import Role
 from apps.catalog.choices import branch_choices
-from apps.catalog.views import REFERENCES_NAV, ReferenceSection
 from apps.ui.listing import Column, ListFilter, RowAction
 from apps.ui.views import (
     FilteredListView,
@@ -39,10 +38,8 @@ class StaffSection(ScreenMixin):
     """Shared by every staff screen: sidebar item, list URL, model."""
 
     model = User
-    # Staff live in the "Reference data" sidebar, so the header marks that section.
-    section_key = ReferenceSection.section_key
-    nav_template = REFERENCES_NAV
-    nav_key = "staff"
+    # A menu item of its own (Administration), no longer under reference data.
+    section_key = "staff"
     list_url_name = "staff:list"
     read_roles = STAFF_READ_ROLES
 
