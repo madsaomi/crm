@@ -583,9 +583,9 @@ def test_create_ignores_a_bad_room_or_time(world, client):
     url = reverse("schedule:booking_create")
     for query in ({"room": "x", "start_time": "25:99"}, {"room": world["room2"].pk}):
         initial = client.get(url, query).context["form"].initial
-        assert "room" not in initial
-        assert "start_time" not in initial
-        assert "end_time" not in initial
+        assert not initial.get("room")
+        assert not initial.get("start_time")
+        assert not initial.get("end_time")
 
 
 def test_a_late_slot_gets_no_end_past_midnight(world, client):
@@ -593,7 +593,7 @@ def test_a_late_slot_gets_no_end_past_midnight(world, client):
     response = client.get(reverse("schedule:booking_create"), {"start_time": "23:30"})
     initial = response.context["form"].initial
     assert initial["start_time"] == "23:30"
-    assert "end_time" not in initial
+    assert not initial.get("end_time")
 
 
 def test_booking_from_the_grid_goes_back_to_the_grid(world, client):

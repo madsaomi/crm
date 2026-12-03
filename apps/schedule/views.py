@@ -267,9 +267,10 @@ class BookingListView(BookingSection, ArchivableListView):
     def get_saved_view_extra_params(self) -> dict[str, str]:
         # A saved «All» must keep its empty ``period``, or it would reopen on
         # the default (saved views drop empty values).
+        extra = super().get_saved_view_extra_params()
         if not self.uses_default_period() and not self.request.GET.get("period"):
-            return {"period": ""}
-        return super().get_saved_view_extra_params()
+            extra = {**extra, "period": ""}
+        return extra
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
