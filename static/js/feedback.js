@@ -3,7 +3,9 @@
 //   (shown only after 150 ms, so quick answers do not flash it);
 // - a form that is being sent cannot be sent a second time (no double payments
 //   or duplicate records after an impatient second click);
-// - success messages fade out by themselves (errors and warnings stay).
+// - success messages fade out by themselves (errors and warnings stay);
+// - an in-place update that lands on the sign-in page (signed out in another
+//   tab, session over) opens that page in full instead of pasting it in.
 (function () {
   "use strict";
 
@@ -139,6 +141,21 @@
   document.addEventListener("htmx:afterSettle", function (event) {
     watchMessages(event.target);
     focusFirstError(event.target);
+  });
+
+  // Signed out: the server answers an htmx request with a redirect to the
+  // sign-in page, the browser follows it and htmx would swap that page into a
+  // table cell or empty a live list. Open it in full instead; ``next`` is this
+  // page, not the fragment or POST URL the request went to.
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    const loginUrl = document.body.dataset.loginUrl;
+    const responseUrl = event.detail.xhr && event.detail.xhr.responseURL;
+    if (!loginUrl || !responseUrl || window.location.pathname === loginUrl) return;
+    if (new URL(responseUrl, window.location.href).pathname !== loginUrl) return;
+    event.detail.shouldSwap = false;
+    window.location.assign(
+      loginUrl + "?next=" + encodeURIComponent(window.location.pathname + window.location.search),
+    );
   });
 
   // The close button on any message.

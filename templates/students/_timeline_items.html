@@ -1,6 +1,8 @@
 {% load i18n ui %}
+{# "Load more" replaces its own button; ``appended`` (that request only) sends the #}
+{# keyboard to the first loaded day instead of the top of the page. #}
 {% for day in region.days %}
-  <h3 class="activity-day mt-4 first:mt-0">{{ day.label }}</h3>
+  <h3 class="activity-day mt-4 first:mt-0"{% if appended and forloop.first %} tabindex="-1" autofocus{% endif %}>{{ day.label }}</h3>
   <ol class="mt-2 space-y-2">
     {% for event in day.events %}
       <li class="{% if event.is_comment %}activity-note{% else %}activity-change py-2{% endif %} flex-wrap text-sm">

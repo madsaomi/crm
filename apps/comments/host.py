@@ -17,7 +17,7 @@ from django.template.response import TemplateResponse
 from apps.accounts.roles import Role, can_act_as
 
 from .feed import CommentFeed, build_feed
-from .forms import CommentForm
+from .forms import CommentForm, focused_comment_form
 from .models import comments_for
 
 
@@ -74,7 +74,12 @@ class CommentFeedMixin:
         return context
 
     @classmethod
-    def render_comment_response(cls, request, target, *, form=None):
+    def render_comment_response(cls, request, target, *, form=None, focus_text=False):
+        """The re-rendered feed; ``focus_text`` (a comment was just added) puts
+        the cursor back in the empty text box. Hosts that override this keep
+        the same signature."""
+        if form is None and focus_text:
+            form = focused_comment_form()
         feed = cls.build_comment_feed(target, request.user, form=form)
         return TemplateResponse(request, "components/comments.html", {"feed": feed})
 

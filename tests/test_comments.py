@@ -1,5 +1,7 @@
 """Comment feeds (apps.comments) as mounted on the student card."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -233,3 +235,44 @@ def test_comment_roles_must_be_able_to_read_the_record():  # API-035
 
     with pytest.raises(ImproperlyConfigured, match="read_roles"):
         comment_urls("students", host_view=TeachersCannotRead)
+
+
+TEXTAREA_AUTOFOCUS = re.compile(r"<textarea[^>]*autofocus")
+
+
+def test_htmx_add_puts_the_cursor_back_in_the_text_box(client, make_user, student):
+    client.force_login(make_user("mgr", Role.MANAGER))
+
+    response = client.post(
+        add_url(student), {"comment-text": "Новый"}, headers={"HX-Request": "true"}
+    )
+
+    content = response.content.decode()
+    assert TEXTAREA_AUTOFOCUS.search(content)
+    # The text box is empty again and the timeline is still refreshed.
+    assert 'id="student-timeline-body" hx-swap-oob="innerHTML"' in content
+
+
+def test_text_box_takes_no_focus_on_the_card_or_after_an_archive(client, make_user, student):
+    author = make_user("mgr", Role.MANAGER)
+    comment = post_comment(student, author)
+    client.force_login(author)
+
+    card = client.get(student.get_absolute_url())
+    assert card.status_code == 200
+    assert 'name="comment-text"' in card.content.decode()
+    assert not TEXTAREA_AUTOFOCUS.search(card.content.decode())
+
+    archived = client.post(archive_url(student, comment), headers={"HX-Request": "true"})
+    assert archived.status_code == 200
+    assert not TEXTAREA_AUTOFOCUS.search(archived.content.decode())
+
+
+def test_a_rejected_comment_leaves_focus_to_the_error(client, make_user, student):
+    # feedback.js focuses the invalid field; no autofocus competes with it.
+    client.force_login(make_user("mgr", Role.MANAGER))
+
+    response = client.post(add_url(student), {"comment-text": ""}, headers={"HX-Request": "true"})
+
+    assert 'class="field-error"' in response.content.decode()
+    assert not TEXTAREA_AUTOFOCUS.search(response.content.decode())

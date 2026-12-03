@@ -373,3 +373,38 @@ def test_student_card_orders_groups_and_uses_one_activity_feed(client, world):
     assert "Followed up with the family" not in html
     timeline = client.get(reverse("students:student_timeline", args=[student.pk]))
     assert timeline.content.count(b"Followed up with the family") == 1
+
+
+def test_timeline_tabs_keep_an_id_and_say_which_is_pressed(client, make_user):
+    # A stable id lets htmx put the focus back on the tab after the swap.
+    admin = make_user("tl_tabs_admin", Role.ADMIN)
+    student = _make_student()
+    client.force_login(admin)
+    url = reverse("students:student_timeline", args=[student.pk])
+
+    content = client.get(url, {"kind": KIND_COMMUNICATION}).content.decode()
+    assert f'id="timeline-kind-{KIND_COMMUNICATION}" aria-pressed="true"' in content
+    assert 'id="timeline-kind-all" aria-pressed="false"' in content
+
+    content = client.get(url).content.decode()
+    assert 'id="timeline-kind-all" aria-pressed="true"' in content
+    assert f'id="timeline-kind-{KIND_COMMUNICATION}" aria-pressed="false"' in content
+
+
+def test_load_more_sends_focus_to_the_first_loaded_day(client, make_user):
+    admin = make_user("tl_more_admin", Role.ADMIN)
+    student = _make_student()
+    Comment(target=student, author=admin, text="Позвонить маме").save()
+    client.force_login(admin)
+    url = reverse("students:student_timeline", args=[student.pk])
+    before = (timezone.now() + datetime.timedelta(hours=1)).isoformat()
+
+    appended = client.get(url, {"before": before}).content.decode()
+    assert "Позвонить маме" in appended
+    assert 'class="activity-day mt-4 first:mt-0" tabindex="-1" autofocus>' in appended
+    assert appended.count("autofocus") == 1
+
+    # The first page (a filter tab) must not move the focus to a heading.
+    first_page = client.get(url).content.decode()
+    assert "Позвонить маме" in first_page
+    assert "autofocus" not in first_page
