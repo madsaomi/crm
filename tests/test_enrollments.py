@@ -547,9 +547,7 @@ def test_teacher_sees_only_their_groups_on_the_student_card(world, students, gro
     assert groups["b"].get_absolute_url() not in content and "B-1" not in content
 
 
-def test_manager_transfers_and_marks_as_left_from_the_student_card(
-    world, students, groups, client
-):
+def test_manager_transfers_and_marks_as_left_from_the_student_card(world, students, groups, client):
     ivan = students["ivan"]
     current = enroll(ivan, groups["a"], world["manager"], number="A-1")
     former = enroll(ivan, groups["b"], world["manager"], number="B-1")
