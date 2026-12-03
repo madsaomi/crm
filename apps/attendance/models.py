@@ -158,6 +158,10 @@ class Lesson(AuditedModel):
         """Statuses this lesson may move to now (``LESSON_TRANSITIONS``)."""
         return LESSON_TRANSITIONS[self.status]
 
+    @property
+    def accepts_attendance(self) -> bool:
+        return not self.is_archived and self.status != LessonStatus.CANCELLED
+
     def clean(self) -> None:
         super().clean()
         if self.status == LessonStatus.RESCHEDULED:

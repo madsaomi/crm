@@ -4666,3 +4666,19 @@ msgstr "Проверьте поля:"
 #. mobile filters
 msgid "Some filters are set"
 msgstr "Есть выбранные фильтры"
+
+#. attendance mark rest present
+msgid "Mark the rest present"
+msgstr "Отметить остальных: был"
+
+#. attendance mark rest present
+#, python-format
+msgid "Marked present: %(count)d"
+msgid_plural "Marked present: %(count)d"
+msgstr[0] "Отмечено «был»: %(count)d"
+msgstr[1] "Отмечено «был»: %(count)d"
+msgstr[2] "Отмечено «был»: %(count)d"
+
+#. attendance mark rest present
+msgid "There are no remaining cells to mark."
+msgstr "Нет ячеек, которые осталось отметить."
