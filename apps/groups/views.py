@@ -21,6 +21,7 @@ from django.db.models import Model, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import capfirst
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import FormView
@@ -29,10 +30,12 @@ from apps.accounts.models import User
 from apps.accounts.roles import Role, user_role
 from apps.catalog.choices import branch_choices, direction_choices
 from apps.comments.host import CommentFeedMixin
+from apps.comments.models import Comment
 from apps.core.versions import EditVersion
 from apps.students.models import Student
 from apps.students.policy import can_see_contacts, visible_students
-from apps.students.search import student_search_condition
+from apps.students.search import render_picker_results, student_search_condition
+from apps.ui.activity import Note, build_activity
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
 from apps.ui.versions import VersionedFormMixin
@@ -53,7 +56,7 @@ from . import services
 from .enrollment_table import group_enrollments_table
 from .events import notify_enrolled
 from .forms import EnrollForm, LeaveForm, TransferForm
-from .models import Enrollment, Group, GroupStatus
+from .models import Enrollment, Group, GroupStatus, _short_name
 from .policy import (
     can_see_contracts,
     can_see_price,
@@ -150,16 +153,38 @@ class GroupListView(ExcelExportMixin, GroupSection, ArchivableListView):
         ),
     )
     columns = (
-        Column(label=_("Group"), value="name", link=Group.get_absolute_url, sort="direction__name"),
-        Column(label=_("Branch · room"), value="room"),
-        Column(label=_("Days and time"), value=_slot, sort="start_time"),
-        Column(label=_("Teacher"), value="teacher", sort="teacher__last_name"),
+        Column(
+            label=_("Group"),
+            value="name",
+            link=Group.get_absolute_url,
+            sort="direction__name",
+            nowrap=True,
+        ),
+        Column(
+            label=_("Room"),
+            value=lambda group: group.room.name,
+            sort="room__name",
+            nowrap=True,
+        ),
+        Column(label=_("Days and time"), value=_slot, sort="start_time", nowrap=True),
+        Column(
+            label=_("Teacher"),
+            value=lambda group: _short_name(group.teacher),
+            sort="teacher__last_name",
+            nowrap=True,
+        ),
         Column(
             label=_("Students / seats"),
             value=seats_label,
-            badge=lambda group: _("No seats") if is_full(group) else None,
+            template_name="groups/_seats_cell.html",
+            sort="enrolled_count",
         ),
-        Column(label=_("Status"), value=lambda group: group.get_status_display(), sort="status"),
+        Column(
+            label=_("Status"),
+            value=lambda group: group.get_status_display(),
+            template_name="groups/_status_cell.html",
+            sort="status",
+        ),
     )
     empty_text = _("No groups yet.")
 
@@ -225,6 +250,16 @@ class GroupDetailView(GroupSection, CommentFeedMixin, ArchivableDetailView):
             is_full=is_full(group),
             enrollments=group_enrollments_table(group, user, can_change=can_change),
             enroll_url=reverse(self.url_name("enroll"), args=[group.pk]) if can_enroll else None,
+        )
+        # One feed: the comments (shown as written) and the card's history.
+        feed = context["comment_feed"]
+        context["activity"] = build_activity(
+            [
+                Note(at=item.comment.created_at, author=item.comment.author, payload=item)
+                for item in feed.items
+            ],
+            context["history"],
+            hidden_kinds=[capfirst(Comment._meta.verbose_name)],
         )
         return context
 
@@ -367,6 +402,11 @@ class EnrollView(GroupChildFormView):
     template_name = "groups/enroll_form.html"
     success_message = _("The student is enrolled.")
 
+    def get(self, request, *args, **kwargs):
+        if request.GET.get("student_picker") == "1":
+            return render_picker_results(request, self.student_choices())
+        return super().get(request, *args, **kwargs)
+
     def get_page_title(self) -> str:
         return gettext("Enrollment: %(group)s") % {"group": self.group}
 
@@ -413,6 +453,9 @@ class EnrollView(GroupChildFormView):
             next=next_url,
             reset_url=reset_url,
             has_matches=bool(search) and context["form"].fields["student"].queryset.exists(),
+            student_picker_url=(
+                self.request.path + "?" + urlencode({"student_picker": "1", "q": search})
+            ),
         )
         return context
 

@@ -13,6 +13,10 @@ class BillingConfig(AppConfig):
         from apps.groups.models import Enrollment, Group
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
+
+        from .roster import register as register_roster_columns
+
+        register_roster_columns()
         from apps.ui.home import HomeStat, register_home_stat
         from apps.ui.navigation import MONEY, HeaderLink, register_header_link
 
@@ -81,7 +85,7 @@ class BillingConfig(AppConfig):
                 template_name="billing/student_billing_region.html",
                 fragment_id="student-billing",
                 build=student_billing_region,
-                order=30,
+                order=12,
             )
         )
         register_billing_timeline()

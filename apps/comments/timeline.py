@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
@@ -16,7 +17,9 @@ from apps.students.timeline import (
     register_timeline_source,
 )
 
+from .feed import ARCHIVE, comment_url_name
 from .models import comments_for
+from .policy import can_archive_comment
 
 
 def comment_events(
@@ -35,6 +38,15 @@ def comment_events(
             title=_("Comment"),
             details=comment.text,
             actor=actor_name(comment.author),
+            archive_url=(
+                reverse(
+                    comment_url_name("students:student", ARCHIVE), args=[student.pk, comment.pk]
+                )
+                if can_archive_comment(user, comment)
+                else ""
+            ),
+            archive_target="comments",
+            is_comment=True,
         )
         for comment in qs
     ]

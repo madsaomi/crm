@@ -133,6 +133,8 @@ class Application(AuditedModel):
 
     history_formatters = {"days": _days_in_history}
 
+    create_title = _("New application")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("application")
         verbose_name_plural = _("applications")

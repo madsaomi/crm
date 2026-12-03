@@ -42,10 +42,19 @@ from apps.core.archiving import restore_record
 from apps.realtime.topics import topic_for
 
 from .bulk import bulk_actions_for
-from .card_regions import card_regions_for
+from .card_regions import RenderedRegion, card_regions_for
 from .forms import ArchivingInlineFormSet, add_validation_error
-from .history import Withheld, field_names, history_entries
-from .listing import Access, BulkAction, Column, ListFilter, Option, RowAction, render_row
+from .history import HistoryEntry, Withheld, field_names, history_entries
+from .listing import (
+    Access,
+    BulkAction,
+    Column,
+    ListFilter,
+    Option,
+    RowAction,
+    list_column_addons_for,
+    render_row,
+)
 from .routing import screen_url_name
 from .saved_views import change_saved_view, saved_view_context
 from .signals import record_viewed
@@ -264,9 +273,25 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
     def get_row_actions(self) -> tuple[RowAction, ...]:
         return ()
 
-    def get_columns(self) -> tuple[Column, ...]:
-        """The columns shown to the signed-in user (default: ``columns``)."""
+    def get_base_columns(self) -> tuple[Column, ...]:
+        """The list's own columns before registered addons (default: ``columns``)."""
         return self.columns
+
+    def get_columns(self) -> tuple[Column, ...]:
+        """The columns shown to the signed-in user, including registered addons."""
+        columns = list(self.get_base_columns())
+        for addon in list_column_addons_for(self.get_list_url_name()):
+            if addon.position is None:
+                columns.append(addon.column)
+            else:
+                columns.insert(addon.position, addon.column)
+        return tuple(columns)
+
+    def prepare_list_objects(self, objects: list[Model]) -> None:
+        """Run bulk loaders registered by list-column addons for ``objects``."""
+        for addon in list_column_addons_for(self.get_list_url_name()):
+            if addon.prepare is not None:
+                addon.prepare(objects, self.request.user)
 
     def get_base_queryset(self) -> QuerySet:
         return self.model._default_manager.all()
@@ -367,11 +392,18 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
         query.pop("page", None)
         create_url_name = self.get_create_url_name()
         columns = self.get_columns()
+        object_list = list(context["object_list"])
+        self.prepare_list_objects(object_list)
+        page_obj = context.get("page_obj")
+        start = page_obj.start_index() if page_obj is not None else 1
         context.update(
             page_title=self.model._meta.verbose_name_plural,
             columns=columns,
             headers=self.sort_headers(columns),
-            rows=[self._row(obj, columns, actions, user) for obj in context["object_list"]],
+            rows=[
+                self._row(obj, columns, actions, user, row_number=index)
+                for index, obj in enumerate(object_list, start=start)
+            ],
             has_actions=bool(actions),
             search=self.get_search_term(),
             searchable=self.is_searchable(),
@@ -414,8 +446,18 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
         """
         return _("Archived") if getattr(obj, "is_archived", False) else None
 
-    def _row(self, obj, columns: Iterable[Column], actions: list[RowAction], user) -> dict:
-        return render_row(obj, columns, actions, user, badge=self.get_row_badge(obj))
+    def _row(
+        self,
+        obj,
+        columns: Iterable[Column],
+        actions: list[RowAction],
+        user,
+        *,
+        row_number: int | None = None,
+    ) -> dict:
+        return render_row(
+            obj, columns, actions, user, badge=self.get_row_badge(obj), row_number=row_number
+        )
 
 
 def _not_archived(obj, user) -> bool:
@@ -517,6 +559,14 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
         """Fields whose changes this user may not see, per model (default: none)."""
         return {}
 
+    def get_card_history(self, regions: list[RenderedRegion]) -> list[HistoryEntry]:
+        region_records = [record for region in regions for record in region.content.history_records]
+        withheld = _merge_withheld(
+            self.get_history_withheld_fields(),
+            *(region.content.withheld_fields for region in regions),
+        )
+        return history_entries(*self.get_history_records(), *region_records, withheld=withheld)
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         obj = self.object
@@ -529,11 +579,6 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
         if live_target:
             context["card_regions"] = regions
             return context
-        region_records = [record for region in regions for record in region.content.history_records]
-        withheld = _merge_withheld(
-            self.get_history_withheld_fields(),
-            *(region.content.withheld_fields for region in regions),
-        )
         context.update(
             card_regions=regions,
             page_title=str(obj),
@@ -541,11 +586,7 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
             edit_url=self._url("update", can_write and not obj.is_archived),
             archive_url=self._url("archive", can_write and not obj.is_archived),
             restore_url=self._url("restore", obj.is_archived and self.can_restore(user)),
-            history=history_entries(
-                *self.get_history_records(),
-                *region_records,
-                withheld=withheld,
-            ),
+            history=self.get_card_history(regions),
         )
         return context
 
@@ -660,7 +701,9 @@ class InlineFormsetMixin:
 class WriteCreateView(WriteFormView, CreateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        context["page_title"] = _("Add: %(what)s") % {"what": self.model._meta.verbose_name}
+        context["page_title"] = getattr(self.model, "create_title", None) or (
+            _("New %(name)s") % {"name": self.model._meta.verbose_name}
+        )
         return context
 
 

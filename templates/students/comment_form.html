@@ -1,0 +1,17 @@
+{% load i18n %}
+<div id="comments" class="mt-4 print:hidden">
+  <h3 id="comments-title" class="sr-only">{% translate "Comments" %}</h3>
+  {% if feed.add_url %}
+    <form method="post" action="{{ feed.add_url }}" class="space-y-2"
+          hx-post="{{ feed.add_url }}" hx-target="#comments" hx-swap="outerHTML">
+      {% csrf_token %}
+      {% include "components/form_field.html" with field=feed.form.text %}
+      <button type="submit" class="btn btn-primary btn-sm">{% translate "Add comment" %}</button>
+    </form>
+  {% endif %}
+</div>
+{% if timeline %}
+  <div id="student-timeline-body" hx-swap-oob="innerHTML">
+    {% include "students/_timeline_body.html" with region=timeline %}
+  </div>
+{% endif %}

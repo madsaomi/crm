@@ -16,8 +16,10 @@ from typing import Any
 from django.db.models import Model, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
@@ -30,6 +32,7 @@ from apps.ui.views import (
     ArchivableListView,
     ArchiveView,
     InlineFormsetMixin,
+    ReadRequiredMixin,
     ScreenMixin,
     SectionAccessMixin,
     WriteCreateView,
@@ -40,7 +43,7 @@ from .archiving import archive_student
 from .forms import ContactFormSet
 from .models import MAX_GRADE, Contact, OccupationType, Student
 from .policy import can_see_contacts, visible_students
-from .search import student_search_condition
+from .search import render_picker_results, student_search_condition
 from .timeline_sources import timeline_context
 
 LIST_CONTACTS = 2  # phones shown per row of the list
@@ -60,9 +63,20 @@ class StudentSection(SectionAccessMixin, ScreenMixin):
         return visible_students(queryset, user)
 
 
-def _contacts_summary(student: Student) -> str:
-    contacts = list(student.contacts.all())  # prefetched; archived contacts excluded
-    return ", ".join(str(contact) for contact in contacts[:LIST_CONTACTS]) or "—"
+class StudentPickerView(StudentSection, ReadRequiredMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        students = self.scope_queryset(Student.objects.all(), request.user)
+        term = request.GET.get("q", "").strip()
+        if term:
+            students = students.filter(
+                student_search_condition(term, by_phone=can_see_contacts(request.user))
+            )
+        return render_picker_results(request, students.order_by("last_name", "first_name", "pk"))
+
+
+def _primary_contact_summary(student: Student) -> str:
+    contact = student.primary_contact
+    return str(contact) if contact is not None else "—"
 
 
 def _grade_choices(user):
@@ -73,13 +87,12 @@ def _yes_no_choices(user):
     return [("1", _("Yes")), ("0", _("No"))]
 
 
-CONTACTS_COLUMN = Column(label=_("Contacts"), value=_contacts_summary)
+CONTACTS_COLUMN = Column(label=_("Primary contact"), value=_primary_contact_summary, nowrap=True)
 
 
 class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
     export_url_name = "students:student_export"
     select_related = ("family",)
-    prefetch_related = ("contacts",)
     filters = (
         ListFilter(
             param="occupation",
@@ -96,8 +109,13 @@ class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
         ),
     )
     columns = (
+        Column(label="№", value="", row_number=True, numeric=True),
         Column(
-            label=_("Full name"), value="full_name", link=Student.get_absolute_url, sort="last_name"
+            label=_("Full name"),
+            value="full_name",
+            link=Student.get_absolute_url,
+            sort="last_name",
+            nowrap=True,
         ),
         Column(
             label=_("School or university, grade / year"),
@@ -108,7 +126,13 @@ class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
     )
     empty_text = _("No students yet.")
 
-    def get_columns(self) -> tuple[Column, ...]:
+    def get_queryset(self) -> QuerySet:
+        queryset = super().get_queryset()
+        if can_see_contacts(self.request.user):
+            queryset = queryset.prefetch_related("contacts")
+        return queryset
+
+    def get_base_columns(self) -> tuple[Column, ...]:
         if can_see_contacts(self.request.user):
             return self.columns
         return tuple(column for column in self.columns if column is not CONTACTS_COLUMN)
@@ -149,15 +173,43 @@ class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
             records += Contact.all_objects.filter(student=self.object)
         return records
 
+    def get_card_history(self, regions):
+        # The card renders the timeline. Keep the legacy context available to callers.
+        build_history = super().get_card_history
+        return SimpleLazyObject(lambda: build_history(regions))
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         show_contacts = self.shows_contacts()
+        birth_date = self.object.birth_date
+        today = timezone.localdate()
+        age = None
+        if birth_date and birth_date <= today:
+            age = (
+                today.year
+                - birth_date.year
+                - ((today.month, today.day) < (birth_date.month, birth_date.day))
+            )
+        region_contexts = {
+            region.fragment_id: region.content.context for region in context["card_regions"]
+        }
         context.update(
+            age=age,
             show_contacts=show_contacts,
             contacts=self.object.contacts.all() if show_contacts else (),
+            embedded=self.live_target() == "record-tasks",
             siblings=self.scope_queryset(self.object.siblings(), self.request.user),
+            student_money_topic=region_contexts.get("student-billing", {}).get("topic"),
+            student_interaction_topic=region_contexts.get("interaction-feed", {}).get("topic"),
         )
         return context
+
+    @classmethod
+    def render_comment_response(cls, request, target, *, form=None):
+        context = {"feed": cls.build_comment_feed(target, request.user, form=form)}
+        if form is None:
+            context["timeline"] = timeline_context(target, request.user)
+        return TemplateResponse(request, "students/comment_form.html", context)
 
 
 class StudentFormMixin(InlineFormsetMixin):

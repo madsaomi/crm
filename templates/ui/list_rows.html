@@ -39,11 +39,13 @@
             <td class="print:hidden"><input type="checkbox" data-select-row x-model="selected" value="{{ row.object.pk|unlocalize }}" aria-label="{% blocktranslate with number=forloop.counter %}Select row {{ number }}{% endblocktranslate %}"></td>
           {% endif %}
           {% for cell in row.cells %}
-            <td{% if cell.numeric %} class="sheet-num"{% endif %}>{% if cell.template_name %}{% include cell.template_name with value=cell.value %}{% elif cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge {{ cell.badge_style }} ml-2">{{ cell.badge }}</span>{% endif %}{% if forloop.first and row.badge %} <span class="badge ml-2">{{ row.badge }}</span>{% endif %}</td>
+            <td{% if cell.numeric %} class="sheet-num whitespace-nowrap"{% elif cell.nowrap or forloop.first %} class="whitespace-nowrap"{% endif %}>{% if cell.template_name %}{% include cell.template_name with value=cell.value object=row.object %}{% elif cell.url %}<a href="{{ cell.url }}" class="link">{{ cell.value }}</a>{% else %}{{ cell.value }}{% endif %}{% if cell.badge %} <span class="badge {{ cell.badge_style }} ml-2">{{ cell.badge }}</span>{% endif %}{% if cell.row_badge %} <span class="badge ml-2">{{ cell.row_badge }}</span>{% endif %}</td>
           {% endfor %}
           {% if has_actions %}
             <td class="w-px whitespace-nowrap print:hidden">
-              {% include "components/row_actions.html" with actions=row.actions record=row.object %}
+              {% if row.actions %}
+                {% include "components/row_actions.html" with actions=row.actions record=row.object menu=True row_id=row.object.pk|unlocalize %}
+              {% endif %}
             </td>
           {% endif %}
         </tr>

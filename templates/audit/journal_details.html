@@ -1,32 +1,50 @@
 {% load i18n %}
 {% if value.changes %}
-  <ul class="space-y-1">
+  <dl class="journal-details">
     {% for change in value.changes|slice:":3" %}
-      <li>
-        <span class="text-muted">{{ change.label }}:</span>
-        {% if not value.creation %}{{ change.old|truncatechars:65 }} → {% endif %}{{ change.new|truncatechars:65 }}
-      </li>
+      <div class="journal-detail">
+        <dt>{{ change.label }}</dt>
+        <dd>{% if not value.creation %}{{ change.old|truncatechars:65 }} → {% endif %}{{ change.new|truncatechars:65 }}</dd>
+      </div>
     {% endfor %}
-  </ul>
+  </dl>
   {% if value.changes|length > 3 %}
-    <details>
-      <summary class="text-muted">{% translate "More changes" %}</summary>
-      <ul class="space-y-1">
+    <details class="activity-details mt-1">
+      <summary>{% translate "More changes" %}</summary>
+      <dl class="journal-details mt-1">
         {% for change in value.changes|slice:"3:" %}
-          <li>
-            <span class="text-muted">{{ change.label }}:</span>
-            {% if not value.creation %}{{ change.old|truncatechars:65 }} → {% endif %}{{ change.new|truncatechars:65 }}
-          </li>
+          <div class="journal-detail">
+            <dt>{{ change.label }}</dt>
+            <dd>{% if not value.creation %}{{ change.old|truncatechars:65 }} → {% endif %}{{ change.new|truncatechars:65 }}</dd>
+          </div>
         {% endfor %}
-      </ul>
+      </dl>
     </details>
   {% endif %}
 {% elif value.event.kind == "export" %}
-  {% blocktranslate with count=value.event.details.row_count %}Rows: {{ count }}{% endblocktranslate %}
+  <div>{% blocktranslate with count=value.event.details.row_count %}Rows: {{ count }}{% endblocktranslate %}</div>
   {% if value.event.details.filter_display %}
-    <ul class="text-muted">
-      {% for filter in value.event.details.filter_display %}<li>{{ filter.label }}: {{ filter.value }}</li>{% endfor %}
-    </ul>
+    <dl class="journal-details mt-0.5">
+      {% for filter in value.event.details.filter_display|slice:":3" %}
+        <div class="journal-detail">
+          <dt>{{ filter.label }}</dt>
+          <dd>{{ filter.value }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+    {% if value.event.details.filter_display|length > 3 %}
+      <details class="activity-details mt-1">
+        <summary>{% translate "More changes" %}</summary>
+        <dl class="journal-details mt-1">
+          {% for filter in value.event.details.filter_display|slice:"3:" %}
+            <div class="journal-detail">
+              <dt>{{ filter.label }}</dt>
+              <dd>{{ filter.value }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </details>
+    {% endif %}
   {% endif %}
 {% endif %}
-{% if value.event.ip %}<div class="text-muted">{{ value.event.ip }}</div>{% endif %}
+{% if value.event.ip %}<div class="text-xs text-muted">{{ value.event.ip }}</div>{% endif %}

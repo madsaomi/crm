@@ -7,7 +7,7 @@
     <section class="board-column" aria-labelledby="board-col-{{ column.status }}"
              {% if column.accepts %}data-status="{{ column.status }}" @dragover.prevent="over = '{{ column.status }}'" @dragleave="over = null" @drop.prevent="drop($event, '{{ column.status }}')" :class="{ 'board-column-over': over === '{{ column.status }}' }"{% endif %}>
       <h2 id="board-col-{{ column.status }}" class="board-column-title">
-        <span>{{ column.label }}</span><span class="badge">{{ column.cards|length }}</span>
+        <span>{{ column.label }}</span><span class="badge tabular-nums">{{ column.cards|length }}</span>
       </h2>
       {% if column.closed %}<p class="px-1 pb-2 text-xs text-muted">{% blocktranslate with days=closed_days %}Last {{ days }} days{% endblocktranslate %}</p>{% endif %}
       <ul class="space-y-2">
@@ -29,12 +29,13 @@
               {% endif %}
             </div>
             <p class="mt-1 text-xs text-muted">{{ application.direction_level_label }}</p>
-            {% if application.preferences_label %}<p class="text-xs text-muted">{{ application.preferences_label }}</p>{% endif %}
-            {% if application.scores_label %}<p class="mt-1 text-xs">{{ application.scores_label }}</p>{% endif %}
+            {% if application.preferences_label != "—" %}<p class="text-xs text-muted">{{ application.preferences_label }}</p>{% endif %}
+            {% if application.scores_label != "—" %}<p class="mt-1 text-xs">{{ application.scores_label }}</p>{% endif %}
             {% if application.status_reason %}<p class="mt-1 text-xs text-ink-soft">{{ application.status_reason }}</p>{% endif %}
             {% if application.contact_after %}
               <p class="mt-1 text-xs {% if card.overdue_call %}font-medium text-danger{% else %}text-muted{% endif %}">{% blocktranslate with date=application.contact_after|date:"d.m.Y" %}Call back {{ date }}{% endblocktranslate %}</p>
             {% endif %}
+            <p class="mt-1 text-xs text-muted tabular-nums">{% blocktranslate count days=card.age_days %}{{ days }} day{% plural %}{{ days }} days{% endblocktranslate %}</p>
           </li>
           {% endwith %}
         {% empty %}

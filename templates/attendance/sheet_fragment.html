@@ -3,50 +3,43 @@
      {% include "ui/live_attrs.html" with fragment="attendance-sheet" topic=realtime_topic other_topic=group_topic %}>
 {% include "ui/live_notice.html" %}
 {% if lessons and rows %}
-  <div class="card sheet-frame">
-    <table class="sheet sheet-sticky-col">
+  <div class="card sheet-frame w-fit max-w-full">
+    {# Laid out like the centre's sheet: № and name down the side, the lesson's number over its date, one narrow column per lesson. The weekday and the lesson menu («⋯», shown on hover or focus) stay out of the way. #}
+    <table class="sheet sheet-sticky-col att-sheet">
       <thead>
         <tr>
-          <th scope="col" class="min-w-36 sm:min-w-48">{% translate "Student" %}</th>
+          <th scope="col" class="min-w-36 sm:min-w-48"><span class="att-num">№</span>{% translate "Student" %}</th>
           {% for column in columns %}
             {% with lesson=column.lesson %}
-              <th scope="col" class="px-1.5 text-center align-top">
-                <div class="flex items-start justify-center gap-0.5">
-                  <div>
-                    <div class="font-medium tabular-nums">{{ lesson.effective_date|date:"d.m" }}</div>
-                    <div class="text-xs font-normal text-muted">{{ lesson.effective_date|date:"D" }}</div>
-                  </div>
-                  {% if column.actions %}
-                    <div x-data="popupMenu()" x-bind="root" class="print:hidden">
-                      <button type="button" id="lesson-{{ lesson.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="btn btn-sm btn-icon btn-ghost"
-                              aria-label="{% blocktranslate with date=lesson.effective_date|date:'d.m' %}Actions for lesson {{ date }}{% endblocktranslate %}">{% icon "dots" %}</button>
-                      <div id="lesson-{{ lesson.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="lesson-{{ lesson.pk }}-trigger" class="menu font-normal">
-                        {% for action in column.actions %}
-                          {% if action.method == "get" %}
-                            <a role="menuitem" tabindex="-1" class="menu-item" href="{{ action.url }}?next={{ current_url|urlencode }}" data-modal>{{ action.label }}</a>
-                          {% else %}
-                            <form method="post" action="{{ action.url }}">
-                              {% csrf_token %}
-                              <input type="hidden" name="next" value="{{ current_url }}">
-                              <button type="submit" role="menuitem" tabindex="-1" class="menu-item{% if action.danger %} menu-item-danger{% endif %}">{{ action.label }}</button>
-                            </form>
-                          {% endif %}
-                        {% endfor %}
-                      </div>
-                    </div>
-                  {% endif %}
-                </div>
+              <th scope="col" class="att-col{% if lesson.status == "cancelled" %} att-col-off{% endif %}" title="{{ lesson.effective_date|date:'D, d.m' }}">
+                <span class="att-col-num">{{ forloop.counter }}</span>
+                <span class="att-col-date">{{ lesson.effective_date|date:"d.m" }}</span>
                 {% if lesson.status == "cancelled" %}
-                  <div class="mt-1"><span class="badge badge-alert">{% translate "Cancelled" %}</span></div>
+                  <span class="att-col-note text-danger">{% translate "Cancelled" %}</span>
                 {% elif lesson.status == "rescheduled" %}
-                  <div class="mt-1">
-                    <span class="badge" title="{% translate 'Rescheduled' %}">
-                      {% blocktranslate with date=lesson.date|date:"d.m" %}from {{ date }}{% endblocktranslate %}{% if lesson.rescheduled_to_time %}, {{ lesson.rescheduled_to_time|time:"H:i" }}{% endif %}
-                    </span>
-                  </div>
+                  <span class="att-col-note" title="{% translate 'Rescheduled' %}">{% blocktranslate with date=lesson.date|date:"d.m" %}from {{ date }}{% endblocktranslate %}{% if lesson.rescheduled_to_time %}, {{ lesson.rescheduled_to_time|time:"H:i" }}{% endif %}</span>
                 {% endif %}
                 {% if show_billing and not lesson.is_billable and lesson.status != "cancelled" %}
-                  <div class="mt-1 text-xs font-normal text-muted">{% translate "Extra" %}</div>
+                  <span class="att-col-note">{% translate "Extra" %}</span>
+                {% endif %}
+                {% if column.actions %}
+                  <div x-data="popupMenu()" x-bind="root" class="att-col-menu print:hidden">
+                    <button type="button" id="lesson-{{ lesson.pk }}-trigger" x-ref="trigger" x-bind="trigger" class="att-col-trigger"
+                            aria-label="{% blocktranslate with date=lesson.effective_date|date:'d.m' %}Actions for lesson {{ date }}{% endblocktranslate %}">{% icon "dots" "size-3.5" %}</button>
+                    <div id="lesson-{{ lesson.pk }}-menu" x-ref="menu" x-bind="menu" x-cloak role="menu" aria-labelledby="lesson-{{ lesson.pk }}-trigger" class="menu font-normal">
+                      {% for action in column.actions %}
+                        {% if action.method == "get" %}
+                          <a role="menuitem" tabindex="-1" class="menu-item" href="{{ action.url }}?next={{ current_url|urlencode }}" data-modal>{{ action.label }}</a>
+                        {% else %}
+                          <form method="post" action="{{ action.url }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ current_url }}">
+                            <button type="submit" role="menuitem" tabindex="-1" class="menu-item{% if action.danger %} menu-item-danger{% endif %}">{{ action.label }}</button>
+                          </form>
+                        {% endif %}
+                      {% endfor %}
+                    </div>
+                  </div>
                 {% endif %}
               </th>
             {% endwith %}
@@ -57,6 +50,7 @@
         {% for row in rows %}
           <tr>
             <th scope="row" class="font-medium sm:whitespace-nowrap">
+              <span class="att-num">{{ forloop.counter }}</span>
               {% if row.student_url %}
                 <a href="{{ row.student_url }}" class="link">{{ row.student }}</a>
               {% else %}
@@ -74,6 +68,13 @@
       </tbody>
     </table>
   </div>
+  {# What the letters mean, and how to mark: the sheet's own legend. #}
+  <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted print:hidden">
+    <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="present" %} {% translate "Present" %}</span>
+    <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="absent" %} {% translate "Absent" %}</span>
+    <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="excused" %} {% translate "Excused" %}</span>
+    {% if can_mark %}<span>{% translate "Click a cell to mark it." %}</span>{% endif %}
+  </p>
 {% elif not lessons %}
   <div class="card card-padded">
     <p class="text-sm text-muted">{% translate "No lessons have been opened for this month yet." %}</p>

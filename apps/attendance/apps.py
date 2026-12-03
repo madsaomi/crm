@@ -40,6 +40,7 @@ class AttendanceConfig(AppConfig):
                 template_name="attendance/home_panel.html",
                 build=teacher_home_panel,
                 order=10,
+                wide=True,
             )
         )
         register_card_region(
@@ -57,7 +58,7 @@ class AttendanceConfig(AppConfig):
                 model=Student,
                 template_name="attendance/student_attendance_region.html",
                 build=student_attendance_region,
-                order=20,
+                order=36,
             )
         )
         register_attendance_timeline()

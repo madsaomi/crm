@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.accounts.models import User
 from apps.accounts.roles import Role
 from apps.catalog.models import Direction, Level, Room, Textbook
+from apps.students.forms import StudentChoiceField
 from apps.students.models import Student
 from apps.ui.forms import StyledFormMixin, SumField, selectable
 
@@ -59,6 +60,19 @@ class GroupForm(StyledFormMixin, forms.ModelForm):
         "status",
         "responsible_manager",
         "note",
+    ]
+
+    fieldsets = [
+        (_("Group"), ["direction", "level", "textbook", "teacher"]),
+        (
+            _("Place and time"),
+            ["room", "capacity", "days_pattern", "weekdays", "start_time", "duration_minutes"],
+        ),
+        (
+            _("Course and price"),
+            ["start_date", "end_date", "monthly_price", "status", "responsible_manager"],
+        ),
+        (_("Note"), ["note"]),
     ]
 
     class Meta:
@@ -143,12 +157,6 @@ def _date_field(label, **kwargs) -> forms.DateField:
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         **kwargs,
     )
-
-
-class StudentChoiceField(forms.ModelChoiceField):
-    def label_from_instance(self, student: Student) -> str:
-        summary = student.study_summary
-        return f"{student.full_name} · {summary}" if summary else student.full_name
 
 
 class GroupChoiceField(forms.ModelChoiceField):

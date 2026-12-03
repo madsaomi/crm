@@ -1,4 +1,4 @@
-<section id="interaction-feed" class="card card-padded" aria-labelledby="interaction-heading"
+<section id="interaction-feed"{% if not region.in_student_feed %} class="card card-padded"{% endif %} aria-labelledby="interaction-heading"
          {% include "ui/live_attrs.html" with topic=region.topic fragment="interaction-feed" %}>
   {% include "tasks/interaction_feed.html" %}
 </section>

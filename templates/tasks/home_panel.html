@@ -2,7 +2,7 @@
 <section class="card card-padded mb-6" id="my-tasks" {% include "ui/live_attrs.html" with fragment="my-tasks" topic=panel.topic fragment_url=panel.fragment_url %}>
   {% include "ui/live_notice.html" %}
   <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-xl font-semibold">{% translate "My tasks" %}</h2>
+    <h2 class="text-lg font-semibold">{% translate "My tasks" %}</h2>
     <a href="{% url 'tasks:task_list' %}" class="btn btn-sm">{% translate "Task list" %}</a>
   </div>
   {% if panel.tasks %}

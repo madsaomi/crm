@@ -45,6 +45,8 @@ class Expense(AuditedModel):
 
     history_formatters = {"amount": format_sum}
 
+    create_title = _("New expense")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("expense")
         verbose_name_plural = _("expenses")

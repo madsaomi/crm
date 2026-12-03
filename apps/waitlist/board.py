@@ -88,7 +88,7 @@ class ApplicationBoardView(ApplicationSection, ReadRequiredMixin, TemplateView):
         if branch:
             applications = applications.filter(branch_id=branch)
         applications = (
-            applications.select_related("student", "direction", "level")
+            applications.select_related("student", "direction", "level", "branch")
             .prefetch_related("scores")
             .order_by("-updated_at", "pk")
         )
@@ -98,9 +98,11 @@ class ApplicationBoardView(ApplicationSection, ReadRequiredMixin, TemplateView):
         by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in COLUMNS}
         for application in applications:
             movable = can_move and application.status != ApplicationStatus.ENROLLED
+            age_days = max(0, (today - timezone.localdate(application.created_at)).days)
             by_status[application.status].append(
                 {
                     "application": application,
+                    "age_days": age_days,
                     "version": record_version(application),
                     "overdue_call": application.status == ApplicationStatus.POSTPONED
                     and application.contact_after is not None

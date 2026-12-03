@@ -11,6 +11,19 @@ from .phones import normalize_phone
 DATE_INPUT_FORMATS = ["%Y-%m-%d", "%d.%m.%Y"]
 
 
+def student_choice_label(student: Student) -> str:
+    name = f"{student.last_name} {student.first_name}"
+    summary = student.study_summary
+    return f"{name} · {summary}" if summary else name
+
+
+class StudentChoiceField(forms.ModelChoiceField):
+    use_student_picker = True
+
+    def label_from_instance(self, student: Student) -> str:
+        return student_choice_label(student)
+
+
 class FamilyChoiceField(forms.ModelChoiceField):
     """Families are often unnamed, so each option also lists its students."""
 
@@ -45,6 +58,13 @@ class StudentForm(StyledFormMixin, forms.ModelForm):
         "family",
         "new_family_name",
         "note",
+    ]
+
+    fieldsets = [
+        (_("Name and birth date"), ["last_name", "first_name", "middle_name", "birth_date"]),
+        (_("Study"), ["occupation_type", "institution", "grade", "studied_before"]),
+        (_("Source and family"), ["source", "family", "new_family_name"]),
+        (_("Note"), ["note"]),
     ]
 
     class Meta:

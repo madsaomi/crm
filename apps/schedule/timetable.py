@@ -19,6 +19,7 @@ so no price or student can be shown by mistake.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
@@ -61,12 +62,17 @@ class GroupBlock(Block):
 
     ``days_note`` (``Mon, Wed``) is set when the group skips some shown day.
     ``tint`` (0–7) picks the block's colour by direction, so one direction
-    reads as one colour across the grid (``.tint-*`` in input.css).
+    reads as one colour across the grid (``.tint-*`` in input.css); the
+    grid's legend names the colours, so a block shows only
+    ``teacher_short`` and ``level_name`` on one line.
     """
 
     kind: ClassVar[str] = "group"
     teacher: str
-    level: str
+    teacher_short: str  # first name, as the centre writes it on its sheet
+    level: str  # "Direction · Level"
+    level_name: str
+    direction: str
     seats: str
     is_full: bool
     days_note: str | None
@@ -116,12 +122,18 @@ def timetable_for(selection: ScheduleSelection, reader: AbstractBaseUser) -> Tim
 
 def _rooms_for(branch_id: int, blocks: Iterable[Block]) -> list[Room]:
     """The branch's rooms in use, and any archived room one of ``blocks`` sits
-    in, by name, in one query."""
+    in, in one query; by name, numbers in number order (2 before 10)."""
     used = {block.room_id for block in blocks}
     rooms = Room.all_objects.filter(
         Q(branch_id=branch_id, archived_at__isnull=True) | Q(pk__in=used)
     )
-    return list(rooms.order_by("name", "pk"))
+    return sorted(rooms, key=room_sort_key)
+
+
+def room_sort_key(room: Room) -> tuple:
+    """``2`` before ``10``, ``A1`` before ``A10``: digit runs compare as numbers."""
+    parts = re.split(r"(\d+)", room.name.casefold())
+    return (tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts), room.pk)
 
 
 def group_blocks(selection: ScheduleSelection, reader: AbstractBaseUser) -> list[GroupBlock]:
@@ -157,7 +169,10 @@ def _group_block(group: Group, selection: ScheduleSelection, *, openable: bool) 
         end=group.end_minute,
         time_label=f"{group.start_time:%H:%M}–{group.end_time:%H:%M}",
         teacher=str(group.teacher),
-        level=str(group.level),  # "Direction · Level"
+        teacher_short=group.teacher.first_name or str(group.teacher),
+        level=str(group.level),
+        level_name=group.level.name,
+        direction=group.level.direction.name,
         seats=seats_label(group),
         is_full=is_full(group),
         days_note=_days_note(group.weekdays, selection),

@@ -1,11 +1,11 @@
 """The enrollments table shown on a group card and on a student card.
 
-One template (``groups/enrollments_table.html``) renders both; only the
-first column differs: the group card lists students, the student card
-lists groups. Links point only at records the reader may open, and the row
+The group card lists students and the student card lists groups.
+Links point only at records the reader may open, and the row
 actions ("Transfer", "Mark as left") are offered only to who may change
 groups, on active enrollments of groups not in the archive. The contract
-column is left out for who may not see contract numbers (teachers).
+column is left out for who may not see contract numbers (teachers); the
+group card's phone column, for who may not see contacts.
 """
 
 from __future__ import annotations
@@ -18,11 +18,12 @@ from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from apps.students.models import Student
-from apps.students.policy import visible_students
+from apps.students.policy import can_see_contacts, visible_students
 from apps.ui.listing import RowAction
 
 from .models import Enrollment, Group
 from .policy import can_see_contracts, visible_groups
+from .roster import roster_columns_for
 
 ENROLLMENT_RELATIONS = ("student", "group__teacher", "group__level")
 
@@ -53,6 +54,7 @@ class EnrollmentRow:
     subject: str
     subject_url: str | None
     actions: list = field(default_factory=list)
+    extras: tuple = ()  # values of the registered roster columns (apps.groups.roster)
 
     @property
     def muted(self) -> bool:
@@ -67,6 +69,29 @@ class EnrollmentTable:
     empty_text: str | Promise
     show_contract: bool
     has_actions: bool = False
+    show_contacts: bool = False
+    extra_columns: tuple = ()  # registered roster columns shown (apps.groups.roster)
+
+    @property
+    def roster_columns(self) -> int:
+        """Columns of the group card's list: №, student, study, textbook, dates
+        (with the status), and the optional phone, contract, money and actions."""
+        return (
+            5 + self.show_contacts + self.show_contract + self.has_actions + len(self.extra_columns)
+        )
+
+    @property
+    def active_rows(self) -> list[EnrollmentRow]:
+        return [row for row in self.rows if not row.muted]
+
+    @property
+    def former_rows(self) -> list[EnrollmentRow]:
+        """Transferred and left students, listed under the current ones."""
+        return [row for row in self.rows if row.muted]
+
+    @property
+    def student_roster_columns(self) -> int:
+        return 3 + self.show_contract + len(self.extra_columns)
 
 
 def _ordered(enrollments: QuerySet) -> list[Enrollment]:
@@ -77,21 +102,35 @@ def _ordered(enrollments: QuerySet) -> list[Enrollment]:
     return rows
 
 
+def _by_name(enrollments: list[Enrollment]) -> list[Enrollment]:
+    """Current students by name (as numbered on the sheet), then the former ones."""
+    return sorted(
+        enrollments,
+        key=lambda e: (not e.is_active, e.student.full_name.casefold() if e.is_active else ""),
+    )
+
+
 def group_enrollments_table(group: Group, user, *, can_change: bool) -> EnrollmentTable:
     """The group card's students; ``can_change`` adds the row actions."""
-    enrollments = _ordered(Enrollment.objects.filter(group=group))
+    show_contacts = can_see_contacts(user)
+    queryset = Enrollment.objects.filter(group=group)
+    if show_contacts:
+        queryset = queryset.prefetch_related("student__contacts")
+    enrollments = _by_name(_ordered(queryset))
     readable = set(
         visible_students(
             Student.objects.filter(pk__in={e.student_id for e in enrollments}), user
         ).values_list("pk", flat=True)
     )
     actions = ENROLLMENT_ACTIONS if can_change else ()
+    extra = roster_columns_for(group, enrollments, user)
     rows = [
         EnrollmentRow(
             enrollment=e,
             subject=e.student.full_name,
             subject_url=e.student.get_absolute_url() if e.student_id in readable else None,
             actions=[(a, a.url(e)) for a in actions if a.visible(e, user)],
+            extras=tuple(values.get(e.pk) for _column, values in extra),
         )
         for e in enrollments
     ]
@@ -102,6 +141,8 @@ def group_enrollments_table(group: Group, user, *, can_change: bool) -> Enrollme
         empty_text=_("No students in this group yet."),
         show_contract=can_see_contracts(user),
         has_actions=any(row.actions for row in rows),
+        show_contacts=show_contacts,
+        extra_columns=tuple(column for column, _values in extra),
     )
 
 
@@ -118,9 +159,16 @@ def student_enrollments(student: Student, user, *, include_archived: bool) -> Qu
 
 def student_enrollments_table(student: Student, user) -> EnrollmentTable:
     """The student card's groups (read-only: changes are made on the group card)."""
+    enrollments = _ordered(student_enrollments(student, user, include_archived=False))
+    extra = roster_columns_for(None, enrollments, user) if enrollments else []
     rows = [
-        EnrollmentRow(enrollment=e, subject=str(e.group), subject_url=e.group.get_absolute_url())
-        for e in _ordered(student_enrollments(student, user, include_archived=False))
+        EnrollmentRow(
+            enrollment=e,
+            subject=str(e.group),
+            subject_url=e.group.get_absolute_url(),
+            extras=tuple(values.get(e.pk) for _column, values in extra),
+        )
+        for e in enrollments
     ]
     return EnrollmentTable(
         subject_label=_("Group"),
@@ -128,4 +176,5 @@ def student_enrollments_table(student: Student, user) -> EnrollmentTable:
         next=student.get_absolute_url(),
         empty_text=_("Not enrolled in any group yet."),
         show_contract=can_see_contracts(user),
+        extra_columns=tuple(column for column, _values in extra),
     )

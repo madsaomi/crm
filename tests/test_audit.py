@@ -395,8 +395,8 @@ def test_export_uses_same_filtered_columns_and_all_pages(client, admin_user):
     rows = workbook_rows(client.get(export_url))
     assert len(rows) == 27
     assert rows[0] == tuple(str(col.label) for col in screen.context["columns"])
-    assert rows[-1][0] == "'" + records(screen)[0].full_name
-    assert all(row[0].startswith("'=") for row in rows[1:])
+    assert rows[-1][1] == "'" + records(screen)[0].full_name
+    assert all(row[1].startswith("'=") for row in rows[1:])
     event = AuditEvent.objects.get(kind=EventKind.EXPORT, user=admin_user)
     assert event.details["section"] == "students.student"
     assert event.details["filters"] == {"q": "Export item"}
@@ -467,3 +467,22 @@ def test_audit_filters_and_trash_headers_render_in_russian(client, admin_user):
     assert "Сотрудник" in journal_html and "Staff member" not in journal_html
     trash_html = client.get(reverse("audit:trash")).content.decode()
     assert "В архиве с" in trash_html and "Кто отправил в архив" in trash_html
+
+
+def test_journal_details_definition_list_disclosure_and_single_line_record(client, admin_user):
+    pupil = Student(last_name="Longsurname", first_name="Student")
+    pupil.save_as(admin_user)
+    pupil.first_name = "Changed"
+    pupil.middle_name = "Middle"
+    pupil.last_name = "Renamed"
+    pupil.school = "School 42"
+    pupil.save_as(admin_user)
+    with translation.override("en"):
+        response = journal(client, section="students.student")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert '<dl class="journal-details">' in content
+    assert "<dt>" in content and "<dd>" in content
+    assert '<details class="activity-details' in content
+    assert "<summary>" in content
+    assert f'<a href="{pupil.get_absolute_url()}" class="link whitespace-nowrap">' in content

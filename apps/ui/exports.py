@@ -12,7 +12,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from apps.accounts.roles import is_admin
 
 from .bulk import parse_selected_ids
-from .listing import BulkAction
+from .listing import BulkAction, list_column_addons_for
 from .signals import list_exported
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -96,9 +96,18 @@ class ExcelExportMixin:
             queryset = queryset.filter(pk__in=selected_ids)
         columns = self.get_columns()
         headers = [column.label for column in columns]
+        has_prepare = hasattr(self, "prepare_list_objects") and any(
+            addon.prepare is not None for addon in list_column_addons_for(self.get_list_url_name())
+        )
+        if has_prepare:
+            records = list(queryset)
+            self.prepare_list_objects(records)
+            row_iter = enumerate(records, start=1)
+        else:
+            row_iter = enumerate(queryset.iterator(chunk_size=1000), start=1)
         rows = (
-            [column.render(record) for column in columns]
-            for record in queryset.iterator(chunk_size=1000)
+            [column.render(record, row_number=index) for column in columns]
+            for index, record in row_iter
         )
         filters, filter_display = self.get_export_filters()
         return export_workbook(

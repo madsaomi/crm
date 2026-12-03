@@ -76,6 +76,8 @@ class Task(AuditedModel):
         related_name="tasks",
     )
 
+    create_title = _("New task")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("task")
         verbose_name_plural = _("tasks")

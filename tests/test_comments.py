@@ -54,6 +54,7 @@ def test_htmx_add_returns_the_feed_fragment(client, make_user, student):
     content = response.content.decode()
     assert 'id="comments"' in content
     assert "Новый" in content
+    assert 'id="student-timeline-body" hx-swap-oob="innerHTML"' in content
     assert "<html" not in content
 
 
@@ -81,7 +82,8 @@ def test_supporter_sees_feed_and_can_comment(client, make_user, student):
 
     response = client.get(student.get_absolute_url())
     assert response.context["comment_feed"].add_url is not None
-    assert "Видно всем" in response.content.decode()
+    timeline = client.get(reverse("students:student_timeline", args=[student.pk]))
+    assert "Видно всем" in timeline.content.decode()
 
     client.post(add_url(student), {"comment-text": "Отработал пропуск"})
     assert comments_for(student).filter(author=supporter, text="Отработал пропуск").exists()

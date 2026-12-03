@@ -1,13 +1,14 @@
 {% load i18n %}
-<section class="card card-padded" id="record-tasks" {% include "ui/live_attrs.html" with fragment="record-tasks" topic=region.topic %}>
+{# Param: region (apps.tasks.registration.task_region); embedded — inside another card (the group's feed): no card of its own, a smaller heading. #}
+<section class="{% if embedded %}rounded-lg border border-line p-3{% else %}card card-padded{% endif %}" id="record-tasks" {% include "ui/live_attrs.html" with fragment="record-tasks" topic=region.topic %}>
   {% include "ui/live_notice.html" %}
-  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-lg font-semibold">{% translate "Tasks" %}</h2>
+  <div class="{% if embedded %}mb-2{% else %}mb-4{% endif %} flex flex-wrap items-center justify-between gap-2">
+    {% if embedded %}<h3 class="text-sm font-semibold">{% translate "Open tasks and reminders" %}</h3>{% else %}<h2 class="text-lg font-semibold">{% translate "Tasks" %}</h2>{% endif %}
     {% if region.create_url %}<a class="btn btn-sm" href="{{ region.create_url }}">{% translate "New task" %}</a>{% endif %}
   </div>
   {% if region.tasks %}
     <div class="sheet-boxed">
-      <table class="sheet">
+      <table class="sheet{% if embedded %} sheet-compact{% endif %}">
         <thead><tr><th scope="col">{% translate "Task" %}</th><th scope="col">{% translate "Assignee" %}</th><th scope="col">{% translate "Due" %}</th></tr></thead>
         <tbody>{% for task in region.tasks %}
           <tr><td><a href="{{ task.get_absolute_url }}" class="link">{{ task.title }}</a></td><td>{{ task.assignee }}</td><td>{% include "tasks/due.html" with value=task %}</td></tr>

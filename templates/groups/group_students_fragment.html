@@ -3,8 +3,8 @@
          {% include "ui/live_attrs.html" with fragment="group-students" topic=realtime_topic %}>
   {% include "ui/live_notice.html" %}
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <h2 id="students-title" class="text-lg font-semibold">{% translate "Students of the group" %}</h2>
+    <h2 id="students-title" class="text-lg font-semibold">{% translate "Students of the group" %} <span class="ml-1 text-sm font-normal text-muted tabular-nums">{{ group.enrolled_count }}/{{ group.capacity }}</span></h2>
     {% if enroll_url %}<a href="{{ enroll_url }}" class="btn btn-primary btn-sm print:hidden">{% translate "Enroll" %}</a>{% endif %}
   </div>
-  {% include "groups/enrollments_table.html" with table=enrollments %}
+  {% include "groups/group_roster.html" with table=enrollments %}
 </section>

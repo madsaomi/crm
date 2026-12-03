@@ -25,7 +25,7 @@
 
   {% if region.rows %}
     <div class="sheet-boxed mt-4">
-      <table class="sheet">
+      <table class="sheet sheet-compact">
         <thead>
           <tr>
             <th scope="col">{% translate "Date" %}</th>
@@ -40,7 +40,7 @@
               <tr class="{% if catchup.is_archived %}text-muted{% endif %}">
                 <td class="whitespace-nowrap tabular-nums">
                   {{ catchup.date|date:"d.m.Y" }} {{ catchup.start_time|time:"H:i" }}
-                  {% if catchup.is_archived %} <span class="badge ml-1">{% translate "Archived" %}</span>{% endif %}
+                  {% if catchup.is_archived %}<div><span class="badge">{% translate "Archived" %}</span></div>{% endif %}
                 </td>
                 <td>
                   <span class="badge{% if catchup.status == 'no_show' or catchup.status == 'cancelled' %} badge-alert{% endif %}">{{ catchup.get_status_display }}</span>
@@ -51,7 +51,7 @@
                   {% for mark in catchup.missed.all %}{{ mark.lesson.date|date:"d.m" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
                 </td>
                 {% if region.can_change %}
-                  <td class="w-px whitespace-nowrap">{% include "components/row_actions.html" with actions=row.actions next=region.next record=catchup %}</td>
+                  <td class="w-px [&>div]:flex-col [&>div]:items-end">{% include "components/row_actions.html" with actions=row.actions next=region.next record=catchup %}</td>
                 {% endif %}
               </tr>
             {% endwith %}

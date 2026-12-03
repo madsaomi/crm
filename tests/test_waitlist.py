@@ -737,7 +737,13 @@ def _form_data(world, student, **fields):
 def test_the_form_saves_the_application_with_its_scores(world, client):
     student = world["student"]()
     client.force_login(world["manager"])
-    response = client.post(reverse("waitlist:application_create"), _form_data(world, student))
+    url = reverse("waitlist:application_create")
+    page = client.get(url, {"student": student.pk}).content.decode()
+    assert 'role="combobox"' in page
+    assert f'<option value="{student.pk}" selected>' in page
+    assert reverse("students:student_picker") in page
+
+    response = client.post(url, _form_data(world, student))
     assert response.status_code == 302
     application = Application.objects.get(student=student)
     assert application.days == MWF
@@ -992,3 +998,38 @@ def test_the_form_puts_the_student_from_the_query_string(world, client):
     page = client.get(reverse("waitlist:application_create"), {"student": student.pk})
     assert page.status_code == 200
     assert page.context["form"].initial["student"] == student.pk
+
+
+def test_the_board_shows_columns_card_age_and_menu(world, client, monkeypatch):
+    real_localdate = timezone.localdate
+    monkeypatch.setattr(
+        timezone,
+        "localdate",
+        lambda value=None: (
+            SEPTEMBER + datetime.timedelta(days=5) if value is None else real_localdate(value)
+        ),
+    )
+    application = world["application"](
+        branch=world["branch"],
+        level=world["level"],
+        days=MWF,
+        time_from=T(9, 0),
+        time_to=T(12, 0),
+    )
+    Application.objects.filter(pk=application.pk).update(
+        created_at=timezone.make_aware(datetime.datetime(2026, 9, 1, 10, 0))
+    )
+    client.force_login(world["manager"])
+    response = client.get(reverse("waitlist:application_board"), HTTP_ACCEPT_LANGUAGE="en")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert len(response.context["columns"]) == 6
+    assert 'class="board-column-title"' in content
+    assert 'class="board-empty"' in content
+    assert application.student.full_name in content
+    assert application.direction_level_label in content
+    assert application.preferences_label in content
+    assert "5 days" in content
+    move_url = reverse("waitlist:application_move", args=[application.pk])
+    assert f'data-move-url="{move_url}"' in content
+    assert f'id="board-card-{application.pk}-trigger"' in content

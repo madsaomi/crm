@@ -108,6 +108,8 @@ class Student(AuditedModel):
     )
     note = models.TextField(_("note"), blank=True)
 
+    create_title = _("New student")
+
     class Meta(AuditedModel.Meta):
         verbose_name = _("student")
         verbose_name_plural = _("students")

@@ -95,10 +95,14 @@ class Discount(AuditedModel):
     def __str__(self) -> str:
         label = self.get_kind_display()
         if self.kind == DiscountKind.FIXED_PRICE and self.fixed_price is not None:
-            return f"{label}: {format_sum(self.fixed_price)}"
+            return f"{label}: {self.fixed_price_display}"
         if self.kind == DiscountKind.PERCENT and self.percent is not None:
             return f"{label}: {self.percent}%"
         return label
+
+    @property
+    def fixed_price_display(self) -> str:
+        return format_sum(self.fixed_price) if self.fixed_price is not None else ""
 
     @property
     def terms(self) -> DiscountTerms:

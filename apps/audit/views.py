@@ -12,7 +12,6 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from apps.accounts.roles import Role
-from apps.ui.history import EMPTY
 from apps.ui.listing import Column, RowAction, render_row
 from apps.ui.views import (
     ReadRequiredMixin,
@@ -130,7 +129,7 @@ class JournalView(AuditPage):
         Column(label=_("Staff member"), value=lambda row: row.actor or _("System")),
         Column(label=_("Action"), value="action"),
         Column(label=_("Section"), value="section"),
-        Column(label=_("Record"), value=lambda row: row.target or EMPTY, link=lambda row: row.url),
+        Column(label=_("Record"), value=lambda row: row, template_name="audit/record_cell.html"),
         Column(
             label=_("Details"), value=lambda row: row, template_name="audit/journal_details.html"
         ),
