@@ -69,3 +69,13 @@ def test_an_empty_search_names_the_term_and_offers_a_reset(client, make_user):
     page = client.get(list_url, {"q": "Zzyzx"}).content.decode()
     assert "По запросу «Zzyzx» ничего не найдено." in page
     assert f'<a href="{list_url}" class="btn mt-1">Сбросить фильтры</a>' in page
+
+
+def test_tab_title_names_the_page_then_the_crm(client, make_user):
+    client.force_login(make_user("tabs", Role.ADMIN))
+    pupil = Student.objects.create(last_name="Tabtitle", first_name="Test")
+    card = client.get(pupil.get_absolute_url()).content.decode()
+    assert "Tabtitle" in card.split("<title>")[1].split("</title>")[0]
+    assert "· CRM учебного центра</title>" in card
+    home = client.get("/").content.decode()
+    assert "<title>CRM учебного центра</title>" in home
