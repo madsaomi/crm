@@ -109,6 +109,19 @@ def test_rooms_as_columns_uses_rowspan(duration, span):
         assert len(row.cells) == 1
 
 
+@pytest.mark.parametrize("layout", list(Layout))
+def test_every_cell_knows_its_room_and_start(layout):
+    """A free cell links to booking its room at its time (``lane``, ``start``)."""
+    placements = [Placement(lane="b", start=minutes(10), end=minutes(11), item="g")]
+    grid = build_grid([("a", "A"), ("b", "B")], placements, DEFAULT_DAY, layout)
+    cells = [cell for row in grid.rows for cell in row.cells]
+    free_a = [(c.lane, c.start) for c in cells if c.lane == "a"]
+    assert ("a", "08:30") in free_a
+    assert len(free_a) == DEFAULT_DAY.slot_count
+    [busy] = [c for c in cells if not c.is_empty]
+    assert (busy.lane, busy.start) == ("b", "10:00")
+
+
 @pytest.mark.parametrize(("duration", "span"), [(90, 3), (60, 2), (120, 4)])
 def test_times_as_columns_uses_colspan(duration, span):
     placements = [Placement(lane="a", start=minutes(10), end=minutes(10) + duration, item="g")]

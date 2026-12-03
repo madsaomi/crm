@@ -3,6 +3,7 @@ access, and the overlap rules with groups both ways, under the room lock
 (SPEC §5.9)."""
 
 import datetime
+from urllib.parse import quote
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -332,7 +333,10 @@ def test_list_filters_by_branch_and_period(world, client):
 
     assert listed(period="upcoming") == [upcoming]
     assert listed(period="past") == [past]
-    assert listed(branch=world["univer"].pk) == [past]
+    assert listed(branch=world["univer"].pk, period="") == [past]
+    # The bare URL lists from today on; «All» (``period=``) lists every date.
+    assert listed() == [upcoming]
+    assert listed(period="") == [past, upcoming]
 
 
 def test_booking_list_keeps_date_in_one_line(world, client):
@@ -491,3 +495,119 @@ def test_the_form_shows_the_past_date_next_to_the_date(world, client):
     )
     assert response.status_code == 200
     assert response.context["form"].errors["date"]
+
+
+# --- the bookings list opens on «From today on» ----------------------------------------------
+
+
+def test_the_bookings_list_opens_on_from_today_on(world, client):
+    book(world)
+    client.force_login(world["manager"])
+    response = client.get(reverse("schedule:booking_list"))
+    html = response.content.decode()
+    assert '<option value="upcoming" selected>' in html
+    # The default is not a filter the user set: no «Reset».
+    assert response.context["is_filtered"] is False
+
+
+def test_the_empty_default_list_says_no_upcoming_bookings(world, client):
+    past_booking(world)
+    client.force_login(world["manager"])
+    url = reverse("schedule:booking_list")
+    assert "Предстоящих броней кабинетов нет." in client.get(url).content.decode()
+    every_date = client.get(url, {"period": ""}).content.decode()
+    assert "Предстоящих броней кабинетов нет." not in every_date
+
+
+def test_a_saved_all_dates_view_keeps_its_empty_period(world, client):
+    client.force_login(world["manager"])
+    url = reverse("schedule:booking_list")
+    every_date = client.get(url, {"period": ""}).context["saved_views"]
+    assert every_date["action_url"] == f"{url}?period="
+    assert client.get(url).context["saved_views"]["action_url"] == url
+
+
+# --- booking a free slot of the grid -------------------------------------------------------
+
+
+def day_grid(client, user, date, **params):
+    client.force_login(user)
+    query = {"mode": "day", "date": date.isoformat(), **params}
+    return client.get(reverse("schedule:grid"), query)
+
+
+def test_a_free_slot_of_a_future_day_books_that_room_and_time(world, client):
+    book(world)  # room 101, 14:00-15:30: room 102 is free beside it
+    response = day_grid(client, world["manager"], NEXT_MONDAY, branch=world["saraev"].pk)
+    html = response.content.decode()
+    assert "schedule-free" in html
+    assert f"room={world['room2'].pk}&amp;start_time=14:00" in html
+    assert "&amp;next=" in html
+
+
+@pytest.mark.parametrize("mode", ["week", "set"])
+def test_no_free_slot_links_when_a_slot_is_several_dates(world, client, mode):
+    book(world)
+    branch = world["saraev"].pk
+    response = day_grid(client, world["manager"], NEXT_MONDAY, branch=branch, mode=mode)
+    assert response.context["has_blocks"]
+    assert "schedule-free" not in response.content.decode()
+
+
+def test_no_free_slot_links_on_a_past_day(world, client):
+    past_booking(world)
+    response = day_grid(client, world["manager"], LAST_MONDAY, branch=world["saraev"].pk)
+    assert response.context["has_blocks"]
+    assert "schedule-free" not in response.content.decode()
+
+
+def test_teachers_get_no_free_slot_links(world, client):
+    book(world)
+    response = day_grid(client, world["aysulu"], NEXT_MONDAY, branch=world["saraev"].pk)
+    assert response.context["has_blocks"]
+    assert "schedule-free" not in response.content.decode()
+
+
+def test_create_prefills_room_and_an_hour_from_a_free_slot(world, client):
+    client.force_login(world["manager"])
+    query = {"date": NEXT_MONDAY.isoformat(), "room": world["room2"].pk, "start_time": "14:00"}
+    initial = client.get(reverse("schedule:booking_create"), query).context["form"].initial
+    assert initial["room"] == world["room2"].pk
+    assert initial["start_time"] == "14:00"
+    assert initial["end_time"] == "15:00"
+
+
+def test_create_ignores_a_bad_room_or_time(world, client):
+    world["room2"].archive(by=world["admin"])
+    client.force_login(world["manager"])
+    url = reverse("schedule:booking_create")
+    for query in ({"room": "x", "start_time": "25:99"}, {"room": world["room2"].pk}):
+        initial = client.get(url, query).context["form"].initial
+        assert "room" not in initial
+        assert "start_time" not in initial
+        assert "end_time" not in initial
+
+
+def test_a_late_slot_gets_no_end_past_midnight(world, client):
+    client.force_login(world["manager"])
+    response = client.get(reverse("schedule:booking_create"), {"start_time": "23:30"})
+    initial = response.context["form"].initial
+    assert initial["start_time"] == "23:30"
+    assert "end_time" not in initial
+
+
+def test_booking_from_the_grid_goes_back_to_the_grid(world, client):
+    client.force_login(world["manager"])
+    grid = f"{reverse('schedule:grid')}?mode=day&date={NEXT_MONDAY.isoformat()}"
+    url = f"{reverse('schedule:booking_create')}?next={quote(grid)}"
+    response = client.post(url, booking_form(world))
+    assert response.status_code == 302
+    assert response["Location"] == grid
+    assert client.get(url).context["cancel_url"] == grid
+
+
+def test_an_outside_next_falls_back_to_the_booking_card(world, client):
+    client.force_login(world["manager"])
+    url = f"{reverse('schedule:booking_create')}?next={quote('https://example.com/')}"
+    response = client.post(url, booking_form(world))
+    assert response["Location"] == booking_url(RoomBooking.objects.get())

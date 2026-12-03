@@ -4746,3 +4746,10 @@ msgstr "Начислить за этот месяц всем ученикам г
 
 msgid "today"
 msgstr "сегодня"
+
+msgid "No upcoming room bookings."
+msgstr "Предстоящих броней кабинетов нет."
+
+#, python-format
+msgid "Book a room at %(time)s"
+msgstr "Забронировать кабинет на %(time)s"

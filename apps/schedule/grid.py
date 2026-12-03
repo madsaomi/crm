@@ -25,7 +25,7 @@ table expects.
 from __future__ import annotations
 
 from collections.abc import Hashable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 
@@ -98,12 +98,18 @@ class Placement:
 
 @dataclass(frozen=True)
 class Cell:
-    """``span`` slots from slot ``first_slot``; empty when it holds no items."""
+    """``span`` slots from slot ``first_slot``; empty when it holds no items.
+
+    ``build_grid`` also sets the cell's ``lane`` key and ``start`` (``"HH:MM"``),
+    so a free cell can link to booking that room at that time.
+    """
 
     first_slot: int
     span: int
     items: tuple[Any, ...] = ()
     has_conflict: bool = False
+    lane: Hashable = None
+    start: str = ""
 
     @property
     def is_empty(self) -> bool:
@@ -169,7 +175,11 @@ def build_grid(
     for placement in placements:
         if placement.lane in by_lane:
             by_lane[placement.lane].append(placement)
-    lane_cells = [(heading, lay_out_lane(by_lane[key], time_range)) for key, heading in lanes]
+    lane_cells = [
+        (heading, [_placed(cell, key, time_range) for cell in cells])
+        for key, heading in lanes
+        for cells in [lay_out_lane(by_lane[key], time_range)]
+    ]
     time_headings = [minute_label(minute) for minute in time_range.slot_starts]
     if layout is Layout.TIMES_AS_COLUMNS:
         rows = [GridRow(heading=heading, cells=cells) for heading, cells in lane_cells]
@@ -185,6 +195,12 @@ def build_grid(
 
 
 # --- helpers ---------------------------------------------------------------
+
+
+def _placed(cell: Cell, lane: Hashable, time_range: TimeRange) -> Cell:
+    """``cell`` with the lane and start time it covers in the grid."""
+    start = time_range.start + cell.first_slot * SLOT_MINUTES
+    return replace(cell, lane=lane, start=minute_label(start))
 
 
 def _floor_to_slot(minute: int) -> int:

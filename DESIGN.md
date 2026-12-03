@@ -103,7 +103,7 @@ contrast: "Every text/background pair is WCAG AA (4.5:1). One visible focus ring
 - **Меню навигации:** `.nav-link`, `.nav-link-current`, `.nav-heading`; вкладки — `.tab`, `.tab-current`.
 - **Всплывающие меню:** `popupMenu()` (`static/js/menu.js`) + `.menu`, `.menu-item`, `.menu-item-danger`, `.menu-sep`; позиционируются `fixed`, после живого обновления закрыты.
 - **Отметки посещаемости:** `.mark` + `.mark-present` (Б, зелёная), `.mark-absent` (Н, красная), `.mark-excused` (О, синяя); `.mark-note` — значок «отработано»; `.cell-off` — ячейка вне дат.
-- **Расписание:** `.grid-block` + `tint-N` (направление), `.tint-booking` (бронь), `.tint-catchup` (отработка).
+- **Расписание:** `.grid-block` + `tint-N` (направление), `.tint-booking` (бронь), `.tint-catchup` (отработка); `.schedule-free` — свободная клетка дня, ссылка «забронировать этот кабинет на это время».
 - **Ссылка на запись:** `.link`.
 - **Доска (канбан):** `.board` (столбцы в ряд, прокрутка внутри), `.board-column` (+ `.board-column-over` при наведении перетаскиваемой карточки), `.board-column-title`, `.board-card`, `.board-empty`; перетаскивание — `static/js/board.js`, у каждой карточки то же самое в меню «⋯» (клавиатура, телефон). Пример — заявки (`waitlist/board_columns.html`).
 - **Быстрый поиск (Ctrl+K):** кнопка `.search-trigger` вверху меню (и иконка в шапке телефона), окно `components/quick_search.html` (`.search-dialog`, `.search-hit`, `.search-group-label`, `.search-hint`, клавиши — `.kbd`); стрелки, Enter, Esc — `static/js/search.js`. Новый тип результатов — `register_search_provider` (`apps/ui/search.py`), с теми же правами, что и список раздела.

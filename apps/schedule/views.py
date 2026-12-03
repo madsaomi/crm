@@ -10,7 +10,9 @@ SPEC §6.1). Bookings are saved, archived and restored through
 
 from __future__ import annotations
 
+import datetime
 from typing import Any
+from urllib.parse import quote
 
 from django.db.models import Q, QuerySet
 from django.urls import reverse
@@ -20,10 +22,11 @@ from django.views.generic import TemplateView
 
 from apps.accounts.roles import Role, can_act_as
 from apps.catalog.choices import branch_choices
-from apps.catalog.models import Branch
+from apps.catalog.models import Branch, Room
 from apps.groups import services
 from apps.groups.models import RoomBooking
 from apps.groups.policy import is_teacher
+from apps.groups.timespans import MINUTES_PER_DAY
 from apps.realtime.topics import topic_for_page
 from apps.ui.listing import Column, ListFilter
 from apps.ui.views import (
@@ -36,12 +39,13 @@ from apps.ui.views import (
     SectionAccessMixin,
     WriteCreateView,
     WriteUpdateView,
+    safe_next_url,
 )
 
 from . import timetable
-from .grid import DEFAULT_DAY, Layout, TimeRange, build_grid
+from .grid import DEFAULT_DAY, Layout, TimeRange, build_grid, minute_label
 from .links import booking_url
-from .selection import ScheduleSelection
+from .selection import DayMode, ScheduleSelection
 
 SCHEDULE_READ_ROLES = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER, Role.TEACHER)
 SCHEDULE_TOPIC = topic_for_page("/schedule/")
@@ -124,6 +128,7 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
         selection = self.get_selection(branches)
         bands = self.get_bands(selection)
         today = timezone.localdate()
+        book_url = self._book_url(selection)
         context.update(
             page_title=_("Schedule"),
             realtime_topic=SCHEDULE_TOPIC,
@@ -137,7 +142,14 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
             today_query=selection.today_query(today),
             is_today=selection.date == today,
             offers_only_mine=is_teacher(user),
-            book_url=self._book_url(selection),
+            book_url=book_url,
+            # A free slot books that room and time, then comes back here. Only
+            # on one future day: in week or set mode a slot is several dates.
+            slot_book_url=(
+                f"{book_url}&next={quote(self.request.get_full_path())}"
+                if book_url and selection.mode is DayMode.DAY and selection.date >= today
+                else None
+            ),
             book_label=BookingSection.create_label,
             has_blocks=any(band["blocks"] for band in bands),
             is_filtered=bool(self.request.GET),
@@ -201,6 +213,19 @@ def _period_choices(user) -> list[tuple[str, Any]]:
     return [("upcoming", _("From today on")), ("today", _("Today")), ("past", _("Past"))]
 
 
+# How long a booking made from a free slot of the grid lasts at first.
+SLOT_BOOKING_MINUTES = 60
+
+
+def _parse_minute(raw: str) -> int | None:
+    """``"14:30"`` → minutes after midnight; ``None`` unless a valid ``HH:MM``."""
+    try:
+        moment = datetime.datetime.strptime(raw, "%H:%M")
+    except ValueError:
+        return None
+    return moment.hour * 60 + moment.minute
+
+
 class BookingListView(BookingSection, ArchivableListView):
     select_related = ("room__branch", "created_by")
     filters = (
@@ -224,6 +249,39 @@ class BookingListView(BookingSection, ArchivableListView):
     )
     empty_text = _("No room bookings yet.")
 
+    # Bookings are listed oldest first and a new one is never in the past, so
+    # with no date filter page 1 fills up with history. The bare URL (the
+    # sidebar link) therefore lists from today on; «All» sends ``period=``
+    # (present but empty), which still lists every date.
+    DEFAULT_PERIOD = "upcoming"
+
+    def uses_default_period(self) -> bool:
+        return "period" not in self.request.GET
+
+    def get_queryset(self) -> QuerySet:
+        queryset = super().get_queryset()
+        if self.uses_default_period():
+            queryset = queryset.filter(_period_condition(self.DEFAULT_PERIOD))
+        return queryset
+
+    def get_saved_view_extra_params(self) -> dict[str, str]:
+        # A saved «All» must keep its empty ``period``, or it would reopen on
+        # the default (saved views drop empty values).
+        if not self.uses_default_period() and not self.request.GET.get("period"):
+            return {"period": ""}
+        return super().get_saved_view_extra_params()
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        if self.uses_default_period():
+            # The select shows the default it applies; «Reset» stays hidden.
+            context["filters"] = [
+                (f, options, self.DEFAULT_PERIOD if f.param == "period" else current)
+                for f, options, current in context["filters"]
+            ]
+            context["empty_text"] = _("No upcoming room bookings.")
+        return context
+
 
 class BookingDetailView(BookingSection, ArchivableDetailView):
     template_name = "schedule/booking_detail.html"
@@ -234,7 +292,8 @@ class BookingDetailView(BookingSection, ArchivableDetailView):
 
 class BookingFormMixin:
     def get_success_url(self) -> str:
-        return booking_url(self.object)
+        # Booked from a free slot of the grid: back to that grid (``?next=``).
+        return safe_next_url(self.request, self.request.GET.get("next")) or booking_url(self.object)
 
     def save_forms(self, form) -> RoomBooking:
         # The form checked overlaps already; ``save_booking`` checks again with
@@ -244,11 +303,27 @@ class BookingFormMixin:
 
 class BookingCreateView(BookingSection, BookingFormMixin, WriteCreateView):
     def get_initial(self) -> dict[str, Any]:
-        """The grid's "Book a room" passes its date (``?date=``)."""
+        """The grid's "Book a room" passes its date (``?date=``); a free slot of
+        the grid also passes its room and start (``?room=&start_time=HH:MM``),
+        and the booking then lasts an hour. Values that are not a live room or
+        a time are ignored."""
         initial = super().get_initial()
-        if self.request.GET.get("date"):
-            initial["date"] = self.request.GET["date"]
+        query = self.request.GET
+        if query.get("date"):
+            initial["date"] = query["date"]
+        room = query.get("room", "")
+        if room.isdecimal() and Room.objects.filter(pk=room).exists():
+            initial["room"] = int(room)
+        start = _parse_minute(query.get("start_time", ""))
+        if start is not None:
+            initial["start_time"] = minute_label(start)
+            if start + SLOT_BOOKING_MINUTES < MINUTES_PER_DAY:
+                initial["end_time"] = minute_label(start + SLOT_BOOKING_MINUTES)
         return initial
+
+    def get_cancel_url(self) -> str:
+        next_url = safe_next_url(self.request, self.request.GET.get("next"))
+        return next_url or super().get_cancel_url()
 
 
 class BookingUpdateView(BookingSection, BookingFormMixin, WriteUpdateView):

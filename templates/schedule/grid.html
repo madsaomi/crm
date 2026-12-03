@@ -104,6 +104,11 @@
                 <div class="flex flex-col gap-0.5">
                   {% for block in cell.items %}{% include "schedule/block.html" %}{% endfor %}
                 </div>
+              {% elif slot_book_url %}
+                {# A free slot: book this room at this time, then come back here. #}
+                <a href="{{ slot_book_url }}&room={{ cell.lane }}&start_time={{ cell.start }}" class="schedule-free print:hidden"
+                   aria-label="{% blocktranslate with time=cell.start %}Book a room at {{ time }}{% endblocktranslate %}"
+                   title="{% blocktranslate with time=cell.start %}Book a room at {{ time }}{% endblocktranslate %}"></a>
               {% endif %}
             </td>
           {% endfor %}

@@ -784,6 +784,10 @@
   .schedule-cell {
     @apply h-8 p-0.5 align-middle;
   }
+  /* A free slot of a future day: a quiet link that books this room and time. */
+  .schedule-free {
+    @apply block h-7 w-full rounded hover:bg-sheet-hover focus-visible:outline-2 focus-visible:outline-accent;
+  }
   /* The MWF / TTS band heading of week mode. */
   .schedule-grid .schedule-band > th {
     @apply static h-7 shadow-none border-t-2 border-line-strong bg-sheet-head py-0 text-left text-xs font-semibold text-ink;
