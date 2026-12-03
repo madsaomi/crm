@@ -1,0 +1,9 @@
+{% load i18n %}
+{% include "components/month_navigation.html" %}
+{% if can_manage %}
+  <form method="post" action="{{ open_month_url }}">
+    {% csrf_token %}
+    <input type="hidden" name="billing_month" value="{{ month|date:'Y-m' }}">
+    <button type="submit" class="btn btn-sm{% if not lessons %} btn-primary{% endif %}">{% translate "Open month" %}</button>
+  </form>
+{% endif %}

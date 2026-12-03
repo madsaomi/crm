@@ -676,7 +676,7 @@
     @apply py-0.5;
   }
   .att-sheet tbody th:first-child {
-    @apply min-w-48 pr-6;
+    @apply min-w-28 sm:min-w-48 pr-6;
   }
   /* A cell that can be marked but is not yet: a faint dot shows it is a button. */
   .att-sheet .mark-trigger .mark:empty::before {
@@ -822,7 +822,7 @@
 
   /* --- print -------------------------------------------------------------- */
   @media print {
-    .print-landscape {
+    html:has(.print-landscape) {
       page: landscape;
     }
     .app-sidebar,
@@ -872,6 +872,44 @@
       z-index: auto !important;
       box-shadow: none !important;
     }
+    /* Fit a wide attendance month inside the printable area on every page. */
+    #attendance-sheet .sheet-frame {
+      width: 100%;
+    }
+    #attendance-sheet .att-sheet {
+      table-layout: fixed;
+      width: 100%;
+    }
+    .att-sheet thead th:first-child {
+      width: 10rem;
+    }
+    .att-sheet tbody th:first-child {
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+      padding-inline: 0.25rem;
+    }
+    .att-sheet .att-num {
+      width: auto;
+      margin-right: 0.25rem;
+    }
+    .att-sheet .att-col,
+    .att-sheet .mark-trigger {
+      width: auto;
+      min-width: 0;
+    }
+    .att-sheet td,
+    .att-sheet .att-col {
+      padding-inline: 0 !important;
+    }
+    .att-sheet .att-col-date,
+    .att-sheet .att-col-note {
+      font-size: 7pt;
+      overflow-wrap: anywhere;
+    }
+    .att-sheet .mark {
+      width: auto;
+      padding-inline: 1px;
+    }
     #schedule-grid {
       table-layout: fixed;
       width: 100%;
@@ -882,6 +920,27 @@
       min-width: 0 !important;
       padding: 0.25rem !important;
       white-space: normal !important;
+    }
+    #schedule-grid .grid-block {
+      display: block;
+      height: auto;
+      padding: 2px;
+      font-size: 8pt;
+      line-height: 1.2;
+    }
+    #schedule-grid td.schedule-cell {
+      padding-inline: 1px !important;
+    }
+    #schedule-grid .schedule-band {
+      break-after: avoid;
+    }
+    #schedule-grid .grid-block-name,
+    #schedule-grid .schedule-col .truncate,
+    #schedule-grid .schedule-room .truncate {
+      display: block;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      overflow: visible;
     }
     .grid-block,
     .mark,

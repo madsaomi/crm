@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# The page name first, then the CRM: several tabs stay apart («Каримов Айсулу · CRM учебного центра»). #}
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}{% block title_suffix %} · {% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=23">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=26">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
@@ -18,7 +18,7 @@
   <script src="{% static 'js/print.js' %}" defer></script>
   <script src="{% static 'js/feedback.js' %}" defer></script>
   <script src="{% static 'js/forms.js' %}" defer></script>
-  <script src="{% static 'js/attendance-keys.js' %}" defer></script>
+  <script src="{% static 'js/attendance-keys.js' %}?v=3" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

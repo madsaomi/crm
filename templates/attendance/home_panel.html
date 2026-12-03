@@ -1,12 +1,12 @@
 {% load i18n %}
 {# Home page panel registered by apps.attendance for teachers (and administrators): today's lessons with their marks, then the teacher's own groups. Context: panel.today, panel.rows, panel.own_groups. #}
-<section class="card mb-6" aria-labelledby="lessons-today-title">
-  <div class="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
+<section class="card card-padded mb-6" aria-labelledby="lessons-today-title">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     <h2 id="lessons-today-title" class="text-lg font-semibold">{% translate "Lessons today" %}</h2>
     <span class="text-sm text-muted">{{ panel.today|date:"d.m.Y" }}</span>
   </div>
   {% if panel.rows %}
-    <div class="sheet-boxed mx-6 mb-6">
+    <div class="sheet-boxed">
       <table class="sheet">
         <thead>
           <tr>
@@ -31,14 +31,15 @@
       </table>
     </div>
   {% else %}
-    <p class="px-6 pb-6 text-sm text-muted">{% translate "No lessons today." %}</p>
+    {% translate "No lessons today." as empty %}
+    {% include "components/empty_state.html" with text=empty icon="calendar-event" nested=True only %}
   {% endif %}
 </section>
 
 {% if panel.own_groups %}
-  <section class="card mb-6" aria-labelledby="own-groups-title">
-    <h2 id="own-groups-title" class="px-6 pt-5 pb-3 text-lg font-semibold">{% translate "My groups" %}</h2>
-    <div class="sheet-boxed mx-6 mb-6">
+  <section class="card card-padded mb-6" aria-labelledby="own-groups-title">
+    <h2 id="own-groups-title" class="mb-4 text-lg font-semibold">{% translate "My groups" %}</h2>
+    <div class="sheet-boxed">
       <table class="sheet">
         <thead>
           <tr>

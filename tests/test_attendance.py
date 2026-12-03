@@ -1317,6 +1317,19 @@ def test_teachers_cancelled_lesson_that_day_does_not_block(world):
     assert moved.status == LessonStatus.RESCHEDULED
 
 
+@pytest.mark.parametrize(("role", "action_count"), [("manager", 1), ("teacher", 0)])
+def test_unopened_sheet_shows_one_action_for_roles_that_can_open_it(
+    client, world, role, action_count
+):
+    from apps.attendance.links import open_month_url
+
+    group = world["group"]
+    client.force_login(world[role])
+    html = client.get(sheet(group)).content.decode()
+    assert 'class="card empty-state"' in html
+    assert html.count(f'action="{open_month_url(group.pk)}"') == action_count
+
+
 def test_sheet_marks_todays_lesson(client, world, september, monkeypatch):
     from apps.attendance import views as attendance_views
 

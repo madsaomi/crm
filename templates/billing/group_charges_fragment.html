@@ -1,31 +1,7 @@
 {% load i18n ui %}
 <div id="group-charges" {% include "ui/live_attrs.html" with fragment="group-charges" topic=money_topic other_topic=group_topic third_topic=attendance_topic %}>
 {% include "ui/live_notice.html" %}
-<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <p class="text-sm text-muted">
-      <a href="{{ back_url }}" class="link">{{ group }}</a>
-      {% if group.is_archived %}<span class="ml-1 badge">{% translate "Archived" %}</span>{% endif %}
-    </p>
-    <h1 class="text-2xl font-semibold">{% translate "Charges" %} · {{ table.month|date:"m.Y" }}</h1>
-  </div>
-  <div class="flex flex-wrap items-center gap-2">
-    <nav class="flex items-center gap-1" aria-label="{% translate 'Months' %}">
-      {% if prev_month_url %}<a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>{% endif %}
-      <span class="px-2 text-sm font-medium tabular-nums">{{ table.month|date:"m.Y" }}</span>
-      {% if next_month_url %}<a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>{% endif %}
-    </nav>
-    {% if table.transfers_missing %}<span class="badge badge-alert">{% blocktranslate count count=table.transfers_missing %}{{ count }} transfer waits: charge it in its row{% plural %}{{ count }} transfers wait: charge them in their rows{% endblocktranslate %}</span>{% endif %}
-    {% if can_charge and table.missing %}
-      <form method="post" action="{{ charge_month_url }}" hx-post="{{ charge_month_url }}"
-            hx-confirm="{% translate 'Charge every student of the group who has no charge for this month yet?' %}">
-        {% csrf_token %}
-        <input type="hidden" name="billing_month" value="{{ table.month|date:'Y-m' }}">
-        <input type="hidden" name="next" value="{{ next }}">
-        <button type="submit" class="btn btn-primary btn-sm">{% translate "Charge the month" %}</button>
-      </form>
-    {% endif %}
-  </div>
-</div>
+{% translate "Charges" as charges_title %}
+{% include "components/page_header.html" with title=charges_title title_detail=table.month|date:"m.Y" heading_context="components/group_month_context.html" heading_archived=group.is_archived actions="billing/_group_charges_fragment_actions.html" %}
 {% include "billing/_charges_table.html" with table=table has_actions=has_actions next=next framed=True %}
 </div>

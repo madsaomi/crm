@@ -77,19 +77,10 @@
     {% if can_mark %}<span>{% translate "Click a cell to mark it." %}</span><span class="max-sm:hidden">{% translate "Keyboard: P, A, E (or 1, 2, 3) mark the cell, Delete clears it, arrows move." %}</span>{% endif %}
   </p>
 {% elif not lessons %}
-  <div class="card card-padded">
-    <p class="text-sm text-muted">{% translate "No lessons have been opened for this month yet." %}</p>
-    {% if can_manage %}
-      <form method="post" action="{{ open_month_url }}" class="mt-3 print:hidden">
-        {% csrf_token %}
-        <input type="hidden" name="billing_month" value="{{ month|date:'Y-m' }}">
-        <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>
-      </form>
-    {% endif %}
-  </div>
+  {% translate "No lessons have been opened for this month yet." as empty %}
+  {% include "components/empty_state.html" with text=empty icon="calendar-event" only %}
 {% else %}
-  <div class="card card-padded">
-    <p class="text-sm text-muted">{% translate "There are no enrolled students in this group yet." %}</p>
-  </div>
+  {% translate "There are no enrolled students in this group yet." as empty %}
+  {% include "components/empty_state.html" with text=empty icon="users" only %}
 {% endif %}
 </div>

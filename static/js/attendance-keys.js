@@ -14,10 +14,22 @@
     Delete: "clear", Backspace: "clear", "0": "clear",
   };
 
-  let focusAfterSwap = null;
+  const keyboardMarks = new WeakMap();
+  const keyboardRequests = new WeakMap();
 
   function triggerIn(cell) {
     return cell ? cell.querySelector(".mark-trigger") : null;
+  }
+
+  function focusMark(trigger) {
+    trigger.focus();
+    const frame = trigger.closest(".sheet-frame");
+    const header = frame?.querySelector(".att-sheet thead th");
+    if (!header) return;
+    const cell = trigger.getBoundingClientRect();
+    const corner = header.getBoundingClientRect();
+    if (cell.left < corner.right) frame.scrollLeft -= corner.right - cell.left;
+    if (cell.top < corner.bottom) frame.scrollTop -= corner.bottom - cell.top;
   }
 
   function neighbour(cell, rowStep, colStep) {
@@ -49,7 +61,7 @@
       const target = triggerIn(neighbour(cell, ...moves[event.key]));
       if (target) {
         event.preventDefault();
-        target.focus();
+        focusMark(target);
       }
       return;
     }
@@ -62,29 +74,62 @@
     if (!item) return; // not allowed here (e.g. only «Clear» outside the student's dates)
     event.preventDefault();
     const below = neighbour(cell, 1, 0);
-    focusAfterSwap = below ? below.id : cell.id;
+    keyboardMarks.set(item, { cellId: cell.id, nextId: below?.id });
     item.click();
+    keyboardMarks.delete(item);
   });
 
-  // The cell comes back from the server; then the focus goes on down the column.
-  document.addEventListener("htmx:afterSettle", function () {
-    if (!focusAfterSwap) return;
-    const id = focusAfterSwap;
-    focusAfterSwap = null;
+  document.addEventListener("htmx:beforeRequest", function ({ detail }) {
+    const mark = keyboardMarks.get(detail.elt);
+    if (mark?.nextId) keyboardRequests.set(detail.xhr, mark);
+  });
+
+  // Only this mark's successful response can advance focus, after the cell's own refocus.
+  document.addEventListener("htmx:afterSettle", function ({ detail }) {
+    const mark = keyboardRequests.get(detail.xhr);
+    if (!mark) return;
+    keyboardRequests.delete(detail.xhr);
+    if (!detail.successful) return;
     window.setTimeout(function () {
-      const target = triggerIn(document.getElementById(id));
-      if (target) target.focus();
+      const updatedCell = document.getElementById(mark.cellId);
+      if (!updatedCell || updatedCell.querySelector('[role="alert"]')) return;
+      if (!updatedCell.contains(document.activeElement)) return;
+      const target = triggerIn(document.getElementById(mark.nextId));
+      if (target) focusMark(target);
     }, 30);
   });
 
-  // A month is wider than the screen: open it at today's lesson, not at the 1st.
-  function showToday() {
-    const today = document.querySelector(".att-sheet th.att-col-today");
-    const frame = today && today.closest(".sheet-frame");
+  function showToday(frame) {
     if (!frame || frame.scrollWidth <= frame.clientWidth) return;
+    const today = frame.querySelector(".att-sheet th.att-col-today");
+    if (!today) return;
     const name = frame.querySelector(".att-sheet thead th");
-    const left = today.offsetLeft - (name ? name.offsetWidth : 0) - 8;
-    frame.scrollLeft = Math.max(0, left);
+    const visibleLeft = name.getBoundingClientRect().right;
+    frame.scrollLeft += today.getBoundingClientRect().left - visibleLeft - 8;
   }
-  document.addEventListener("DOMContentLoaded", showToday);
+
+  const sheetFrame = "#attendance-sheet .sheet-frame";
+  document.addEventListener("DOMContentLoaded", function () {
+    showToday(document.querySelector(sheetFrame));
+  });
+
+  // Whole-sheet refreshes replace the scroll container. Cell updates leave it in place.
+  const scrollBeforeSwap = new WeakMap();
+  document.addEventListener("htmx:beforeSwap", function ({ detail }) {
+    if (detail.target.id !== "attendance-sheet" || !detail.shouldSwap) return;
+    const frame = document.querySelector(sheetFrame);
+    if (frame) scrollBeforeSwap.set(detail.xhr, { left: frame.scrollLeft, top: frame.scrollTop });
+  });
+  document.addEventListener("htmx:afterSwap", function ({ detail }) {
+    if (detail.target.id !== "attendance-sheet") return;
+    const frame = document.querySelector(sheetFrame);
+    if (!frame) return;
+    const previous = scrollBeforeSwap.get(detail.xhr);
+    if (previous) {
+      frame.scrollLeft = previous.left;
+      frame.scrollTop = previous.top;
+    } else {
+      showToday(frame);
+    }
+  });
 })();

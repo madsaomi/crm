@@ -3562,13 +3562,13 @@ msgstr "Назначить отработку"
 msgid "you"
 msgstr "вы"
 
-#: templates/catchups/home_panel.html:35
-#, python-format
-msgid ""
-"No catch-ups planned for today. <a href=\"%(url)s\" class=\"link\">All catch-"
-"ups</a>"
-msgstr ""
-"Сегодня отработок нет. <a href=\"%(url)s\" class=\"link\">Все отработки</a>"
+#: templates/catchups/home_panel.html
+msgid "No catch-ups planned for today."
+msgstr "Сегодня отработок нет."
+
+#: templates/catchups/home_panel.html
+msgid "All catch-ups"
+msgstr "Все отработки"
 
 #: templates/catchups/queue.html:6
 msgid "Catch-up without an absence"
