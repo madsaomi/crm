@@ -29,9 +29,7 @@ def _always(obj: Model, user: AbstractBaseUser) -> bool:
     return True
 
 
-def render_row(
-    obj, columns, actions, user, *, badge=None, row_number: int | None = None
-) -> dict:
+def render_row(obj, columns, actions, user, *, badge=None, row_number: int | None = None) -> dict:
     badge_index = next(
         (idx for idx, column in enumerate(columns) if not column.row_number),
         0,

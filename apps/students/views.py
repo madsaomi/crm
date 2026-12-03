@@ -87,9 +87,7 @@ def _yes_no_choices(user):
     return [("1", _("Yes")), ("0", _("No"))]
 
 
-CONTACTS_COLUMN = Column(
-    label=_("Primary contact"), value=_primary_contact_summary, nowrap=True
-)
+CONTACTS_COLUMN = Column(label=_("Primary contact"), value=_primary_contact_summary, nowrap=True)
 
 
 class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
