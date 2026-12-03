@@ -2090,3 +2090,18 @@ def test_payments_list_totals_what_the_filters_chose(client, billed):
     assert total["value"] == format_sum(123_000)
     assert total["before"] + 1 + total["after"] == len(response.context["headers"])
     assert "Итого по выбранным фильтрам" in response.content.decode().split("<tfoot>")[1]
+
+
+def test_payments_list_filters_by_month_and_totals_it(client, billed):
+    client.force_login(billed["manager"])
+    url = reverse("billing:payment_list")
+    paid = Payment.objects.get(student=billed["pupil"])
+    month = f"{paid.paid_on:%Y-%m}"
+    response = client.get(url, {"month": month})
+    assert month in [value for value, _ in response.context["filters"][0][1]]
+    assert response.context["list_total"]["value"] == format_sum(123_000)
+    Payment.objects.filter(pk=paid.pk).update(
+        paid_on=paid.paid_on.replace(day=1) - datetime.timedelta(days=1)
+    )
+    response = client.get(url, {"month": month})
+    assert response.context["list_total"]["value"] == format_sum(0)

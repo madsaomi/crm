@@ -26,6 +26,8 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpR
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
@@ -667,6 +669,21 @@ def _studies_in_group(value: str) -> Q:
     return Q(enrollments__archived_at__isnull=True, enrollments__group=value)
 
 
+PAYMENT_FILTER_MONTHS = 12  # this month and the eleven before it
+
+
+def _payment_months(user) -> list[tuple[str, str]]:
+    this_month = timezone.localdate().replace(day=1)
+    months = (shift_month(this_month, -back) for back in range(PAYMENT_FILTER_MONTHS))
+    return [(f"{first:%Y-%m}", capfirst(date_format(first, "F Y"))) for first in months if first]
+
+
+def _paid_in_month(value: str) -> Q:
+    first = datetime.date.fromisoformat(f"{value}-01")
+    after = shift_month(first, 1)
+    return Q(paid_on__gte=first) & (Q(paid_on__lt=after) if after else Q())
+
+
 def _debt_at_least(value: str) -> Q:
     return Q(balance__lte=-int(value))
 
@@ -780,6 +797,12 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
     select_related = ("student", "received_by")
     search_fields = ("student__last_name", "student__first_name", "student__middle_name")
     filters = (
+        ListFilter(
+            param="month",
+            label=gettext_lazy("Month"),
+            lookup=_paid_in_month,
+            choices=_payment_months,
+        ),
         ListFilter(
             param="method",
             label=gettext_lazy("Payment method"),
