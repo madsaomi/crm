@@ -153,6 +153,8 @@
     const config = detail.requestConfig || {};
     const elt = config.elt || event.target;
     if (elt instanceof Element && elt.matches("[data-live-topics]")) return;
+    // Other regions refreshed by a realtime notice (the student timeline) count as live too.
+    if (String(config.triggeringEvent?.type || "").startsWith("realtime")) return;
     const status = detail.xhr ? detail.xhr.status : 0;
     // A refused form in the modal opens as its own page (modal.js).
     if (!offline && detail.target?.id === "modal-body") return;

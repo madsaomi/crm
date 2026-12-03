@@ -45,6 +45,7 @@ def test_feedback_script_listens_for_failed_requests():
     assert "htmx:responseError" in script and "htmx:sendError" in script
     # Live refreshes fail quietly; the modal handles its own refused answers.
     assert "[data-live-topics]" in script and "modal-body" in script
+    assert 'startsWith("realtime")' in script
     assert "[data-request-error-close]" in script
 
 
