@@ -1,7 +1,8 @@
 {% load i18n ui %}
-{# Params: text, add_url (optional), add_label (optional, default «Add»), icon (optional, default «inbox») #}
+{# Params: text, add_url (optional), add_label (optional, default «Add»), icon (optional, default «inbox»), reset_url (optional: a «Reset filters» button back to the whole list) #}
 <div class="card empty-state">
   <span class="empty-state-icon">{% icon icon|default:"inbox" "size-6" %}</span>
   <p class="text-muted">{{ text }}</p>
+  {% if reset_url %}<a href="{{ reset_url }}" class="btn mt-1">{% translate "Reset filters" %}</a>{% endif %}
   {% if add_url %}<a href="{{ add_url }}" class="btn btn-primary mt-1">{% if add_label %}{{ add_label }}{% else %}{% translate "Add" %}{% endif %}</a>{% endif %}
 </div>

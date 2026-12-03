@@ -72,8 +72,12 @@
 {% endif %}
 {% if not rows %}
   {% if is_filtered %}
-    {% translate "Nothing matches these filters." as nothing_found %}
-    {% include "components/empty_state.html" with text=nothing_found %}
+    {% if search %}
+      {% blocktranslate with term=search asvar nothing_found %}Nothing found for «{{ term }}».{% endblocktranslate %}
+    {% else %}
+      {% translate "Nothing matches these filters." as nothing_found %}
+    {% endif %}
+    {% include "components/empty_state.html" with text=nothing_found icon="search" reset_url=list_url %}
   {% else %}
     {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
   {% endif %}

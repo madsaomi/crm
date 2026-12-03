@@ -61,3 +61,11 @@ def test_pages_say_which_rows_they_show(client, make_user):
     )
     page = client.get(reverse("students:student_list"), {"page": 2}).content.decode()
     assert "Записи 26–30 из 30" in page
+
+
+def test_an_empty_search_names_the_term_and_offers_a_reset(client, make_user):
+    client.force_login(make_user("empty", Role.ADMIN))
+    list_url = reverse("students:student_list")
+    page = client.get(list_url, {"q": "Zzyzx"}).content.decode()
+    assert "По запросу «Zzyzx» ничего не найдено." in page
+    assert f'<a href="{list_url}" class="btn mt-1">Сбросить фильтры</a>' in page
