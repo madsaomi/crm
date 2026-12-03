@@ -1315,3 +1315,14 @@ def test_teachers_cancelled_lesson_that_day_does_not_block(world):
         by=world["manager"],
     ).lesson
     assert moved.status == LessonStatus.RESCHEDULED
+
+
+def test_sheet_marks_todays_lesson(client, world, september, monkeypatch):
+    from apps.attendance import views as attendance_views
+
+    today = september[3].effective_date
+    monkeypatch.setattr(attendance_views.timezone, "localdate", lambda value=None: today)
+    client.force_login(world["teacher"])
+    html = client.get(sheet(world["group"])).content.decode()
+    assert html.count('aria-current="date"') == 1
+    assert "att-col-today" in html and ">сегодня<" in html

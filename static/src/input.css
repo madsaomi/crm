@@ -709,6 +709,15 @@
   .att-col-note {
     @apply mt-0.5 block text-[0.625rem] font-normal leading-tight whitespace-normal text-muted;
   }
+  /* Today's lesson: tinted, its date in the accent, «сегодня» under it;
+     static/js/attendance-keys.js scrolls the sheet to it. */
+  .att-col-today {
+    @apply bg-accent-soft;
+  }
+  .att-col-today .att-col-date,
+  .att-today-note {
+    @apply text-accent;
+  }
   .att-col-off .att-col-date {
     @apply text-muted line-through;
   }

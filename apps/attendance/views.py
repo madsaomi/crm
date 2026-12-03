@@ -273,6 +273,7 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
             prev_month_url=_month_url(group.pk, shift_month(month, -1)),
             next_month_url=_month_url(group.pk, shift_month(month, 1)),
             columns=columns,
+            today=timezone.localdate(),
             lessons=lessons,
             rows=rows,
             can_mark=can_mark,

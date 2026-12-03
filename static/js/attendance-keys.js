@@ -76,4 +76,15 @@
       if (target) target.focus();
     }, 30);
   });
+
+  // A month is wider than the screen: open it at today's lesson, not at the 1st.
+  function showToday() {
+    const today = document.querySelector(".att-sheet th.att-col-today");
+    const frame = today && today.closest(".sheet-frame");
+    if (!frame || frame.scrollWidth <= frame.clientWidth) return;
+    const name = frame.querySelector(".att-sheet thead th");
+    const left = today.offsetLeft - (name ? name.offsetWidth : 0) - 8;
+    frame.scrollLeft = Math.max(0, left);
+  }
+  document.addEventListener("DOMContentLoaded", showToday);
 })();

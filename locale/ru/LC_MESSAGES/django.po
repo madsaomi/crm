@@ -4743,3 +4743,6 @@ msgstr "Введите имя ученика, группу или раздел."
 
 msgid "Charge every student of the group who has no charge for this month yet?"
 msgstr "Начислить за этот месяц всем ученикам группы, у кого ещё нет начисления?"
+
+msgid "today"
+msgstr "сегодня"
