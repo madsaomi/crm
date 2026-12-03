@@ -114,7 +114,7 @@ class ArchivingInlineFormSet(forms.BaseInlineFormSet):
 class SumField(forms.IntegerField):
     """A whole amount in sums, typed the way people write it: ``690 000``."""
 
-    widget = forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"})
+    widget = forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off", "data-sum": ""})
 
     def __init__(self, *args, **kwargs) -> None:
         kwargs.setdefault("min_value", 0)

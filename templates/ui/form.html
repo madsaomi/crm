@@ -7,7 +7,7 @@
 {% include "ui/presence.html" %}
 <div class="{% if modal %}modal-form{% else %}card card-padded {% block form_width %}{% if form.fieldsets %}max-w-3xl{% else %}max-w-xl{% endif %}{% endblock %}{% endif %}">
   {% block form_intro %}{% endblock %}
-  <form method="post"{% if modal %} hx-post="{{ request.get_full_path }}" hx-target="#modal-body" hx-swap="innerHTML" hx-headers='{"X-CRM-Modal": "1"}'{% if form.is_multipart %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
+  <form method="post"{% if modal %} hx-post="{{ request.get_full_path }}" hx-target="#modal-body" hx-swap="innerHTML" hx-headers='{"X-CRM-Modal": "1"}'{% if form.is_multipart %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate data-warn-unsaved{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
     {% csrf_token %}
     {# Which fields to fix, as links; static/js/feedback.js puts the cursor in the first one. #}
     {% with error_fields=form|fields_with_errors %}

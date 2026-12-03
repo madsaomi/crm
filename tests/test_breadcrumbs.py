@@ -38,3 +38,10 @@ def test_form_errors_are_summarised_and_required_fields_marked(client, make_user
     sent = client.post(url, {}).content.decode()
     assert "data-form-errors" in sent
     assert 'aria-invalid="true"' in sent
+
+
+def test_sum_fields_format_while_typing_and_forms_warn_before_leaving(client, make_user):
+    client.force_login(make_user("crumbs4", Role.ADMIN))
+    page = client.get(reverse("expenses:expense_create")).content.decode()
+    assert 'name="amount"' in page and "data-sum" in page
+    assert "data-warn-unsaved" in page

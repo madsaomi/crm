@@ -544,6 +544,10 @@
   .sheet-compact thead th {
     @apply whitespace-normal;
   }
+  /* A list's rows light up under the pointer, so the eye keeps the row across wide tables. */
+  .sheet-rows tbody tr:hover > td {
+    @apply bg-hover;
+  }
   /* Only a framed sheet scrolls on its own, so only there the header row sticks. */
   .sheet-frame .sheet thead th {
     @apply sticky top-0 z-10;
