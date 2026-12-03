@@ -53,7 +53,12 @@ def test_add_on_application_and_show_on_student_card(client, make_user, applicat
         assert b'id="interaction-feed"' in page.content
         response = client.get(host.get_absolute_url(), headers=LIVE)
         assert response.status_code == 200
-        assert ENTRY["summary"] in response.content.decode()
+        if isinstance(host, Application):
+            assert ENTRY["summary"] in response.content.decode()
+        else:
+            timeline = client.get(reverse("students:student_timeline", args=[host.pk]))
+            assert ENTRY["summary"] in timeline.content.decode()
+            assert ENTRY["summary"] not in response.content.decode()
         assert b"innerHTML settle:0ms" in response.content
         topic = f"interactions.{host._meta.model_name}.{host.pk}"
         assert topic in response.content.decode()
@@ -132,7 +137,9 @@ def test_archive_is_scoped_to_parent_and_author_or_admin(client, make_user, appl
     client.force_login(actor)
     other_url = reverse("tasks:interaction_archive", args=["application", application.pk, row.pk])
     assert client.post(other_url).status_code == 404
-    assert client.post(url, headers={"HX-Request": "true"}).status_code == 200
+    response = client.post(url, headers={"HX-Request": "true"})
+    assert response.status_code == 200
+    assert response.headers["HX-Trigger-After-Swap"] == "student-timeline-changed"
     assert not Interaction.objects.exists()
     assert Interaction.all_objects.get().archived_by_id == actor.pk
 

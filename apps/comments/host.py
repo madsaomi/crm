@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db.models import Model, QuerySet
+from django.template.response import TemplateResponse
 
 from apps.accounts.roles import Role, can_act_as
 
@@ -71,6 +72,11 @@ class CommentFeedMixin:
         context = super().get_context_data(**kwargs)
         context["comment_feed"] = self.build_comment_feed(self.object, self.request.user)
         return context
+
+    @classmethod
+    def render_comment_response(cls, request, target, *, form=None):
+        feed = cls.build_comment_feed(target, request.user, form=form)
+        return TemplateResponse(request, "components/comments.html", {"feed": feed})
 
     def get_history_records(self) -> list[Model]:
         return [

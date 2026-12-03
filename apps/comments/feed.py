@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from django.db.models import Model
 from django.urls import reverse
+from django.utils.functional import SimpleLazyObject
 
 from apps.ui.routing import screen_url_name
 
@@ -43,16 +44,19 @@ def build_feed(
     Hosts call this through ``CommentFeedMixin.build_comment_feed``, which
     decides ``can_comment`` in one place.
     """
-    items = [
-        FeedItem(
-            comment=comment,
-            archive_url=(
-                reverse(comment_url_name(url_prefix, ARCHIVE), args=[target.pk, comment.pk])
-                if can_comment and can_archive_comment(user, comment)
-                else None
-            ),
-        )
-        for comment in comments_for(target)
-    ]
+
+    def items():
+        return [
+            FeedItem(
+                comment=comment,
+                archive_url=(
+                    reverse(comment_url_name(url_prefix, ARCHIVE), args=[target.pk, comment.pk])
+                    if can_comment and can_archive_comment(user, comment)
+                    else None
+                ),
+            )
+            for comment in comments_for(target)
+        ]
+
     add_url = reverse(comment_url_name(url_prefix, ADD), args=[target.pk]) if can_comment else None
-    return CommentFeed(items=items, form=form or CommentForm(), add_url=add_url)
+    return CommentFeed(items=SimpleLazyObject(items), form=form or CommentForm(), add_url=add_url)

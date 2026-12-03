@@ -17,7 +17,6 @@ from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db.models import Model
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.template.response import TemplateResponse
 from django.utils.translation import gettext as _
 from django.views import View
 
@@ -28,8 +27,6 @@ from .forms import CommentForm
 from .host import CommentFeedMixin
 from .models import Comment, comments_for
 from .policy import can_archive_comment
-
-FEED_TEMPLATE = "components/comments.html"
 
 
 class CommentFeedView(RoleRequiredMixin, View):
@@ -67,10 +64,9 @@ class CommentFeedView(RoleRequiredMixin, View):
     def respond(self, *, done: str = "", form: CommentForm | None = None) -> HttpResponse:
         """The re-rendered feed for HTMX (errors inline), else a redirect with a message."""
         if self.request.headers.get("HX-Request") == "true":
-            feed = self.get_host_view().build_comment_feed(
-                self.target, self.request.user, form=form
+            return self.get_host_view().render_comment_response(
+                self.request, self.target, form=form
             )
-            return TemplateResponse(self.request, FEED_TEMPLATE, {"feed": feed})
         if form is not None and form.errors:
             messages.error(self.request, " ".join(form.errors.get("text", [])))
         elif done:

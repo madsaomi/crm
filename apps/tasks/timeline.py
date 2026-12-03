@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
 
@@ -17,7 +18,7 @@ from apps.students.timeline import (
 )
 
 from .models import Interaction, Task, TaskStatus
-from .policy import INTERACTION_ROLES, TASK_ROLES, visible_tasks
+from .policy import INTERACTION_ROLES, TASK_ROLES, can_archive_interaction, visible_tasks
 
 
 def interaction_events(
@@ -41,6 +42,12 @@ def interaction_events(
                 title=f"{item.get_kind_display()} ({item.get_direction_display()})",
                 details=details,
                 actor=actor_name(item.author),
+                archive_url=(
+                    reverse("tasks:interaction_archive", args=["student", student.pk, item.pk])
+                    if can_archive_interaction(user, item)
+                    else ""
+                ),
+                archive_target="interaction-feed",
             )
         )
     return events

@@ -78,6 +78,7 @@ class GroupsConfig(AppConfig):
                 fragment_id="student-groups",
                 build=student_groups_region,
                 order=10,
+                full_width=True,
             )
         )
         register_list_column(

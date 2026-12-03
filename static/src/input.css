@@ -473,6 +473,16 @@
   .sheet thead th {
     @apply border-t-0 border-b bg-sheet-head font-medium whitespace-nowrap text-ink-soft;
   }
+  .sheet-compact {
+    @apply wrap-anywhere;
+  }
+  .sheet-compact th,
+  .sheet-compact td {
+    @apply px-2 py-1;
+  }
+  .sheet-compact thead th {
+    @apply whitespace-normal;
+  }
   /* Only a framed sheet scrolls on its own, so only there the header row sticks. */
   .sheet-frame .sheet thead th {
     @apply sticky top-0 z-10;

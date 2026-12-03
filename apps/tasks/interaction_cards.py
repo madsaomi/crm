@@ -21,13 +21,19 @@ def _scope(records, user):
 
 def feed_context(record, user, form=None):
     host = record._meta.model_name
+    in_student_feed = host == "student"
     rows = (
-        Interaction.objects.filter(**{host: record})
-        .select_related("author")
-        .order_by("-at", "-pk")[:20]
+        ()
+        if in_student_feed
+        else (
+            Interaction.objects.filter(**{host: record})
+            .select_related("author")
+            .order_by("-at", "-pk")[:20]
+        )
     )
     return {
         "topic": topic_for(record, namespace=f"interactions.{host}"),
+        "in_student_feed": in_student_feed,
         "form": form if form is not None else InteractionForm(),
         "add_url": reverse("tasks:interaction_add", args=[host, record.pk]),
         "can_add": not record.is_archived
@@ -66,7 +72,7 @@ def register():
                 template_name=REGION_TEMPLATE,
                 fragment_id=FEED_ID,
                 build=interaction_region,
-                order=40,
+                order=41 if host == "student" else 40,
             )
         )
         register_topic_access(f"interactions.{host}", record_access(model, _scope))

@@ -16,8 +16,10 @@ from typing import Any
 from django.db.models import Model, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
@@ -173,15 +175,43 @@ class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
             records += Contact.all_objects.filter(student=self.object)
         return records
 
+    def get_card_history(self, regions):
+        # The card renders the timeline. Keep the legacy context available to callers.
+        build_history = super().get_card_history
+        return SimpleLazyObject(lambda: build_history(regions))
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         show_contacts = self.shows_contacts()
+        birth_date = self.object.birth_date
+        today = timezone.localdate()
+        age = None
+        if birth_date and birth_date <= today:
+            age = (
+                today.year
+                - birth_date.year
+                - ((today.month, today.day) < (birth_date.month, birth_date.day))
+            )
+        region_contexts = {
+            region.fragment_id: region.content.context for region in context["card_regions"]
+        }
         context.update(
+            age=age,
             show_contacts=show_contacts,
             contacts=self.object.contacts.all() if show_contacts else (),
+            embedded=self.live_target() == "record-tasks",
             siblings=self.scope_queryset(self.object.siblings(), self.request.user),
+            student_money_topic=region_contexts.get("student-billing", {}).get("topic"),
+            student_interaction_topic=region_contexts.get("interaction-feed", {}).get("topic"),
         )
         return context
+
+    @classmethod
+    def render_comment_response(cls, request, target, *, form=None):
+        context = {"feed": cls.build_comment_feed(target, request.user, form=form)}
+        if form is None:
+            context["timeline"] = timeline_context(target, request.user)
+        return TemplateResponse(request, "students/comment_form.html", context)
 
 
 class StudentFormMixin(InlineFormsetMixin):

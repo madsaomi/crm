@@ -1,6 +1,10 @@
 {% load i18n %}
 {% include "ui/live_notice.html" %}
-<h2 id="interaction-heading" class="text-lg font-semibold">{% translate "Interaction log" %}</h2>
+{% if region.in_student_feed %}
+  <h3 id="interaction-heading" class="sr-only">{% translate "Interaction log" %}</h3>
+{% else %}
+  <h2 id="interaction-heading" class="text-lg font-semibold">{% translate "Interaction log" %}</h2>
+{% endif %}
 {% if region.form.errors %}
   <div role="alert" class="field-error mt-2">
     {% if region.form.non_field_errors %}
@@ -28,7 +32,7 @@
     </form>
   </details>
 {% endif %}
-{% if region.items %}
+{% if not region.in_student_feed and region.items %}
   <ol class="mt-3 divide-y divide-line">
     {% for item in region.items %}
       <li class="py-3 text-sm">
@@ -51,6 +55,6 @@
       </li>
     {% endfor %}
   </ol>
-{% else %}
+{% elif not region.in_student_feed %}
   <p class="mt-3 text-sm text-muted">{% translate "No interactions recorded yet." %}</p>
 {% endif %}

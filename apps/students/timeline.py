@@ -53,6 +53,9 @@ class TimelineEvent:
     details: str = ""
     url: str = ""
     actor: str = ""
+    archive_url: str = ""
+    archive_target: str = ""
+    is_comment: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
