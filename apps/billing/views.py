@@ -21,7 +21,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Model, Prefetch, Q, QuerySet
+from django.db.models import Count, Model, Prefetch, Q, QuerySet, Sum
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -759,6 +759,11 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Debtors")
         context["realtime_list_topic"] = debtors_topic()
+        # Everyone the filters chose, not only this page.
+        totals = self.object_list.aggregate(people=Count("pk"), owed=Sum("balance", default=0))
+        context["list_footer"] = "billing/debtors_footer.html"
+        context["debtors_count"] = totals["people"]
+        context["debtors_total"] = format_sum(-totals["owed"])
         return context
 
 

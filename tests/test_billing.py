@@ -2071,3 +2071,13 @@ def test_a_lone_row_link_is_a_button_not_a_menu(client, billed):
     url = reverse("billing:student_payment", args=[billed["pupil"].pk])
     assert f'href="{url}?next=%2Fdebtors%2F" class="btn btn-sm" data-modal' in debtors
     assert 'role="menuitem"' not in debtors
+
+
+def test_debtors_list_totals_everyone_the_filters_chose(client, billed):
+    client.force_login(billed["manager"])
+    debt = -student_balance(billed["pupil"]).amount
+    response = client.get(reverse("billing:debtor_list"))
+    page = response.content.decode()
+    headers = len(response.context["headers"])
+    assert f'colspan="{headers - 1}">Итого: 1 должник</th>' in page
+    assert format_sum(debt) in page.split("<tfoot>")[1]

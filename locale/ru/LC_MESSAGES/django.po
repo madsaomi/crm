@@ -4701,3 +4701,9 @@ msgstr "Закрыть окно? Введённое не сохранится."
 
 msgid "Reset filters"
 msgstr "Сбросить фильтры"
+
+msgid "Total: %(people)s debtor"
+msgid_plural "Total: %(people)s debtors"
+msgstr[0] "Итого: %(people)s должник"
+msgstr[1] "Итого: %(people)s должника"
+msgstr[2] "Итого: %(people)s должников"

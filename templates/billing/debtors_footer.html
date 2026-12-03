@@ -1,0 +1,10 @@
+{% load i18n %}
+{# Debtors list total (billing.views.DebtorListView): how many owe and how much, for the selected filters. The debt is the last column. #}
+<tfoot>
+  <tr class="font-semibold">
+    {% if bulk_actions and rows %}<td class="print:hidden"></td>{% endif %}
+    <th scope="row" class="sheet-num" colspan="{{ headers|length|add:'-1' }}">{% blocktranslate count people=debtors_count %}Total: {{ people }} debtor{% plural %}Total: {{ people }} debtors{% endblocktranslate %}</th>
+    <td class="sheet-num whitespace-nowrap text-danger">{{ debtors_total }}</td>
+    {% if has_actions %}<td class="print:hidden"></td>{% endif %}
+  </tr>
+</tfoot>
