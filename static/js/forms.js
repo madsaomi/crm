@@ -52,11 +52,14 @@
   document.addEventListener("change", markDirty);
   function markDirty(event) {
     const form = event.target.closest && event.target.closest("form[data-warn-unsaved]");
-    if (form) dirty.add(form);
+    if (!form) return;
+    dirty.add(form);
+    form.dataset.dirty = ""; // read by modal.js before an accidental close
   }
 
   document.addEventListener("submit", function (event) {
     dirty.delete(event.target);
+    if (event.target.dataset) delete event.target.dataset.dirty;
   });
 
   // A form swapped out by htmx (the modal closed, a region refreshed) is gone.

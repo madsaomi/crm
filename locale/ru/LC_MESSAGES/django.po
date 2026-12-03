@@ -4695,3 +4695,6 @@ msgstr "Нажмите /, чтобы искать в этом списке"
 
 msgid "Rows %(first)s–%(last)s of %(rows)s"
 msgstr "Записи %(first)s–%(last)s из %(rows)s"
+
+msgid "Close the window? What you entered will not be saved."
+msgstr "Закрыть окно? Введённое не сохранится."

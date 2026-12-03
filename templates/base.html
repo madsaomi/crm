@@ -92,7 +92,8 @@
 {% endif %}
 {% if user.is_authenticated %}
   {# Short forms open here (links marked data-modal; static/js/modal.js, apps/ui/modal.py). #}
-  <dialog id="modal" class="modal print:hidden" aria-labelledby="modal-title">
+  <dialog id="modal" class="modal print:hidden" aria-labelledby="modal-title"
+          data-unsaved-question="{% translate 'Close the window? What you entered will not be saved.' %}">
     <button type="button" class="btn btn-sm btn-icon btn-ghost modal-close" data-modal-close aria-label="{% translate "Close" %}">{% icon "x" %}</button>
     <div id="modal-body"></div>
   </dialog>

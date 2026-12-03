@@ -106,3 +106,11 @@ def test_middleware_leaves_modal_pages_alone():
     response = ModalRedirectMiddleware(lambda _r: HttpResponse("form"))(request)
     assert response.status_code == 200 and response.content == b"form"
     assert "X-CRM-Modal" in response["Vary"]
+
+
+def test_modal_asks_before_dropping_a_filled_form(client, billed):
+    client.force_login(billed["manager"])
+    form = client.get(_payment_url(billed["pupil"]), **MODAL).content.decode()
+    assert "data-warn-unsaved" in form
+    page = client.get(reverse("billing:debtor_list")).content.decode()
+    assert 'data-unsaved-question="Закрыть окно? Введённое не сохранится."' in page
