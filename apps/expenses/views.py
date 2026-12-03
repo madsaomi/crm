@@ -23,6 +23,7 @@ from apps.ui.views import (
     SectionAccessMixin,
     WriteCreateView,
     WriteUpdateView,
+    list_total,
 )
 
 from . import services
@@ -118,9 +119,14 @@ class ExpenseListView(ExpenseSection, ExcelExportMixin, ArchivableListView):
         context = super().get_context_data(**kwargs)
         context.update(
             expense_month=self.month.isoformat()[:7],
-            list_footer="expenses/list_footer.html",
-            expense_total=format_sum(
-                self.object_list.aggregate(total=Sum("amount", default=0))["total"]
+            list_footer="ui/total_footer.html",
+            list_total=list_total(
+                context["headers"],
+                _("Amount"),
+                label=_("Total for the selected filters"),
+                value=format_sum(
+                    self.object_list.aggregate(total=Sum("amount", default=0))["total"]
+                ),
             ),
         )
         return context

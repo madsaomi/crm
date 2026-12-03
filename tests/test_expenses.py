@@ -127,14 +127,14 @@ def test_list_filters_total_all_pages_and_export(client, admin):
     assert response.status_code == 200
     assert response.context["paginator"].count == 26
     assert len(response.context["rows"]) == 25
-    assert response.context["expense_total"] == format_sum(2600)
+    assert response.context["list_total"]["value"] == format_sum(2600)
     assert "<tfoot>" in response.content.decode()
     second = client.get(url("expense_list"), {**filters, "page": 2})
-    assert second.context["expense_total"] == format_sum(2600)
+    assert second.context["list_total"]["value"] == format_sum(2600)
     with_archive = client.get(url("expense_list"), {**filters, "archived": 1})
-    assert with_archive.context["expense_total"] == format_sum(2660)
+    assert with_archive.context["list_total"]["value"] == format_sum(2660)
     center = client.get(url("expense_list"), {"month": "2024-03", "branch": "center"})
-    assert center.context["expense_total"] == format_sum(44)
+    assert center.context["list_total"]["value"] == format_sum(44)
 
     response = client.get(response.context["export_url"])
     workbook = load_workbook(BytesIO(b"".join(response.streaming_content)), read_only=True)
@@ -169,9 +169,9 @@ def test_month_defaults_and_empty_total(client, admin, monkeypatch):
     expense_for(admin, spent_on=APRIL, amount=45)
     response = client.get(url("expense_list"))
     assert response.context["expense_month"] == "2024-04"
-    assert response.context["expense_total"] == format_sum(45)
+    assert response.context["list_total"]["value"] == format_sum(45)
     empty = client.get(url("expense_list"), {"month": "2024-05"})
-    assert empty.context["expense_total"] == format_sum(0)
+    assert empty.context["list_total"]["value"] == format_sum(0)
     footer = empty.content.decode().split("<tfoot>", 1)[1].split("</tfoot>", 1)[0]
     assert "Итого по выбранным фильтрам" in footer
     assert f'<td class="sheet-num whitespace-nowrap">{format_sum(0)}</td>' in footer
