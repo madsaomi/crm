@@ -11,6 +11,15 @@
   if (presence) topics.add(presence.dataset.presenceTopic);
   if (!topics.size) return;
 
+  // This tab's id, sent with every htmx request (apps/realtime/origin.py). A change
+  // notice that names it came from this tab: the fragment that made the change has
+  // already drawn it, so it skips that refresh (other fragments still refresh).
+  const clientId = window.crypto?.randomUUID?.() ||
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  const OWN_WINDOW = 5000;
+  const ownWriteAt = new WeakMap();
+  let ownNoticeAt = 0;
+
   function renderPresence(people) {
     const list = presence.querySelector("[data-presence-people]");
     const avatars = people.map(({name, editing, attendance}) => {
@@ -79,6 +88,8 @@
     socket.addEventListener("message", event => {
       const message = JSON.parse(event.data);
       if (message.type === "changed" && message.topic === topic) {
+        // Someone else's change always refreshes (or shows the notice) as before.
+        ownNoticeAt = message.origin && message.origin === clientId ? Date.now() : 0;
         htmx.trigger(document.body, `realtime:${topic}`);
       } else if (message.type === "presence" && participates) {
         renderPresence(message.people);
@@ -114,6 +125,7 @@
   const liveRequests = new WeakMap();
   const writes = new WeakMap();
   document.body.addEventListener("htmx:configRequest", event => {
+    event.detail.headers["X-CRM-Client"] = clientId;
     if (event.detail.elt.matches(liveSelector)) event.detail.headers["X-CRM-Live"] = "1";
   });
   document.body.addEventListener("htmx:beforeRequest", event => {
@@ -122,16 +134,25 @@
     if (!fragment) return;
     if (elt === fragment) {
       const manual = requestConfig.triggeringEvent?.type === "realtime-refresh";
+      const now = Date.now();
+      if (!manual && now - ownNoticeAt < OWN_WINDOW && now - (ownWriteAt.get(fragment) || 0) < OWN_WINDOW) {
+        event.preventDefault(); // our own change, already on screen
+        return;
+      }
       if (deferRefresh(fragment, manual)) event.preventDefault();
       else liveRequests.set(xhr, {fragment, manual});
     } else if (requestConfig.verb !== "get") {
       writes.set(xhr, fragment);
       pendingWrites.set(fragment, (pendingWrites.get(fragment) || 0) + 1);
+      ownWriteAt.set(fragment, Date.now()); // the notice may arrive before the answer
     }
   });
   document.body.addEventListener("htmx:afterRequest", event => {
     const fragment = writes.get(event.detail.xhr);
-    if (fragment) pendingWrites.set(fragment, pendingWrites.get(fragment) - 1);
+    if (fragment) {
+      pendingWrites.set(fragment, pendingWrites.get(fragment) - 1);
+      ownWriteAt.set(fragment, Date.now());
+    }
   });
   document.body.addEventListener("htmx:beforeSwap", event => {
     const request = liveRequests.get(event.detail.xhr);

@@ -110,4 +110,11 @@ class PageConsumer(AsyncJsonWebsocketConsumer):
         if not await self.current_user():
             await self.close(code=4403)
             return
-        await self.send_json({"type": "changed", "topic": event["topic"], "kind": event["kind"]})
+        await self.send_json(
+            {
+                "type": "changed",
+                "topic": event["topic"],
+                "kind": event["kind"],
+                "origin": event.get("origin", ""),
+            }
+        )
