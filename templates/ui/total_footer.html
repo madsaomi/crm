@@ -1,0 +1,11 @@
+{% load i18n %}
+{# A list's total row under its column (apps.ui.views.list_total): list_total = label, value, before / after (columns on each side), style. #}
+<tfoot>
+  <tr class="font-semibold">
+    {% if bulk_actions and rows %}<td class="print:hidden"></td>{% endif %}
+    <th scope="row" class="sheet-num"{% if list_total.before > 1 %} colspan="{{ list_total.before }}"{% endif %}>{{ list_total.label }}</th>
+    <td class="sheet-num whitespace-nowrap{% if list_total.style %} {{ list_total.style }}{% endif %}">{{ list_total.value }}</td>
+    {% if list_total.after %}<td{% if list_total.after > 1 %} colspan="{{ list_total.after }}"{% endif %}></td>{% endif %}
+    {% if has_actions %}<td class="print:hidden"></td>{% endif %}
+  </tr>
+</tfoot>

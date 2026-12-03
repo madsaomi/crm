@@ -106,3 +106,25 @@ def test_middleware_leaves_modal_pages_alone():
     response = ModalRedirectMiddleware(lambda _r: HttpResponse("form"))(request)
     assert response.status_code == 200 and response.content == b"form"
     assert "X-CRM-Modal" in response["Vary"]
+
+
+def test_modal_asks_before_dropping_a_filled_form(client, billed):
+    client.force_login(billed["manager"])
+    form = client.get(_payment_url(billed["pupil"]), **MODAL).content.decode()
+    assert "data-warn-unsaved" in form
+    page = client.get(reverse("billing:debtor_list")).content.decode()
+    assert 'data-unsaved-question="Закрыть окно? Введённое не сохранится."' in page
+
+
+def test_payment_message_names_the_student_and_what_is_left(client, billed):
+    client.force_login(billed["manager"])
+    pupil = billed["pupil"]
+    debt = -student_balance(pupil).amount
+    url = _payment_url(pupil, reverse("billing:debtor_list"))
+    form = {"paid_on": "2026-09-30", "method": "cash"}
+    client.post(url, {**form, "amount": str(debt - 1000)}, **MODAL)
+    first = [str(m) for m in get_messages(client.get("/").wsgi_request)]
+    assert any(pupil.full_name in m and "Осталось долга" in m for m in first), first
+    client.post(url, {**form, "amount": "1000"}, **MODAL)
+    second = [str(m) for m in get_messages(client.get("/").wsgi_request)]
+    assert any("Долга больше нет." in m for m in second), second

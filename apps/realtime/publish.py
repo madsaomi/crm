@@ -8,6 +8,8 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
 
+from .origin import current_origin
+
 logger = logging.getLogger(__name__)
 
 
@@ -18,6 +20,7 @@ def notify_changed(topic: str, *, by, kind: str) -> None:
 def notify_changes(topics: Iterable[str], *, by, kind: str) -> None:
     """Batch one operation's topics. The actor stays in the database audit log."""
     targets = tuple(dict.fromkeys(topics))
+    origin = current_origin()
 
     async def send():
         layer = get_channel_layer()
@@ -25,7 +28,8 @@ def notify_changes(topics: Iterable[str], *, by, kind: str) -> None:
             await asyncio.gather(
                 *(
                     layer.group_send(
-                        topic, {"type": "record.changed", "topic": topic, "kind": kind}
+                        topic,
+                        {"type": "record.changed", "topic": topic, "kind": kind, "origin": origin},
                     )
                     for topic in targets
                 )

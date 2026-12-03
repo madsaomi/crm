@@ -3562,13 +3562,13 @@ msgstr "Назначить отработку"
 msgid "you"
 msgstr "вы"
 
-#: templates/catchups/home_panel.html:35
-#, python-format
-msgid ""
-"No catch-ups planned for today. <a href=\"%(url)s\" class=\"link\">All catch-"
-"ups</a>"
-msgstr ""
-"Сегодня отработок нет. <a href=\"%(url)s\" class=\"link\">Все отработки</a>"
+#: templates/catchups/home_panel.html
+msgid "No catch-ups planned for today."
+msgstr "Сегодня отработок нет."
+
+#: templates/catchups/home_panel.html
+msgid "All catch-ups"
+msgstr "Все отработки"
 
 #: templates/catchups/queue.html:6
 msgid "Catch-up without an absence"
@@ -4654,3 +4654,95 @@ msgstr[2] "%(years)s лет"
 #. student-card
 msgid "Former groups"
 msgstr "Прежние группы"
+
+#. breadcrumbs
+msgid "Breadcrumbs"
+msgstr "Навигация"
+
+#. forms
+msgid "Check these fields:"
+msgstr "Проверьте поля:"
+
+#. mobile filters
+msgid "Some filters are set"
+msgstr "Есть выбранные фильтры"
+
+#. attendance keyboard
+msgid "Keyboard: P, A, E (or 1, 2, 3) mark the cell, Delete clears it, arrows move."
+msgstr "С клавиатуры: Б, Н, О (или 1, 2, 3) ставят отметку, Delete стирает, стрелки двигают."
+#. attendance mark rest present
+msgid "Mark the rest present"
+msgstr "Отметить остальных: был"
+
+#. attendance mark rest present
+#, python-format
+msgid "Marked present: %(count)d"
+msgid_plural "Marked present: %(count)d"
+msgstr[0] "Отмечено «был»: %(count)d"
+msgstr[1] "Отмечено «был»: %(count)d"
+msgstr[2] "Отмечено «был»: %(count)d"
+
+#. attendance mark rest present
+msgid "There are no remaining cells to mark."
+msgstr "Нет ячеек, которые осталось отметить."
+
+#. payments
+msgid "Debt: %(sum)s"
+msgstr "Долг: %(sum)s"
+
+msgid "Press / to search this list"
+msgstr "Нажмите /, чтобы искать в этом списке"
+
+msgid "Rows %(first)s–%(last)s of %(rows)s"
+msgstr "Записи %(first)s–%(last)s из %(rows)s"
+
+msgid "Close the window? What you entered will not be saved."
+msgstr "Закрыть окно? Введённое не сохранится."
+
+msgid "Reset filters"
+msgstr "Сбросить фильтры"
+
+msgid "Total: %(people)s debtor"
+msgid_plural "Total: %(people)s debtors"
+msgstr[0] "Итого: %(people)s должник"
+msgstr[1] "Итого: %(people)s должника"
+msgstr[2] "Итого: %(people)s должников"
+
+msgid "Skip to content"
+msgstr "Перейти к содержимому"
+
+msgid "Payment received from %(student)s: %(sum)s."
+msgstr "Оплата от %(student)s принята: %(sum)s."
+
+msgid "Still owes %(sum)s."
+msgstr "Осталось долга: %(sum)s."
+
+msgid "No debt now."
+msgstr "Долга больше нет."
+
+msgid "Received this month"
+msgstr "Принято за месяц"
+
+msgid "%(count)d payment"
+msgid_plural "%(count)d payments"
+msgstr[0] "%(count)d оплата"
+msgstr[1] "%(count)d оплаты"
+msgstr[2] "%(count)d оплат"
+
+msgid "Student, phone, group…"
+msgstr "Ученик, телефон, группа…"
+
+msgid "Type a student's name or phone, a group or a section."
+msgstr "Введите имя или телефон ученика, группу или раздел."
+
+msgid "Student, group…"
+msgstr "Ученик, группа…"
+
+msgid "Type a student's name, a group or a section."
+msgstr "Введите имя ученика, группу или раздел."
+
+msgid "Charge every student of the group who has no charge for this month yet?"
+msgstr "Начислить за этот месяц всем ученикам группы, у кого ещё нет начисления?"
+
+msgid "today"
+msgstr "сегодня"

@@ -25,6 +25,11 @@ const icons = [
   "chart-bar",
   "chevron-left",
   "chevron-right",
+  "circle-check", // success message
+  "alert-triangle", // warning message
+  "alert-circle", // error message
+  "info-circle", // info message
+  "inbox", // empty state
   "clipboard-list", // applications (waitlist)
   "compass", // directions
   "dots", // a column's actions menu (attendance sheet)

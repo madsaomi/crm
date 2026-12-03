@@ -20,8 +20,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
 
-from apps.accounts.roles import Role, can_act_as
+from apps.accounts.roles import Role, can_act_as, can_handle_contracts
 
 MIN_TERM_LENGTH = 2
 HITS_PER_PROVIDER = 5
@@ -77,3 +78,25 @@ def search_all(user, term: str) -> list[SearchGroup]:
         if hits:
             groups.append(SearchGroup(provider.label, provider.icon, tuple(hits)))
     return groups
+
+
+def search_texts(user) -> dict[str, str | Promise]:
+    """The quick search's placeholder and hint, naming only what this user can
+    find: no phones for teachers, no contract numbers but for administrators
+    and managers (SPEC §4, the same gates as students and contracts policy)."""
+    if can_handle_contracts(user):
+        return {
+            "search_placeholder": _("Student, phone, group, contract number…"),
+            "search_hint": _(
+                "Type a student's name or phone, a group, a contract number or a section."
+            ),
+        }
+    if can_act_as(user, Role.MANAGER, Role.SUPPORTER):
+        return {
+            "search_placeholder": _("Student, phone, group…"),
+            "search_hint": _("Type a student's name or phone, a group or a section."),
+        }
+    return {
+        "search_placeholder": _("Student, group…"),
+        "search_hint": _("Type a student's name, a group or a section."),
+    }

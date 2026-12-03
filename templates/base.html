@@ -4,8 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=16">
+  {# The page name first, then the CRM: several tabs stay apart («Каримов Айсулу · CRM учебного центра»). #}
+  <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}{% block title_suffix %} · {% translate "Learning Center CRM" %}{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=26">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
@@ -15,9 +16,14 @@
   <script src="{% static 'js/modal.js' %}" defer></script>
   <script src="{% static 'js/nav.js' %}" defer></script>
   <script src="{% static 'js/print.js' %}" defer></script>
+  <script src="{% static 'js/feedback.js' %}" defer></script>
+  <script src="{% static 'js/forms.js' %}" defer></script>
+  <script src="{% static 'js/attendance-keys.js' %}?v=3" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{# The first Tab stop: past the menu straight to the page. #}
+<a href="#main" class="skip-link">{% translate "Skip to content" %}</a>
 {% if user.is_authenticated and nav_sections %}
   {# One menu for the whole CRM: a sidebar from 1024px; below that the same menu opens from «Меню». #}
   <div class="min-h-screen lg:flex" x-data="{ menuOpen: false }">
@@ -70,7 +76,7 @@
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <label for="language-select" class="sr-only">{% translate "Language" %}</label>
-        <select id="language-select" name="language" onchange="this.form.submit()" class="input input-sm">
+        <select id="language-select" name="language" data-autosubmit class="input input-sm">
           {% get_available_languages as LANGUAGES %}
           {% for code, name in LANGUAGES %}
             <option value="{{ code }}" {% if code == LANGUAGE_CODE %}selected{% endif %}>{{ name }}</option>
@@ -80,7 +86,7 @@
     </div>
   </header>
 {% endif %}
-  <main class="mx-auto max-w-7xl px-4 py-6{% if user.is_authenticated and nav_sections %} lg:px-8{% endif %}">
+  <main id="main" tabindex="-1" class="mx-auto max-w-7xl px-4 py-6{% if user.is_authenticated and nav_sections %} lg:px-8{% endif %}">
     {% block content %}{% endblock %}
   </main>
 {% if user.is_authenticated and nav_sections %}
@@ -89,7 +95,8 @@
 {% endif %}
 {% if user.is_authenticated %}
   {# Short forms open here (links marked data-modal; static/js/modal.js, apps/ui/modal.py). #}
-  <dialog id="modal" class="modal print:hidden" aria-labelledby="modal-title">
+  <dialog id="modal" class="modal print:hidden" aria-labelledby="modal-title"
+          data-unsaved-question="{% translate 'Close the window? What you entered will not be saved.' %}">
     <button type="button" class="btn btn-sm btn-icon btn-ghost modal-close" data-modal-close aria-label="{% translate "Close" %}">{% icon "x" %}</button>
     <div id="modal-body"></div>
   </dialog>

@@ -1,0 +1,6 @@
+{% load i18n ui %}
+<nav class="flex items-center gap-1" aria-label="{% translate 'Months' %}">
+  {% if prev_month_url %}<a href="{{ prev_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Previous month' %}">{% icon "chevron-left" %}</a>{% endif %}
+  <span class="px-2 text-sm font-medium tabular-nums">{{ title_detail }}</span>
+  {% if next_month_url %}<a href="{{ next_month_url }}" class="btn btn-sm btn-icon" aria-label="{% translate 'Next month' %}">{% icon "chevron-right" %}</a>{% endif %}
+</nav>

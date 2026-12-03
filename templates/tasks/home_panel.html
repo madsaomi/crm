@@ -18,5 +18,8 @@
         {% endfor %}</tbody>
       </table>
     </div>
-  {% else %}<p class="text-sm text-muted">{% translate "No overdue tasks or tasks due today." %}</p>{% endif %}
+  {% else %}
+    {% translate "No overdue tasks or tasks due today." as empty %}
+    {% include "components/empty_state.html" with text=empty icon="inbox" nested=True only %}
+  {% endif %}
 </section>

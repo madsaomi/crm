@@ -195,10 +195,82 @@
     @apply p-6 sm:p-7;
   }
 
+  /* --- breadcrumbs above a card or a form (components/page_header.html) --- */
+  .crumbs ol {
+    @apply mb-1 flex flex-wrap items-center gap-1 text-sm text-muted;
+  }
+  .crumbs li {
+    @apply flex min-w-0 items-center gap-1;
+  }
+  .crumb-link {
+    @apply max-w-[16rem] truncate hover:text-ink hover:underline;
+  }
+
+  /* --- feedback: messages, empty states, the loading bar (static/js/feedback.js) --- */
+  .message {
+    @apply flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm transition duration-300;
+  }
+  .message-leaving {
+    @apply -translate-y-1 opacity-0;
+  }
+  .message-close {
+    @apply -my-0.5 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded opacity-60 hover:bg-black/5 hover:opacity-100;
+  }
+  /* A list's filters: on a phone they open from «Filters»; from 640px they sit in the row. */
+  .list-filters-more {
+    @apply hidden w-full flex-wrap items-end gap-3 sm:contents;
+  }
+  .list-filters-open {
+    @apply flex;
+  }
+  .filter-dot {
+    @apply ml-1 inline-block size-2 rounded-full bg-accent;
+  }
+  .form-errors {
+    @apply flex items-start gap-2.5 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger;
+  }
+  .field-required {
+    @apply ml-0.5 text-danger;
+  }
+  .empty-state {
+    @apply flex flex-col items-center gap-3 border-dashed px-6 py-10 text-center;
+  }
+  .empty-state-icon {
+    @apply inline-flex size-12 items-center justify-center rounded-full bg-hover text-muted;
+  }
+  /* A thin bar on top while a page or an htmx answer is on its way. */
+  html.is-loading body::before {
+    content: "";
+    @apply fixed inset-x-0 top-0 z-50 h-0.5 bg-accent print:hidden;
+    transform-origin: left;
+    animation: page-progress 1.6s ease-out infinite;
+  }
+  @keyframes page-progress {
+    0% {
+      transform: scaleX(0);
+      opacity: 1;
+    }
+    70% {
+      transform: scaleX(0.85);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html.is-loading body::before {
+      animation: none;
+      @apply opacity-60;
+    }
+  }
+
   /* A key number on the home page (apps.ui.home): label, big value, note. */
   /* As many tiles in a row as fit (all five on a laptop), never one left alone. */
+  /* Two tiles side by side even on a phone (375px), more as the page widens. */
   .stat-grid {
-    @apply grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3;
+    @apply grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3;
   }
   .stat-tile {
     @apply flex flex-col gap-1 transition hover:border-accent;
@@ -223,6 +295,13 @@
   /* The button at the top of the menu that opens the search dialog. */
   .search-trigger {
     @apply flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-canvas px-3 text-sm text-muted hover:border-line-strong hover:text-ink;
+  }
+  /* «Skip to content» (base.html): hidden until the keyboard reaches it. */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent focus:shadow-lg;
+  }
+  main:focus {
+    @apply outline-none;
   }
   .kbd {
     @apply rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px] text-muted;
@@ -483,6 +562,10 @@
   .sheet-compact thead th {
     @apply whitespace-normal;
   }
+  /* A list's rows light up under the pointer, so the eye keeps the row across wide tables. */
+  .sheet-rows tbody tr:hover > td {
+    @apply bg-hover;
+  }
   /* Only a framed sheet scrolls on its own, so only there the header row sticks. */
   .sheet-frame .sheet thead th {
     @apply sticky top-0 z-10;
@@ -593,7 +676,7 @@
     @apply py-0.5;
   }
   .att-sheet tbody th:first-child {
-    @apply min-w-48 pr-6;
+    @apply min-w-28 sm:min-w-48 pr-6;
   }
   /* A cell that can be marked but is not yet: a faint dot shows it is a button. */
   .att-sheet .mark-trigger .mark:empty::before {
@@ -625,6 +708,15 @@
   }
   .att-col-note {
     @apply mt-0.5 block text-[0.625rem] font-normal leading-tight whitespace-normal text-muted;
+  }
+  /* Today's lesson: tinted, its date in the accent, «сегодня» under it;
+     static/js/attendance-keys.js scrolls the sheet to it. */
+  .att-col-today {
+    @apply bg-accent-soft;
+  }
+  .att-col-today .att-col-date,
+  .att-today-note {
+    @apply text-accent;
   }
   .att-col-off .att-col-date {
     @apply text-muted line-through;
@@ -730,7 +822,7 @@
 
   /* --- print -------------------------------------------------------------- */
   @media print {
-    .print-landscape {
+    html:has(.print-landscape) {
       page: landscape;
     }
     .app-sidebar,
@@ -780,6 +872,44 @@
       z-index: auto !important;
       box-shadow: none !important;
     }
+    /* Fit a wide attendance month inside the printable area on every page. */
+    #attendance-sheet .sheet-frame {
+      width: 100%;
+    }
+    #attendance-sheet .att-sheet {
+      table-layout: fixed;
+      width: 100%;
+    }
+    .att-sheet thead th:first-child {
+      width: 10rem;
+    }
+    .att-sheet tbody th:first-child {
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+      padding-inline: 0.25rem;
+    }
+    .att-sheet .att-num {
+      width: auto;
+      margin-right: 0.25rem;
+    }
+    .att-sheet .att-col,
+    .att-sheet .mark-trigger {
+      width: auto;
+      min-width: 0;
+    }
+    .att-sheet td,
+    .att-sheet .att-col {
+      padding-inline: 0 !important;
+    }
+    .att-sheet .att-col-date,
+    .att-sheet .att-col-note {
+      font-size: 7pt;
+      overflow-wrap: anywhere;
+    }
+    .att-sheet .mark {
+      width: auto;
+      padding-inline: 1px;
+    }
     #schedule-grid {
       table-layout: fixed;
       width: 100%;
@@ -790,6 +920,27 @@
       min-width: 0 !important;
       padding: 0.25rem !important;
       white-space: normal !important;
+    }
+    #schedule-grid .grid-block {
+      display: block;
+      height: auto;
+      padding: 2px;
+      font-size: 8pt;
+      line-height: 1.2;
+    }
+    #schedule-grid td.schedule-cell {
+      padding-inline: 1px !important;
+    }
+    #schedule-grid .schedule-band {
+      break-after: avoid;
+    }
+    #schedule-grid .grid-block-name,
+    #schedule-grid .schedule-col .truncate,
+    #schedule-grid .schedule-room .truncate {
+      display: block;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      overflow: visible;
     }
     .grid-block,
     .mark,

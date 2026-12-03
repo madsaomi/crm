@@ -23,6 +23,7 @@ from apps.ui.views import (
     SectionAccessMixin,
     WriteCreateView,
     WriteUpdateView,
+    list_total,
 )
 
 from . import services
@@ -76,9 +77,9 @@ class ExpenseListView(ExpenseSection, ExcelExportMixin, ArchivableListView):
             value=lambda expense: expense.get_method_display(),
             sort="method",
         ),
-        Column(label=_("Entered by"), value="paid_by", sort="paid_by__last_name"),
+        Column(label=_("Entered by"), value="paid_by", sort="paid_by__last_name", nowrap=True),
         Column(label=_("Description"), value="description"),
-        Column(label=_("Amount"), value="amount_display", sort="amount"),
+        Column(label=_("Amount"), value="amount_display", sort="amount", numeric=True),
     )
     filters = (
         ListFilter(
@@ -118,9 +119,14 @@ class ExpenseListView(ExpenseSection, ExcelExportMixin, ArchivableListView):
         context = super().get_context_data(**kwargs)
         context.update(
             expense_month=self.month.isoformat()[:7],
-            list_footer="expenses/list_footer.html",
-            expense_total=format_sum(
-                self.object_list.aggregate(total=Sum("amount", default=0))["total"]
+            list_footer="ui/total_footer.html",
+            list_total=list_total(
+                context["headers"],
+                _("Amount"),
+                label=_("Total for the selected filters"),
+                value=format_sum(
+                    self.object_list.aggregate(total=Sum("amount", default=0))["total"]
+                ),
             ),
         )
         return context
@@ -176,6 +182,7 @@ def _display_totals(totals):
         "spent": format_sum(totals.spent),
         "profit": format_sum(totals.profit),
         "negative": totals.profit < 0,
+        "empty": not (totals.received or totals.spent),
     }
 
 
@@ -198,6 +205,7 @@ class ProfitReportView(ReadRequiredMixin, ScreenMixin, TemplateView):
         raw_branch = self.request.GET.get("branch", "")
         branch = raw_branch if raw_branch in dict(branches) else ""
         rows, totals = profit_report(year, int(branch) if branch else None)
+        displayed_totals = _display_totals(totals)
         context.update(
             page_title=_("Profit"),
             year=year,
@@ -205,6 +213,9 @@ class ProfitReportView(ReadRequiredMixin, ScreenMixin, TemplateView):
             last_year=LAST_YEAR,
             branches=branches,
             branch=branch,
+            # «Reset» back to this year and the whole center, as on the lists.
+            is_filtered=bool(branch) or year != timezone.localdate().year,
+            reset_url=self.request.path,
             rows=[
                 {
                     "month": row.month,
@@ -216,6 +227,17 @@ class ProfitReportView(ReadRequiredMixin, ScreenMixin, TemplateView):
                 }
                 for row in rows
             ],
-            totals=_display_totals(totals),
+            totals=displayed_totals,
+            annual_stats=(
+                {
+                    "label": _("Received (whole center)"),
+                    "value": {"value": displayed_totals["received"]},
+                },
+                {"label": _("Expenses"), "value": {"value": displayed_totals["spent"]}},
+                {
+                    "label": _("Profit"),
+                    "value": {"value": displayed_totals["profit"], "alert": totals.profit < 0},
+                },
+            ),
         )
         return context

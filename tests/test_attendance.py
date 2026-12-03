@@ -37,6 +37,7 @@ URLS = {
     "sheet": "attendance:group_attendance",
     "open_month": "attendance:group_attendance_open_month",
     "mark": "attendance:group_attendance_mark",
+    "mark_rest_present": "attendance:lesson_mark_rest_present",
     "cancel": "attendance:lesson_cancel",
     "reschedule": "attendance:lesson_reschedule",
     "replan": "attendance:lesson_replan",
@@ -398,6 +399,7 @@ ROLES = ("admin", "manager", "supporter", "teacher", "other_teacher", "anon")
 MATRIX = {
     "sheet": (200, 200, 200, 200, 404, 302),
     "mark": (200, 200, 403, 200, 404, 302),
+    "mark_rest_present": (302, 302, 403, 302, 403, 302),
     "open_month": (302, 302, 403, 403, 404, 302),
     "cancel": (302, 302, 403, 403, 404, 302),
     "reschedule_get": (200, 200, 403, 403, 404, 302),
@@ -412,6 +414,8 @@ def _request(client, world, september, action):
         return client.get(sheet(group))
     if action == "mark":
         return post_mark(client, group, lesson, world["enrollment"], "present")
+    if action == "mark_rest_present":
+        return client.post(url(action, lesson.pk))
     if action == "open_month":
         return client.post(url("open_month", group.pk), {"billing_month": "2026-10"})
     if action == "cancel":
@@ -437,6 +441,10 @@ def test_role_matrix(client, world, september, role, action):
         client.force_login(world[role])
     response = _request(client, world, september, action)
     assert response.status_code == MATRIX[action][ROLES.index(role)]
+    if action == "mark_rest_present":
+        assert Attendance.objects.filter(lesson=september[0]).exists() == (
+            role in {"admin", "manager", "teacher"}
+        )
     if role == "anon":
         assert reverse("login") in response["Location"]
 
@@ -454,11 +462,13 @@ def test_archived_group_sheet_is_read_only(client, world, september):
     assert "mark-trigger" not in html
     assert url("open_month", world["group"].pk) not in html
     assert url("cancel", september[1].pk) not in html
+    assert url("mark_rest_present", september[1].pk) not in html
     assert "mark-present" in html
     assert (
         post_mark(client, world["group"], september[1], world["enrollment"], "present").status_code
         == 403
     )
+    assert client.post(url("mark_rest_present", september[1].pk)).status_code == 403
 
 
 # --- endpoints (S6-API-03, S6-API-04, S6-API-07, S6-API-15) ----------------------------
@@ -469,10 +479,116 @@ def test_post_only_routes_refuse_get(client, world, september):
     for name, pk in (
         ("open_month", world["group"].pk),
         ("mark", world["group"].pk),
+        ("mark_rest_present", september[0].pk),
         ("cancel", september[0].pk),
         ("replan", september[0].pk),
     ):
         assert client.get(url(name, pk)).status_code == 405, name
+
+
+def _add_attendance_enrollment(world, name, *, start=SEPTEMBER[0]):
+    return enroll(
+        Student.objects.create(last_name=name, first_name="Али"),
+        world["group"],
+        contract_number=f"LS5-{name}",
+        start_date=start,
+        by=world["manager"],
+    )
+
+
+def test_mark_rest_present_fills_only_markable_empty_cells(client, world, september, monkeypatch):
+    group, lesson = world["group"], september[0]
+    manager, teacher = world["manager"], world["teacher"]
+    services.reschedule_lesson(lesson, rescheduled_to_date=D(2026, 9, 3), by=manager)
+    ended = world["enrollment"]
+    leave(ended, end_date=D(2026, 9, 2), left_reason="moved", by=manager)
+    _add_attendance_enrollment(world, "Late", start=D(2026, 9, 4))
+    archived = _add_attendance_enrollment(world, "Archived")
+    archived.archive(by=manager)
+    already_marked = {
+        status: services.set_attendance(
+            lesson, _add_attendance_enrollment(world, status.value), status=status, by=manager
+        )
+        for status in AttendanceStatus
+    }
+    starts_on_lesson = _add_attendance_enrollment(world, "First", start=D(2026, 9, 3))
+    ends_on_lesson = _add_attendance_enrollment(world, "Last")
+    leave(ends_on_lesson, end_date=D(2026, 9, 3), left_reason="moved", by=manager)
+    notifications = []
+    monkeypatch.setattr(
+        services, "attendance_changed", lambda group_id, *, by: notifications.append((group_id, by))
+    )
+    action = url("mark_rest_present", lesson.pk)
+    client.force_login(teacher)
+    response = client.get(sheet(group))
+    assert f'<form method="post" action="{action}">' in response.content.decode()
+    assert "Отметить остальных: был" in response.content.decode()
+
+    next_url = f"{sheet(group)}&source=lesson-menu"
+    response = client.post(action, {"next": next_url}, follow=True)
+    assert response.redirect_chain == [(next_url, 302)]
+    assert [(message.level_tag, str(message)) for message in response.context["messages"]] == [
+        ("success", "Отмечено «был»: 2")
+    ]
+    assert "Отмечено «был»: 2" in response.content.decode()
+    expected = {mark.enrollment_id: status for status, mark in already_marked.items()}
+    for enrollment in (starts_on_lesson, ends_on_lesson):
+        expected[enrollment.pk] = AttendanceStatus.PRESENT
+    marks = dict(Attendance.objects.filter(lesson=lesson).values_list("enrollment_id", "status"))
+    assert marks == expected
+    for enrollment in (starts_on_lesson, ends_on_lesson):
+        mark = Attendance.objects.get(lesson=lesson, enrollment=enrollment)
+        history = mark.history.get()
+        assert history.history_type == "+"
+        assert history.status == AttendanceStatus.PRESENT
+        assert history.history_user == teacher
+    assert all(mark.history.count() == 1 for mark in already_marked.values())
+    assert action not in response.content.decode()
+
+    response = client.post(action, {"next": "https://example.com/"}, follow=True)
+    assert response.redirect_chain == [(sheet(group), 302)]
+    assert [(message.level_tag, str(message)) for message in response.context["messages"]] == [
+        ("info", "Нет ячеек, которые осталось отметить.")
+    ]
+    assert "Нет ячеек, которые осталось отметить." in response.content.decode()
+    assert Attendance.history.filter(lesson=lesson).count() == len(expected)
+    assert notifications == [(group.pk, teacher)]
+
+
+def test_mark_rest_present_hidden_from_support_and_on_cancelled_lessons(client, world, september):
+    group, lesson = world["group"], september[0]
+    action = url("mark_rest_present", lesson.pk)
+    client.force_login(world["supporter"])
+    assert action not in client.get(sheet(group)).content.decode()
+    services.cancel_lesson(lesson, by=world["manager"])
+    client.force_login(world["manager"])
+    response = client.get(sheet(group))
+    assert action not in response.content.decode()
+    assert url("mark_rest_present", september[1].pk) in response.content.decode()
+
+    response = client.post(action, follow=True, headers={"Accept-Language": "en"})
+    assert response.redirect_chain == [(sheet(group), 302)]
+    assert [(message.level_tag, str(message)) for message in response.context["messages"]] == [
+        ("error", "Cannot mark attendance for a cancelled lesson.")
+    ]
+    assert not Attendance.history.filter(lesson=lesson).exists()
+
+
+def test_mark_rest_present_rolls_back_marks_and_history_on_failure(world, september, monkeypatch):
+    lesson = september[0]
+    failing = _add_attendance_enrollment(world, "Failing")
+    save_as = Attendance.save_as
+
+    def fail_on_second_mark(mark, by):
+        if mark.enrollment_id == failing.pk:
+            raise ValidationError("Cannot save the second mark.")
+        save_as(mark, by)
+
+    monkeypatch.setattr(Attendance, "save_as", fail_on_second_mark)
+    with pytest.raises(ValidationError, match="Cannot save the second mark"):
+        services.mark_rest_present(lesson, by=world["manager"])
+    assert not Attendance.objects.filter(lesson=lesson).exists()
+    assert not Attendance.history.filter(lesson=lesson).exists()
 
 
 def test_mark_endpoint_set_clear_and_plain_post(client, world, september):
@@ -1199,3 +1315,27 @@ def test_teachers_cancelled_lesson_that_day_does_not_block(world):
         by=world["manager"],
     ).lesson
     assert moved.status == LessonStatus.RESCHEDULED
+
+
+@pytest.mark.parametrize(("role", "action_count"), [("manager", 1), ("teacher", 0)])
+def test_unopened_sheet_shows_one_action_for_roles_that_can_open_it(
+    client, world, role, action_count
+):
+    from apps.attendance.links import open_month_url
+
+    group = world["group"]
+    client.force_login(world[role])
+    html = client.get(sheet(group)).content.decode()
+    assert 'class="card empty-state"' in html
+    assert html.count(f'action="{open_month_url(group.pk)}"') == action_count
+
+
+def test_sheet_marks_todays_lesson(client, world, september, monkeypatch):
+    from apps.attendance import views as attendance_views
+
+    today = september[3].effective_date
+    monkeypatch.setattr(attendance_views.timezone, "localdate", lambda value=None: today)
+    client.force_login(world["teacher"])
+    html = client.get(sheet(world["group"])).content.decode()
+    assert html.count('aria-current="date"') == 1
+    assert "att-col-today" in html and ">сегодня<" in html

@@ -31,7 +31,9 @@ are recomputed from a stable set.
   concurrent backdated leave can only leave a mark outside the student's
   dates, which the sheet shows greyed with «Clear» (Q-11);
 * ``set_attendance``: enrollment, group (not archived), lesson (not
-  cancelled), the mark itself.
+  cancelled), the mark itself;
+* ``mark_rest_present``: the group's enrollments by pk, group, lesson,
+  then existing marks by pk.
 
 Refusals are ``ValidationError`` keyed by the model field they are about
 (``group``, ``lesson``, ``enrollment``, ``status``, ``rescheduled_to_date``),
@@ -337,12 +339,39 @@ def set_attendance(
             return mark
         else:
             mark.status = status
-        mark.full_clean()
-        mark.save_as(by)
+        _save_mark(mark, by=by)
         attendance_changed(locked_lesson.group_id, by=by)
         if was_missed or status in missed:
             absence_changed.send(sender=Attendance, student_id=student_id, by=by)
     return mark
+
+
+@transaction.atomic
+def mark_rest_present(lesson: Lesson, *, by: Actor) -> int:
+    """Mark the empty cells of one lesson and return the number created."""
+    enrollments = list(
+        Enrollment.all_objects.select_for_update().filter(group_id=lesson.group_id).order_by("pk")
+    )
+    locked_lesson = _lock_markable_lesson(lesson.group_id, lesson.pk)
+    marked_ids = set(
+        Attendance.objects.select_for_update()
+        .filter(lesson=locked_lesson)
+        .order_by("pk")
+        .values_list("enrollment_id", flat=True)
+    )
+    count = 0
+    day = locked_lesson.effective_date
+    for enrollment in enrollments:
+        if enrollment.pk in marked_ids or not enrollment_covers(enrollment, day):
+            continue
+        mark = Attendance(
+            lesson=locked_lesson, enrollment=enrollment, status=AttendanceStatus.PRESENT
+        )
+        _save_mark(mark, by=by)
+        count += 1
+    if count:
+        attendance_changed(locked_lesson.group_id, by=by)
+    return count
 
 
 @transaction.atomic
@@ -388,13 +417,22 @@ def restore_lesson(lesson: Lesson, *, by: Actor) -> bool:
 
 def _lock_mark_context(enrollment_pk: int, lesson_pk: int) -> tuple[Enrollment, Lesson]:
     enrollment = Enrollment.all_objects.select_for_update().get(pk=enrollment_pk)
-    _lock_open_group(enrollment.group_id)
+    return enrollment, _lock_markable_lesson(enrollment.group_id, lesson_pk)
+
+
+def _lock_markable_lesson(group_pk: int, lesson_pk: int) -> Lesson:
+    _lock_open_group(group_pk)
     lesson = Lesson.all_objects.select_for_update().get(pk=lesson_pk)
-    if lesson.group_id != enrollment.group_id:
+    if lesson.group_id != group_pk:
         raise ValidationError({"enrollment": _("The enrollment belongs to another group.")})
-    if lesson.is_archived or lesson.status == LessonStatus.CANCELLED:
+    if not lesson.accepts_attendance:
         raise ValidationError({"lesson": _("Cannot mark attendance for a cancelled lesson.")})
-    return enrollment, lesson
+    return lesson
+
+
+def _save_mark(mark: Attendance, *, by: Actor) -> None:
+    mark.full_clean()
+    mark.save_as(by)
 
 
 def _require_coverage(enrollment: Enrollment, lesson: Lesson) -> None:

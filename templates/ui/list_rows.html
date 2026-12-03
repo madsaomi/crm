@@ -3,16 +3,16 @@
 <div id="live-list" {% include "ui/live_attrs.html" with fragment="live-list" topic=realtime_list_topic %}>
 {% include "ui/live_notice.html" %}
 {% endif %}
-{% if rows %}
-{% if bulk_actions %}
+{% if rows or list_footer %}
+{% if bulk_actions and rows %}
 <div x-data="{ selected: [] }">
   {% include "ui/bulk_actions.html" %}
 {% endif %}
-<div class="card sheet-frame">
-  <table class="sheet">
+<div class="card sheet-frame{% if not rows %} mb-4{% endif %}">
+  <table class="sheet sheet-rows">
     <thead>
       <tr>
-        {% if bulk_actions %}
+        {% if bulk_actions and rows %}
           <th scope="col" class="w-px print:hidden">
             <input type="checkbox" aria-label="{% translate 'Select all rows on this page' %}"
                    :checked="selected.length === {{ rows|length|unlocalize }}"
@@ -22,12 +22,12 @@
         {% endif %}
         {% if headers %}
         {% for header in headers %}
-          <th scope="col"{% if header.direction %} aria-sort="{{ header.direction }}"{% endif %}>
+          <th scope="col"{% if header.numeric %} class="sheet-num"{% endif %}{% if header.direction %} aria-sort="{{ header.direction }}"{% endif %}>
             {% if header.url %}<a href="{{ header.url }}" class="sort-link">{{ header.label }}<span class="sort-mark" aria-hidden="true">{% if header.direction == "ascending" %}↑{% elif header.direction == "descending" %}↓{% else %}↕{% endif %}</span></a>{% else %}{{ header.label }}{% endif %}
           </th>
         {% endfor %}
         {% else %}
-          {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+          {% for column in columns %}<th scope="col"{% if column.numeric %} class="sheet-num"{% endif %}>{{ column.label }}</th>{% endfor %}
         {% endif %}
         {% if has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
       </tr>
@@ -43,7 +43,10 @@
           {% endfor %}
           {% if has_actions %}
             <td class="w-px whitespace-nowrap print:hidden">
-              {% if row.actions %}
+              {% if row.actions|length == 1 and row.actions.0.0.method == "get" %}
+                {# A lone link (e.g. «Receive payment») is a button: no menu to open first. #}
+                {% include "components/row_actions.html" with actions=row.actions record=row.object %}
+              {% elif row.actions %}
                 {% include "components/row_actions.html" with actions=row.actions record=row.object menu=True row_id=row.object.pk|unlocalize %}
               {% endif %}
             </td>
@@ -54,11 +57,11 @@
     {% if list_footer %}{% include list_footer %}{% endif %}
   </table>
 </div>
-{% if bulk_actions %}</div>{% endif %}
+{% if bulk_actions and rows %}</div>{% endif %}
 
 {% if is_paginated %}
 <nav class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm print:hidden" aria-label="{% translate 'Pages' %}">
-  <span class="text-muted">{% blocktranslate with number=page_obj.number total=paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+  <span class="text-muted">{% blocktranslate with first=page_obj.start_index last=page_obj.end_index rows=paginator.count %}Rows {{ first }}–{{ last }} of {{ rows }}{% endblocktranslate %} · {% blocktranslate with number=page_obj.number total=paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
   <div class="flex gap-2">
     {% if page_obj.has_previous %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
     {% if page_obj.has_next %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}
@@ -66,10 +69,17 @@
 </nav>
 {% endif %}
 
-{% elif is_filtered %}
-  {% translate "Nothing matches these filters." as nothing_found %}
-  {% include "components/empty_state.html" with text=nothing_found %}
-{% else %}
-  {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
+{% endif %}
+{% if not rows %}
+  {% if is_filtered %}
+    {% if search %}
+      {% blocktranslate with term=search asvar nothing_found %}Nothing found for «{{ term }}».{% endblocktranslate %}
+    {% else %}
+      {% translate "Nothing matches these filters." as nothing_found %}
+    {% endif %}
+    {% include "components/empty_state.html" with text=nothing_found icon="search" reset_url=list_url %}
+  {% else %}
+    {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
+  {% endif %}
 {% endif %}
 {% if realtime_list_topic %}</div>{% endif %}

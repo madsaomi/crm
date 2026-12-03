@@ -12,7 +12,7 @@
       {% icon "search" "size-5 text-muted" %}
       <input x-ref="input" type="search" name="q" autocomplete="off" spellcheck="false"
              class="h-12 w-full bg-transparent text-base outline-none"
-             placeholder="{% translate 'Student, phone, group, contract number…' %}"
+             placeholder="{{ search_placeholder }}"
              role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list"
              hx-get="{% url 'quick_search' %}" hx-trigger="input changed delay:200ms, search"
              hx-target="#search-results" hx-swap="innerHTML">
@@ -20,7 +20,7 @@
     </div>
     <div id="search-results" x-ref="results" role="listbox" aria-label="{% translate 'Results' %}"
          class="max-h-[60vh] overflow-y-auto p-2" @htmx:after-swap="reset()">
-      <p class="search-hint">{% translate "Type a student's name or phone, a group, a contract number or a section." %}</p>
+      <p class="search-hint">{{ search_hint }}</p>
     </div>
   </div>
 </div>

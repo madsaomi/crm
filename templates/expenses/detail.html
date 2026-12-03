@@ -1,14 +1,19 @@
 {% extends "ui/detail.html" %}
 {% load i18n %}
+{# Expense card: the facts in one strip (.facts, as on the group and contract cards), the description under it. #}
 {% block card_main %}
-<section class="card card-padded space-y-4">
-  <h2 class="text-lg font-semibold">{% translate "Expense details" %}</h2>
-  <dl class="grid gap-3 text-sm">
-    <div><dt class="text-muted">{% translate "Category" %}</dt><dd>{{ object.get_category_display }}</dd></div>
-    <div><dt class="text-muted">{% translate "Branch" %}</dt><dd>{% if object.branch %}{{ object.branch }}{% else %}{% translate "Whole center" %}{% endif %}</dd></div>
-    <div><dt class="text-muted">{% translate "Payment method" %}</dt><dd>{{ object.get_method_display }}</dd></div>
-    <div><dt class="text-muted">{% translate "Entered by" %}</dt><dd>{{ object.paid_by }}</dd></div>
-    {% if object.description %}<div><dt class="text-muted">{% translate "Description" %}</dt><dd>{{ object.description }}</dd></div>{% endif %}
+<section class="card card-padded" aria-labelledby="expense-facts-title">
+  <h2 id="expense-facts-title" class="mb-4 text-lg font-semibold">{% translate "Expense details" %}</h2>
+  <dl class="facts">
+    <div class="fact"><dt>{% translate "Category" %}</dt><dd>{{ object.get_category_display }}</dd></div>
+    <div class="fact"><dt>{% translate "Branch" %}</dt><dd>{% if object.branch %}{{ object.branch }}{% else %}{% translate "Whole center" %}{% endif %}</dd></div>
+    <div class="fact"><dt>{% translate "Payment method" %}</dt><dd>{{ object.get_method_display }}</dd></div>
+    <div class="fact"><dt>{% translate "Entered by" %}</dt><dd>{{ object.paid_by }}</dd></div>
   </dl>
+  {% if object.description %}
+    <dl class="facts-more">
+      <div class="basis-full min-w-0"><dt>{% translate "Description" %}:</dt><dd class="min-w-0 whitespace-pre-line">{{ object.description }}</dd></div>
+    </dl>
+  {% endif %}
 </section>
 {% endblock %}

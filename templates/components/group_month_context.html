@@ -1,0 +1,6 @@
+{% load i18n %}
+<p class="text-sm text-muted">
+  <a href="{{ back_url }}" class="link">{{ group }}</a>
+  {% if show_teacher and group.teacher %} · {{ group.teacher }}{% endif %}
+  {% if heading_archived %}<span class="ml-1 badge">{% translate "Archived" %}</span>{% endif %}
+</p>

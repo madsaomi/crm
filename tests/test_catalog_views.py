@@ -51,6 +51,33 @@ def test_every_role_can_read_lists(client, make_user, url_name):
         assert client.get(reverse(url_name)).status_code == 200
 
 
+@pytest.mark.parametrize(
+    ("screen", "model", "numeric_value"),
+    [
+        ("room", Room, 24),
+        ("level", Level, 7),
+        ("direction", Direction, None),
+        ("branch", Branch, None),
+        ("textbook", Textbook, None),
+    ],
+)
+def test_reference_list_keeps_names_together_and_aligns_numbers(
+    admin_client, branch, screen, model, numeric_value
+):
+    fields = {}
+    if model is Room:
+        fields = {"branch": branch, "capacity": numeric_value}
+    if model is Level:
+        fields = {"direction": Direction.objects.create(name="English"), "order": numeric_value}
+    model.objects.create(name="Design test record", **fields)
+
+    html = admin_client.get(reverse(f"catalog:{screen}_list")).content.decode()
+    assert '<td class="whitespace-nowrap">Design test record</td>' in html
+    if numeric_value is not None:
+        assert '<th scope="col" class="sheet-num"' in html
+        assert f'<td class="sheet-num whitespace-nowrap">{numeric_value}</td>' in html
+
+
 def test_teacher_sees_no_write_controls(teacher_client, branch):
     content = teacher_client.get(reverse("catalog:branch_list")).content.decode()
 

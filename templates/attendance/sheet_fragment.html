@@ -8,12 +8,13 @@
     <table class="sheet sheet-sticky-col att-sheet">
       <thead>
         <tr>
-          <th scope="col" class="min-w-36 sm:min-w-48"><span class="att-num">№</span>{% translate "Student" %}</th>
+          <th scope="col" class="min-w-28 sm:min-w-48"><span class="att-num">№</span>{% translate "Student" %}</th>
           {% for column in columns %}
             {% with lesson=column.lesson %}
-              <th scope="col" class="att-col{% if lesson.status == "cancelled" %} att-col-off{% endif %}" title="{{ lesson.effective_date|date:'D, d.m' }}">
+              <th scope="col" class="att-col{% if lesson.status == "cancelled" %} att-col-off{% endif %}{% if lesson.effective_date == today %} att-col-today{% endif %}" title="{{ lesson.effective_date|date:'D, d.m' }}"{% if lesson.effective_date == today %} aria-current="date"{% endif %}>
                 <span class="att-col-num">{{ forloop.counter }}</span>
                 <span class="att-col-date">{{ lesson.effective_date|date:"d.m" }}</span>
+                {% if lesson.effective_date == today %}<span class="att-col-note att-today-note">{% translate "today" %}</span>{% endif %}
                 {% if lesson.status == "cancelled" %}
                   <span class="att-col-note text-danger">{% translate "Cancelled" %}</span>
                 {% elif lesson.status == "rescheduled" %}
@@ -52,9 +53,9 @@
             <th scope="row" class="font-medium sm:whitespace-nowrap">
               <span class="att-num">{{ forloop.counter }}</span>
               {% if row.student_url %}
-                <a href="{{ row.student_url }}" class="link">{{ row.student }}</a>
+                <a href="{{ row.student_url }}" class="link" title="{{ row.student }}"><span class="max-sm:hidden">{{ row.student }}</span><span class="sm:hidden">{{ row.student.last_name }} {{ row.student.first_name|slice:":1" }}.</span></a>
               {% else %}
-                {{ row.student }}
+                <span class="max-sm:hidden">{{ row.student }}</span><span class="sm:hidden" title="{{ row.student }}">{{ row.student.last_name }} {{ row.student.first_name|slice:":1" }}.</span>
               {% endif %}
               {% if not row.enrollment.is_active %}
                 <span class="ml-1 badge">{{ row.enrollment.get_status_display }}</span>
@@ -73,22 +74,13 @@
     <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="present" %} {% translate "Present" %}</span>
     <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="absent" %} {% translate "Absent" %}</span>
     <span class="inline-flex items-center gap-1">{% include "attendance/_mark.html" with status="excused" %} {% translate "Excused" %}</span>
-    {% if can_mark %}<span>{% translate "Click a cell to mark it." %}</span>{% endif %}
+    {% if can_mark %}<span>{% translate "Click a cell to mark it." %}</span><span class="max-sm:hidden">{% translate "Keyboard: P, A, E (or 1, 2, 3) mark the cell, Delete clears it, arrows move." %}</span>{% endif %}
   </p>
 {% elif not lessons %}
-  <div class="card card-padded">
-    <p class="text-sm text-muted">{% translate "No lessons have been opened for this month yet." %}</p>
-    {% if can_manage %}
-      <form method="post" action="{{ open_month_url }}" class="mt-3 print:hidden">
-        {% csrf_token %}
-        <input type="hidden" name="billing_month" value="{{ month|date:'Y-m' }}">
-        <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>
-      </form>
-    {% endif %}
-  </div>
+  {% translate "No lessons have been opened for this month yet." as empty %}
+  {% include "components/empty_state.html" with text=empty icon="calendar-event" only %}
 {% else %}
-  <div class="card card-padded">
-    <p class="text-sm text-muted">{% translate "There are no enrolled students in this group yet." %}</p>
-  </div>
+  {% translate "There are no enrolled students in this group yet." as empty %}
+  {% include "components/empty_state.html" with text=empty icon="users" only %}
 {% endif %}
 </div>

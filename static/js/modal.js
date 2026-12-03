@@ -6,7 +6,8 @@
 //
 // A click with Ctrl / Cmd / Shift / the middle button still opens a new tab;
 // without JavaScript the link is an ordinary link. Esc, the backdrop, the
-// cross and any `data-modal-close` button close the dialog; focus returns to
+// cross and any `data-modal-close` button close the dialog (Esc and the
+// backdrop ask first when a form in it was changed); focus returns to
 // the link that opened it. If the page cannot be loaded into the dialog
 // (an error, no access), the browser simply opens it.
 (() => {
@@ -43,6 +44,14 @@
     if (box?.open) box.close();
   }
 
+  // Esc or a click beside the window may be a slip: with a form filled in,
+  // ask first (forms.js marks a changed form data-dirty). The cross and
+  // «Cancel» close at once.
+  function mayDiscard() {
+    if (!body().querySelector("form[data-dirty]")) return true;
+    return window.confirm(dialog().dataset.unsavedQuestion);
+  }
+
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-modal]");
     if (link) {
@@ -56,12 +65,15 @@
       return;
     }
     // A click on the backdrop lands on the <dialog> itself.
-    if (event.target === dialog()) close();
+    if (event.target === dialog() && mayDiscard()) close();
   });
 
   document.addEventListener("DOMContentLoaded", () => {
     const box = dialog();
     if (!box) return;
+    box.addEventListener("cancel", (event) => {
+      if (!mayDiscard()) event.preventDefault();
+    });
     box.addEventListener("close", () => {
       body().replaceChildren();
       // A live refresh may have replaced the link meanwhile: find its twin.

@@ -1,10 +1,9 @@
 """Attendance screens: a group's sheet (students × lessons of a month),
-opening a month, marking a cell, and cancelling / moving / replanning a lesson.
+opening a month, marking attendance, and cancelling / moving / replanning a lesson.
 
 Every screen shares ``AttendanceSection``: any staff role may open it, and
-``visible_groups`` is its ``scope_queryset``, so another teacher's group (or
-its lesson) is a 404 on every screen, before any other check. Then the
-action's own rule decides (``policy``): a 403 for who may read but not do it.
+``visible_groups`` is its ``scope_queryset``. The bulk marking POST returns a
+403 for anyone outside the marking policy, including another teacher.
 An archived group's sheet opens read-only. Changes go through ``services``.
 """
 
@@ -23,6 +22,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
@@ -66,6 +66,11 @@ def _is_htmx(request: HttpRequest) -> bool:
     return request.headers.get("HX-Request") == "true"
 
 
+def _lesson_back_url(request: HttpRequest, lesson: Lesson) -> str:
+    next_url = safe_next_url(request, request.POST.get("next") or request.GET.get("next"))
+    return next_url or lesson_sheet_url(lesson)
+
+
 class AttendanceSection(SectionAccessMixin, ScreenMixin):
     """Shared by every attendance screen: who opens them and which groups they reach."""
 
@@ -94,10 +99,20 @@ class AttendanceScreen(AttendanceSection, ReadRequiredMixin):
 # --- the sheet ----------------------------------------------------------------
 
 
-def _lesson_actions(lesson: Lesson) -> list[dict[str, Any]]:
-    """The column menu of ``lesson``: only what ``LESSON_TRANSITIONS`` allows."""
-    allowed = lesson.allowed_statuses
+def _lesson_actions(
+    lesson: Lesson, *, can_manage: bool, has_empty_cells: bool
+) -> list[dict[str, Any]]:
+    """The column menu for the user's available actions."""
     actions = []
+    if has_empty_cells:
+        actions.append(
+            {
+                "label": _("Mark the rest present"),
+                "url": reverse("attendance:lesson_mark_rest_present", args=[lesson.pk]),
+                "method": "post",
+            }
+        )
+    allowed = lesson.allowed_statuses if can_manage else frozenset()
     if LessonStatus.RESCHEDULED in allowed:
         actions.append(
             {
@@ -137,9 +152,7 @@ def cell_context(
 ) -> dict[str, Any]:
     """What ``_cell.html`` needs for one cell of the sheet."""
     # ASSUMPTION(Q-07): outside the enrollment's dates a cell is off (grey, inactive).
-    off = lesson.status == LessonStatus.CANCELLED or not enrollment_covers(
-        enrollment, lesson.effective_date
-    )
+    off = not lesson.accepts_attendance or not enrollment_covers(enrollment, lesson.effective_date)
     markable = can_mark and not off
     # ASSUMPTION(Q-11): a mark left outside the dates (a backdated leave or
     # transfer) is not touched automatically, but can still be removed.
@@ -214,29 +227,41 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
             ).values_list("pk", flat=True)
         )
         rows = []
+        lessons_with_empty_cells = set()
         for enrollment in enrollments:
             student = enrollment.student
             name = str(student)
+            cells = [
+                cell_context(
+                    lesson=lesson,
+                    enrollment=enrollment,
+                    mark=(mark := mark_map.get((enrollment.pk, lesson.pk))),
+                    can_mark=can_mark,
+                    student_name=name,
+                    note=notes.get(mark.pk, "") if mark else "",
+                )
+                for lesson in lessons
+            ]
+            lessons_with_empty_cells.update(
+                cell["lesson"].pk for cell in cells if cell["markable"] and cell["mark"] is None
+            )
             rows.append(
                 {
                     "enrollment": enrollment,
                     "student": student,
                     "student_url": student.get_absolute_url() if student.pk in openable else None,
-                    "cells": [
-                        cell_context(
-                            lesson=lesson,
-                            enrollment=enrollment,
-                            mark=(mark := mark_map.get((enrollment.pk, lesson.pk))),
-                            can_mark=can_mark,
-                            student_name=name,
-                            note=notes.get(mark.pk, "") if mark else "",
-                        )
-                        for lesson in lessons
-                    ],
+                    "cells": cells,
                 }
             )
         columns = [
-            {"lesson": lesson, "actions": _lesson_actions(lesson) if can_manage else []}
+            {
+                "lesson": lesson,
+                "actions": _lesson_actions(
+                    lesson,
+                    can_manage=can_manage,
+                    has_empty_cells=lesson.pk in lessons_with_empty_cells,
+                ),
+            }
             for lesson in lessons
         ]
         context.update(
@@ -248,6 +273,7 @@ class GroupAttendanceView(AttendanceScreen, TemplateView):
             prev_month_url=_month_url(group.pk, shift_month(month, -1)),
             next_month_url=_month_url(group.pk, shift_month(month, 1)),
             columns=columns,
+            today=timezone.localdate(),
             lessons=lessons,
             rows=rows,
             can_mark=can_mark,
@@ -367,6 +393,32 @@ class MarkAttendanceView(AttendanceScreen, View):
 # --- actions on one lesson ----------------------------------------------------
 
 
+class MarkRestPresentView(AttendanceScreen, View):
+    """POST-only attendance action for all currently empty, markable cells."""
+
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        lesson = get_object_or_404(Lesson.objects.select_related("group"), pk=pk)
+        if not can_mark_attendance(request.user, lesson.group):
+            raise PermissionDenied
+        try:
+            count = services.mark_rest_present(lesson, by=request.user)
+        except ValidationError as error:
+            for message in error.messages:
+                messages.error(request, message)
+        else:
+            if count:
+                messages.success(
+                    request,
+                    ngettext("Marked present: %(count)d", "Marked present: %(count)d", count)
+                    % {"count": count},
+                )
+            else:
+                messages.info(request, _("There are no remaining cells to mark."))
+        return HttpResponseRedirect(_lesson_back_url(request, lesson))
+
+
 class LessonScreen(AttendanceScreen):
     """A lesson of a group inside the scope (else 404), for who manages lessons (else 403)."""
 
@@ -384,10 +436,7 @@ class LessonScreen(AttendanceScreen):
         return self.lesson
 
     def back_url(self) -> str:
-        next_url = safe_next_url(
-            self.request, self.request.POST.get("next") or self.request.GET.get("next")
-        )
-        return next_url or lesson_sheet_url(self.lesson)
+        return _lesson_back_url(self.request, self.lesson)
 
 
 class LessonActionView(LessonScreen, View):

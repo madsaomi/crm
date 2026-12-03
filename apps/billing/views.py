@@ -21,12 +21,15 @@ from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Model, Prefetch, Q, QuerySet
+from django.db.models import Count, Model, Prefetch, Q, QuerySet, Sum
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
@@ -41,7 +44,7 @@ from apps.realtime.topics import topic_for
 from apps.students.models import Student
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.forms import add_validation_error
-from apps.ui.listing import Column, ListFilter
+from apps.ui.listing import Column, ListFilter, RowAction
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     FilteredListView,
@@ -50,12 +53,13 @@ from apps.ui.views import (
     ScreenMixin,
     SectionAccessMixin,
     WriteRequiredMixin,
+    list_total,
     redirect_back,
     safe_next_url,
 )
 
 from . import links, services
-from .balances import with_balance
+from .balances import student_balance, with_balance
 from .discounts import family_discount_notice
 from .forms import (
     ArchiveForm,
@@ -531,6 +535,19 @@ class PaymentCreateView(BillingFormView):
     def fallback_url(self) -> str:
         return self.student.get_absolute_url()
 
+    @cached_property
+    def debt(self) -> int:
+        """What the student owes now (0 when the balance is not below zero)."""
+        balance = student_balance(self.student)
+        return max(0, balance.charged - balance.paid)
+
+    def get_initial(self) -> dict[str, Any]:
+        # The usual case is paying the whole debt; the sum can be changed.
+        initial = super().get_initial()
+        if self.debt:
+            initial["amount"] = self.debt
+        return initial
+
     def form_valid(self, form: PaymentForm) -> HttpResponse:
         data = form.cleaned_data
         try:
@@ -545,14 +562,26 @@ class PaymentCreateView(BillingFormView):
         except ValidationError as error:
             add_validation_error(form, error)
             return self.form_invalid(form)
+        # Who paid and what is left: from the debtors list the next row is a different student.
+        balance = student_balance(self.student)
+        left = balance.charged - balance.paid
+        after = (
+            _("Still owes %(sum)s.") % {"sum": format_sum(left)} if left > 0 else _("No debt now.")
+        )
         messages.success(
-            self.request, _("Payment received: %(sum)s.") % {"sum": payment.amount_display}
+            self.request,
+            _("Payment received from %(student)s: %(sum)s.")
+            % {"student": self.student.full_name, "sum": payment.amount_display}
+            + " "
+            + after,
         )
         return HttpResponseRedirect(self.get_success_url())
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Receive payment: %(student)s") % {"student": self.student}
+        if self.debt:
+            context["intro"] = [_("Debt: %(sum)s") % {"sum": format_sum(self.debt)}]
         return context
 
 
@@ -650,6 +679,21 @@ def _studies_in_group(value: str) -> Q:
     return Q(enrollments__archived_at__isnull=True, enrollments__group=value)
 
 
+PAYMENT_FILTER_MONTHS = 12  # this month and the eleven before it
+
+
+def _payment_months(user) -> list[tuple[str, str]]:
+    this_month = timezone.localdate().replace(day=1)
+    months = (shift_month(this_month, -back) for back in range(PAYMENT_FILTER_MONTHS))
+    return [(f"{first:%Y-%m}", capfirst(date_format(first, "F Y"))) for first in months if first]
+
+
+def _paid_in_month(value: str) -> Q:
+    first = datetime.date.fromisoformat(f"{value}-01")
+    after = shift_month(first, 1)
+    return Q(paid_on__gte=first) & (Q(paid_on__lt=after) if after else Q())
+
+
 def _debt_at_least(value: str) -> Q:
     return Q(balance__lte=-int(value))
 
@@ -703,10 +747,27 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
             sort="last_name",
         ),
         Column(label=gettext_lazy("Groups"), value=_groups_label),
-        Column(label=gettext_lazy("Debt"), value=_debt_label, sort="balance"),
+        Column(
+            label=gettext_lazy("Debt"),
+            value=_debt_label,
+            sort="balance",
+            numeric=True,
+            template_name="billing/debt_cell.html",
+        ),
     )
     search_fields = ("last_name", "first_name", "middle_name")
     empty_text = gettext_lazy("Nobody owes money.")
+
+    def get_row_actions(self) -> tuple[RowAction, ...]:
+        # Receive the payment right from the list (a modal); back here afterwards.
+        back = reverse("billing:debtor_list")
+        return (
+            RowAction(
+                label=gettext_lazy("Receive payment"),
+                url_for=lambda student: links.payment_url(student.pk, next_url=back),
+                modal=True,
+            ),
+        )
 
     def get_base_queryset(self) -> QuerySet:
         active = Enrollment.objects.active().select_related("group__teacher", "group__level")
@@ -723,6 +784,18 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Debtors")
         context["realtime_list_topic"] = debtors_topic()
+        # Everyone the filters chose, not only this page.
+        totals = self.object_list.aggregate(people=Count("pk"), owed=Sum("balance", default=0))
+        people = totals["people"]
+        context["list_footer"] = "ui/total_footer.html"
+        context["list_total"] = list_total(
+            context["headers"],
+            _("Debt"),
+            label=ngettext("Total: %(people)s debtor", "Total: %(people)s debtors", people)
+            % {"people": people},
+            value=format_sum(-totals["owed"]),
+            style="text-danger",
+        )
         return context
 
 
@@ -735,6 +808,12 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
     search_fields = ("student__last_name", "student__first_name", "student__middle_name")
     filters = (
         ListFilter(
+            param="month",
+            label=gettext_lazy("Month"),
+            lookup=_paid_in_month,
+            choices=_payment_months,
+        ),
+        ListFilter(
             param="method",
             label=gettext_lazy("Payment method"),
             lookup="method",
@@ -742,13 +821,18 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
         ),
     )
     columns = (
-        Column(label=gettext_lazy("Payment date"), value="paid_on"),
+        Column(
+            label=gettext_lazy("Payment date"),
+            value="paid_on",
+            template_name="billing/payment_date_cell.html",
+        ),
         Column(
             label=gettext_lazy("Student"),
             value="student",
             link=lambda p: p.student.get_absolute_url(),
+            nowrap=True,
         ),
-        Column(label=gettext_lazy("Amount"), value="amount_display", sort="amount"),
+        Column(label=gettext_lazy("Amount"), value="amount_display", sort="amount", numeric=True),
         Column(
             label=gettext_lazy("Payment method"),
             value=lambda p: p.get_method_display(),
@@ -758,6 +842,7 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
             label=gettext_lazy("Received by"),
             value=lambda p: p.received_by or "—",
             sort="received_by__last_name",
+            nowrap=True,
         ),
         Column(label=gettext_lazy("Comment"), value="comment"),
     )
@@ -765,3 +850,16 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
 
     def get_base_queryset(self):
         return super().get_base_queryset().order_by("-paid_on", "-pk")
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        # Everything the filters chose, not only this page.
+        received = self.object_list.aggregate(total=Sum("amount", default=0))["total"]
+        context["list_footer"] = "ui/total_footer.html"
+        context["list_total"] = list_total(
+            context["headers"],
+            _("Amount"),
+            label=_("Total for the selected filters"),
+            value=format_sum(received),
+        )
+        return context

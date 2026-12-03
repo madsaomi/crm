@@ -1090,6 +1090,32 @@ def test_debtors_list_shows_only_debts_largest_first(client, world):
     assert format_sum(PRICE) in content and format_sum(90_000) in content
 
 
+def test_debtors_list_highlights_the_numeric_debt(client, world):
+    client.force_login(world["manager"])
+    _debtor(world, "Много")
+
+    html = client.get(reverse("billing:debtor_list")).content.decode()
+    assert (
+        f'<td class="sheet-num whitespace-nowrap"><span class="text-danger">'
+        f"{format_sum(PRICE)}</span>" in html
+    )
+
+
+def test_payments_list_formats_date_and_aligns_amount(client, world):
+    manager = world["manager"]
+    pupil = world["student"]("Design")
+    date = D(2026, 9, 3)
+    services.register_payment(
+        pupil, amount=25_000, paid_on=date, method=PaymentMethod.CASH, by=manager
+    )
+    client.force_login(manager)
+
+    html = client.get(reverse("billing:payment_list")).content.decode()
+    assert '<td class="whitespace-nowrap">03.09.2026' in html
+    assert f'<td class="whitespace-nowrap"><a href="{pupil.get_absolute_url()}"' in html
+    assert '<td class="sheet-num whitespace-nowrap">25 000 ' in html
+
+
 def test_debtor_filters_by_branch_group_and_sum(client, world):
     manager = world["manager"]
     client.force_login(manager)
@@ -2022,3 +2048,72 @@ def test_group_charges_page_uses_the_sheet_frame(client, billed):
     content = client.get(links.group_charges_url(billed["group"].pk, SEPTEMBER)).content.decode()
     assert '<div class="card sheet-frame">' in content
     assert "sheet-boxed" not in content
+
+
+def test_payment_form_offers_the_debt_and_debtors_list_receives_it(client, billed):
+    manager, pupil = billed["manager"], billed["pupil"]
+    debt = -student_balance(pupil).amount
+    assert debt > 0
+    client.force_login(manager)
+    url = reverse("billing:student_payment", args=[pupil.pk])
+    page = client.get(url)
+    assert page.context["form"].initial["amount"] == debt
+    assert page.context["form"]["method"].value() == PaymentMethod.CASH
+    assert 'type="radio"' in page.content.decode()
+    debtors = client.get(reverse("billing:debtor_list")).content.decode()
+    assert f"{url}?next=%2Fdebtors%2F" in debtors
+    assert "data-modal" in debtors
+
+
+def test_a_lone_row_link_is_a_button_not_a_menu(client, billed):
+    client.force_login(billed["manager"])
+    debtors = client.get(reverse("billing:debtor_list")).content.decode()
+    url = reverse("billing:student_payment", args=[billed["pupil"].pk])
+    assert f'href="{url}?next=%2Fdebtors%2F" class="btn btn-sm" data-modal' in debtors
+    assert 'role="menuitem"' not in debtors
+
+
+def test_debtors_list_totals_everyone_the_filters_chose(client, billed):
+    client.force_login(billed["manager"])
+    debt = -student_balance(billed["pupil"]).amount
+    response = client.get(reverse("billing:debtor_list"))
+    page = response.content.decode()
+    headers = len(response.context["headers"])
+    assert f'colspan="{headers - 1}">Итого: 1 должник</th>' in page
+    assert format_sum(debt) in page.split("<tfoot>")[1]
+
+
+def test_payments_list_totals_what_the_filters_chose(client, billed):
+    client.force_login(billed["manager"])
+    response = client.get(reverse("billing:payment_list"))
+    total = response.context["list_total"]
+    assert total["value"] == format_sum(123_000)
+    assert total["before"] + 1 + total["after"] == len(response.context["headers"])
+    assert "Итого по выбранным фильтрам" in response.content.decode().split("<tfoot>")[1]
+
+
+def test_payments_list_filters_by_month_and_totals_it(client, billed):
+    client.force_login(billed["manager"])
+    url = reverse("billing:payment_list")
+    paid = Payment.objects.get(student=billed["pupil"])
+    month = f"{paid.paid_on:%Y-%m}"
+    response = client.get(url, {"month": month})
+    assert month in [value for value, _ in response.context["filters"][0][1]]
+    assert response.context["list_total"]["value"] == format_sum(123_000)
+    Payment.objects.filter(pk=paid.pk).update(
+        paid_on=paid.paid_on.replace(day=1) - datetime.timedelta(days=1)
+    )
+    response = client.get(url, {"month": month})
+    assert response.context["list_total"]["value"] == format_sum(0)
+
+
+def test_home_shows_what_came_in_this_month(client, billed):
+    from apps.billing.home import received_stat
+
+    paid = Payment.objects.get(student=billed["pupil"])
+    stat = received_stat(billed["manager"], paid.paid_on)
+    assert stat.value == format_sum(123_000)
+    assert stat.url == f"{reverse('billing:payment_list')}?month={paid.paid_on:%Y-%m}"
+    assert stat.note == "1 оплата"
+    client.force_login(billed["manager"])
+    assert "Принято за месяц" in client.get("/").content.decode()

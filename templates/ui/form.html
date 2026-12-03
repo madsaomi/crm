@@ -1,5 +1,5 @@
 {% extends modal|yesno:"ui/modal_frame.html,ui/section.html" %}
-{% load i18n %}
+{% load i18n ui %}
 {# In the modal window (apps/ui/modal.py) the form posts back into the dialog and «Cancel» closes it. Optional: submit_label (default «Save»), submit_style (default btn-primary; btn-danger for a destructive form), cancel_label (default «Cancel»). #}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
@@ -7,8 +7,17 @@
 {% include "ui/presence.html" %}
 <div class="{% if modal %}modal-form{% else %}card card-padded {% block form_width %}{% if form.fieldsets %}max-w-3xl{% else %}max-w-xl{% endif %}{% endblock %}{% endif %}">
   {% block form_intro %}{% endblock %}
-  <form method="post"{% if modal %} hx-post="{{ request.get_full_path }}" hx-target="#modal-body" hx-swap="innerHTML" hx-headers='{"X-CRM-Modal": "1"}'{% if form.is_multipart %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
+  <form method="post"{% if modal %} hx-post="{{ request.get_full_path }}" hx-target="#modal-body" hx-swap="innerHTML" hx-headers='{"X-CRM-Modal": "1"}'{% if form.is_multipart %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} class="space-y-4" novalidate data-warn-unsaved{% if realtime_topic %} data-realtime-edit="record"{% endif %}>
     {% csrf_token %}
+    {# Which fields to fix, as links; static/js/feedback.js puts the cursor in the first one. #}
+    {% with error_fields=form|fields_with_errors %}
+    {% if error_fields %}
+      <div class="form-errors" role="alert" data-form-errors>
+        {% icon "alert-circle" "size-4 mt-0.5" %}
+        <p>{% translate "Check these fields:" %} {% for field in error_fields %}<a href="#{{ field.id_for_label }}" class="underline">{{ field.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      </div>
+    {% endif %}
+    {% endwith %}
     {% for error in form.non_field_errors %}
       <p class="text-sm text-danger" role="alert">{{ error }}</p>
     {% endfor %}

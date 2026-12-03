@@ -97,5 +97,10 @@ class PaymentForm(StyledFormMixin, forms.Form):
         initial=timezone.localdate,
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
-    method = forms.ChoiceField(label=_("Payment method"), choices=PaymentMethod.choices)
+    method = forms.ChoiceField(
+        label=_("Payment method"),
+        choices=PaymentMethod.choices,
+        initial=PaymentMethod.CASH,
+        widget=forms.RadioSelect,
+    )
     comment = forms.CharField(label=_("Comment"), required=False, max_length=200)

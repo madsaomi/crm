@@ -74,3 +74,11 @@ def initials(person: object) -> str:
 def tint(value: object) -> int:
     """A stable 0–7 for ``value`` (same name, same colour, across processes)."""
     return zlib.crc32(str(value or "").encode("utf-8")) % TINT_COUNT
+
+
+@register.filter
+def fields_with_errors(form) -> list:
+    """The visible fields of ``form`` that have errors (the summary above a form)."""
+    if not hasattr(form, "visible_fields"):
+        return []
+    return [field for field in form.visible_fields() if field.errors]

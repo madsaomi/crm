@@ -216,6 +216,7 @@ class AttendanceReportView(ReadRequiredMixin, ScreenMixin, AttendanceReportSelec
             prev_month_url=self.month_url(-1),
             next_month_url=self.month_url(1),
             filters=self.selected_filters,
+            is_filtered=any(value for _field, _options, value in self.selected_filters),
             sort=self.sort,
             summary=self.summary(),
             group_rows=[render_row(row, group_columns, (), user) for row in self.sorted_groups()],
