@@ -302,7 +302,7 @@ def test_list_shows_seats_and_marks_full_groups(world, students, client):
 
     content = client.get(reverse("groups:group_list")).content.decode()
 
-    assert "1/1" in content and "1/12" in content
+    assert "1 из 1" in content and "1 из 12" in content
     assert content.count("badge-alert") == 1
     assert "Мест нет" in content
 

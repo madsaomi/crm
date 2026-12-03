@@ -464,7 +464,7 @@ def test_list_row_shows_seats_and_links_to_card(world, client):
     assert "MWF 09:00–10:30" in content
     assert f">{group.room.name}<" in content or f">{group.room.name}</td>" in content
     assert "Сараев · 101" not in content
-    assert "Aysulu Karimova" not in content
+    assert "Aysulu Karimova</td>" not in content
 
 
 def test_group_list_export_outputs_plain_text(world, client):

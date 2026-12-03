@@ -395,8 +395,8 @@ def test_export_uses_same_filtered_columns_and_all_pages(client, admin_user):
     rows = workbook_rows(client.get(export_url))
     assert len(rows) == 27
     assert rows[0] == tuple(str(col.label) for col in screen.context["columns"])
-    assert rows[-1][0] == "'" + records(screen)[0].full_name
-    assert all(row[0].startswith("'=") for row in rows[1:])
+    assert rows[-1][1] == "'" + records(screen)[0].full_name
+    assert all(row[1].startswith("'=") for row in rows[1:])
     event = AuditEvent.objects.get(kind=EventKind.EXPORT, user=admin_user)
     assert event.details["section"] == "students.student"
     assert event.details["filters"] == {"q": "Export item"}

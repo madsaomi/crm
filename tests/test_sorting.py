@@ -46,13 +46,14 @@ def test_computed_columns_are_not_sortable_and_explicit_ones_are(client, make_us
     client.force_login(make_user("admin", Role.ADMIN))
     Student.objects.create(last_name="Яковлев", first_name="Ян")
     Student.objects.create(last_name="Абдуллаев", first_name="Азиз")
-    response = client.get(reverse("students:student_list"), {"sort": "-0"})
+    response = client.get(reverse("students:student_list"), {"sort": "-1"})
     assert [row["object"].last_name for row in response.context["rows"]] == [
         "Яковлев",
         "Абдуллаев",
     ]
     headers = response.context["headers"]
-    assert headers[0]["url"]  # «Full name» sorts by last_name
+    assert headers[0]["url"] is None  # «№» is the row number
+    assert headers[1]["url"]  # «Full name» sorts by last_name
     assert any(h["url"] is None for h in headers)  # e.g. contacts
 
 
