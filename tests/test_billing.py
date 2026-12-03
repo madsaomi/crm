@@ -2048,3 +2048,18 @@ def test_group_charges_page_uses_the_sheet_frame(client, billed):
     content = client.get(links.group_charges_url(billed["group"].pk, SEPTEMBER)).content.decode()
     assert '<div class="card sheet-frame">' in content
     assert "sheet-boxed" not in content
+
+
+def test_payment_form_offers_the_debt_and_debtors_list_receives_it(client, billed):
+    manager, pupil = billed["manager"], billed["pupil"]
+    debt = -student_balance(pupil).amount
+    assert debt > 0
+    client.force_login(manager)
+    url = reverse("billing:student_payment", args=[pupil.pk])
+    page = client.get(url)
+    assert page.context["form"].initial["amount"] == debt
+    assert page.context["form"]["method"].value() == PaymentMethod.CASH
+    assert 'type="radio"' in page.content.decode()
+    debtors = client.get(reverse("billing:debtor_list")).content.decode()
+    assert f"{url}?next=%2Fdebtors%2F" in debtors
+    assert "data-modal" in debtors

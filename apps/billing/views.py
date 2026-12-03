@@ -24,7 +24,9 @@ from django.core.exceptions import ValidationError
 from django.db.models import Model, Prefetch, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views import View
@@ -41,7 +43,7 @@ from apps.realtime.topics import topic_for
 from apps.students.models import Student
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.forms import add_validation_error
-from apps.ui.listing import Column, ListFilter
+from apps.ui.listing import Column, ListFilter, RowAction
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     FilteredListView,
@@ -55,7 +57,7 @@ from apps.ui.views import (
 )
 
 from . import links, services
-from .balances import with_balance
+from .balances import student_balance, with_balance
 from .discounts import family_discount_notice
 from .forms import (
     ArchiveForm,
@@ -531,6 +533,19 @@ class PaymentCreateView(BillingFormView):
     def fallback_url(self) -> str:
         return self.student.get_absolute_url()
 
+    @cached_property
+    def debt(self) -> int:
+        """What the student owes now (0 when the balance is not below zero)."""
+        balance = student_balance(self.student)
+        return max(0, balance.charged - balance.paid)
+
+    def get_initial(self) -> dict[str, Any]:
+        # The usual case is paying the whole debt; the sum can be changed.
+        initial = super().get_initial()
+        if self.debt:
+            initial["amount"] = self.debt
+        return initial
+
     def form_valid(self, form: PaymentForm) -> HttpResponse:
         data = form.cleaned_data
         try:
@@ -553,6 +568,8 @@ class PaymentCreateView(BillingFormView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Receive payment: %(student)s") % {"student": self.student}
+        if self.debt:
+            context["intro"] = [_("Debt: %(sum)s") % {"sum": format_sum(self.debt)}]
         return context
 
 
@@ -713,6 +730,20 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
     )
     search_fields = ("last_name", "first_name", "middle_name")
     empty_text = gettext_lazy("Nobody owes money.")
+
+    def get_row_actions(self) -> tuple[RowAction, ...]:
+        # Receive the payment right from the list (a modal); back here afterwards.
+        back = urlencode({"next": reverse("billing:debtor_list")})
+        return (
+            RowAction(
+                label=gettext_lazy("Receive payment"),
+                url_for=lambda student: (
+                    f"{reverse('billing:student_payment', args=[student.pk])}?{back}"
+                ),
+                modal=True,
+                style="btn btn-primary",
+            ),
+        )
 
     def get_base_queryset(self) -> QuerySet:
         active = Enrollment.objects.active().select_related("group__teacher", "group__level")

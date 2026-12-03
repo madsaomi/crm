@@ -4685,3 +4685,7 @@ msgstr[2] "Отмечено «был»: %(count)d"
 #. attendance mark rest present
 msgid "There are no remaining cells to mark."
 msgstr "Нет ячеек, которые осталось отметить."
+
+#. payments
+msgid "Debt: %(sum)s"
+msgstr "Долг: %(sum)s"
