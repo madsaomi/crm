@@ -30,7 +30,7 @@
             </div>
             <p class="mt-1 text-xs text-muted">{{ application.direction_level_label }}</p>
             {% if application.preferences_label != "—" %}<p class="text-xs text-muted">{{ application.preferences_label }}</p>{% endif %}
-            {% if application.scores_label %}<p class="mt-1 text-xs">{{ application.scores_label }}</p>{% endif %}
+            {% if application.scores_label != "—" %}<p class="mt-1 text-xs">{{ application.scores_label }}</p>{% endif %}
             {% if application.status_reason %}<p class="mt-1 text-xs text-ink-soft">{{ application.status_reason }}</p>{% endif %}
             {% if application.contact_after %}
               <p class="mt-1 text-xs {% if card.overdue_call %}font-medium text-danger{% else %}text-muted{% endif %}">{% blocktranslate with date=application.contact_after|date:"d.m.Y" %}Call back {{ date }}{% endblocktranslate %}</p>
