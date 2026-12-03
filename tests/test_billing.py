@@ -2081,3 +2081,12 @@ def test_debtors_list_totals_everyone_the_filters_chose(client, billed):
     headers = len(response.context["headers"])
     assert f'colspan="{headers - 1}">Итого: 1 должник</th>' in page
     assert format_sum(debt) in page.split("<tfoot>")[1]
+
+
+def test_payments_list_totals_what_the_filters_chose(client, billed):
+    client.force_login(billed["manager"])
+    response = client.get(reverse("billing:payment_list"))
+    total = response.context["list_total"]
+    assert total["value"] == format_sum(123_000)
+    assert total["before"] + 1 + total["after"] == len(response.context["headers"])
+    assert "Итого по выбранным фильтрам" in response.content.decode().split("<tfoot>")[1]

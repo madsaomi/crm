@@ -132,6 +132,22 @@ class RestoreRequiredMixin(SectionAccessMixin, RoleRequiredMixin):
         return self.restore_roles
 
 
+def list_total(headers, label_of_column, *, label, value, style="") -> dict[str, Any]:
+    """The total row under one column of a list (templates/ui/total_footer.html).
+
+    ``label_of_column`` names the column the value stands under; the label
+    fills the columns before it, an empty cell the ones after.
+    """
+    index = next(i for i, header in enumerate(headers) if header["label"] == label_of_column)
+    return {
+        "label": label,
+        "value": value,
+        "style": style,
+        "before": index,
+        "after": len(headers) - index - 1,
+    }
+
+
 class ScreenMixin:
     """What every screen of a section shares: menu position, tabs, URL names.
 

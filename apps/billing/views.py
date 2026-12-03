@@ -28,7 +28,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
@@ -52,6 +52,7 @@ from apps.ui.views import (
     ScreenMixin,
     SectionAccessMixin,
     WriteRequiredMixin,
+    list_total,
     redirect_back,
     safe_next_url,
 )
@@ -761,9 +762,16 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
         context["realtime_list_topic"] = debtors_topic()
         # Everyone the filters chose, not only this page.
         totals = self.object_list.aggregate(people=Count("pk"), owed=Sum("balance", default=0))
-        context["list_footer"] = "billing/debtors_footer.html"
-        context["debtors_count"] = totals["people"]
-        context["debtors_total"] = format_sum(-totals["owed"])
+        people = totals["people"]
+        context["list_footer"] = "ui/total_footer.html"
+        context["list_total"] = list_total(
+            context["headers"],
+            _("Debt"),
+            label=ngettext("Total: %(people)s debtor", "Total: %(people)s debtors", people)
+            % {"people": people},
+            value=format_sum(-totals["owed"]),
+            style="text-danger",
+        )
         return context
 
 
@@ -812,3 +820,16 @@ class PaymentListView(ExcelExportMixin, BillingSection, FilteredListView):
 
     def get_base_queryset(self):
         return super().get_base_queryset().order_by("-paid_on", "-pk")
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        # Everything the filters chose, not only this page.
+        received = self.object_list.aggregate(total=Sum("amount", default=0))["total"]
+        context["list_footer"] = "ui/total_footer.html"
+        context["list_total"] = list_total(
+            context["headers"],
+            _("Amount"),
+            label=_("Total for the selected filters"),
+            value=format_sum(received),
+        )
+        return context
