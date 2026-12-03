@@ -7,13 +7,15 @@
 {% include "ui/saved_views.html" %}
 
 {% if searchable or filters or archive_toggle %}
-<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4 print:hidden" role="search">
+{# On a phone only the search shows; «Filters» opens the rest (a dot when some are set). From 640px everything is in one row. #}
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4 print:hidden" role="search" x-data="{ more: false }">
   {% if searchable %}
     <div class="w-full sm:w-64">
       <label for="list-search" class="field-label">{% translate "Search" %}</label>
       <input id="list-search" type="search" name="q" value="{{ search }}" class="input">
     </div>
   {% endif %}
+  <div id="list-filters-more" class="list-filters-more" :class="more && 'list-filters-open'">
   {% block extra_filters %}{% endblock %}
   {% for list_filter, options, current in filters %}
     <div class="w-full sm:w-auto min-w-0">
@@ -32,7 +34,13 @@
       {% translate "Show archive" %}
     </label>
   {% endif %}
+  </div>
   <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    {% if filters or archive_toggle %}
+    <button type="button" class="btn sm:hidden" @click="more = !more" :aria-expanded="more.toString()" aria-expanded="false" aria-controls="list-filters-more">
+      {% translate "Filters" %}{% if is_filtered %}<span class="filter-dot" aria-label="{% translate 'Some filters are set' %}"></span>{% endif %}
+    </button>
+  {% endif %}
     <button type="submit" class="btn">{% translate "Apply" %}</button>
     {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
   </div>

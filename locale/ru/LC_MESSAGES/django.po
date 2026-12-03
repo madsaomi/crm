@@ -4662,3 +4662,7 @@ msgstr "Навигация"
 #. forms
 msgid "Check these fields:"
 msgstr "Проверьте поля:"
+
+#. mobile filters
+msgid "Some filters are set"
+msgstr "Есть выбранные фильтры"

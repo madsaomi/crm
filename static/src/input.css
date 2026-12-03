@@ -216,6 +216,16 @@
   .message-close {
     @apply -my-0.5 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded opacity-60 hover:bg-black/5 hover:opacity-100;
   }
+  /* A list's filters: on a phone they open from «Filters»; from 640px they sit in the row. */
+  .list-filters-more {
+    @apply hidden w-full flex-wrap items-end gap-3 sm:contents;
+  }
+  .list-filters-open {
+    @apply flex;
+  }
+  .filter-dot {
+    @apply ml-1 inline-block size-2 rounded-full bg-accent;
+  }
   .form-errors {
     @apply flex items-start gap-2.5 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger;
   }
@@ -258,8 +268,9 @@
 
   /* A key number on the home page (apps.ui.home): label, big value, note. */
   /* As many tiles in a row as fit (all five on a laptop), never one left alone. */
+  /* Two tiles side by side even on a phone (375px), more as the page widens. */
   .stat-grid {
-    @apply grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3;
+    @apply grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3;
   }
   .stat-tile {
     @apply flex flex-col gap-1 transition hover:border-accent;

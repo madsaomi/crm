@@ -1,7 +1,7 @@
 {% load i18n %}
 {% if export_url or create_url or import_url %}
   <div class="flex flex-wrap items-center gap-2 print:hidden">
-    {% if import_url %}<a href="{{ import_url }}" class="btn">{% translate "Import from Excel" %}</a>{% endif %}
+    {% if import_url %}<a href="{{ import_url }}" class="btn max-sm:hidden">{% translate "Import from Excel" %}</a>{% endif %}
     {% if export_url %}<a href="{{ export_url }}" class="btn">{% translate "Export to Excel" %}</a>{% endif %}
     {% if create_url %}<a href="{{ create_url }}" class="btn btn-primary">{% if create_label %}{{ create_label }}{% else %}{% translate "Add" %}{% endif %}</a>{% endif %}
   </div>
