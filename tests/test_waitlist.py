@@ -964,6 +964,20 @@ def test_the_list_phone_prefers_own_then_mother_then_father(world, client):
     assert mother.phone_display not in content
 
 
+@pytest.mark.parametrize("role", ["manager", "supporter"])
+def test_the_list_phone_is_tap_to_call(world, client, role):
+    """Calling an applicant back from a phone needs no trip to the card."""
+    student = world["student"]()
+    Contact.objects.create(student=student, kind=ContactKind.MOTHER, phone="934856080")
+    ready_application(world, student=student)
+    client.force_login(world[role])
+
+    content = client.get(reverse("waitlist:application_list")).content.decode()
+
+    assert '<a href="tel:+998934856080" class="link whitespace-nowrap tabular-nums">' in content
+    assert "93 485 60 80</a>" in content
+
+
 def test_a_teacher_has_no_way_into_the_waitlist(world, client):
     """S9-09: 403 on every change, no header link."""
     application = ready_application(world)

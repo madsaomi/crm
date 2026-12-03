@@ -1,0 +1,2 @@
+{# The applicant's number to call first, tap-to-call (the card's link). The export keeps the column's plain text. #}
+{% with contact=object.student.primary_contact %}{% if contact %}<a href="{{ contact.phone_uri }}" class="link whitespace-nowrap tabular-nums">{{ contact.phone_display }}</a>{% else %}—{% endif %}{% endwith %}

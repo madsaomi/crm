@@ -42,6 +42,7 @@ from apps.groups.models import Enrollment, Group
 from apps.groups.policy import visible_groups
 from apps.realtime.topics import topic_for
 from apps.students.models import Student
+from apps.students.policy import can_see_contacts
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.forms import add_validation_error
 from apps.ui.listing import Column, ListFilter, RowAction
@@ -706,6 +707,21 @@ def _debt_label(student: Student) -> str:
     return format_sum(-student.balance)
 
 
+def _contact_label(student: Student) -> str:
+    contact = student.primary_contact  # prefetched in the list
+    return str(contact) if contact is not None else "—"
+
+
+# Working the list means phoning people: the number to call is in the row
+# (tap-to-call, the students list's cell); the export gets the plain text.
+DEBTOR_CONTACT = Column(
+    label=gettext_lazy("Primary contact"),
+    value=_contact_label,
+    nowrap=True,
+    template_name="students/contact_cell.html",
+)
+
+
 class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
     """Students whose balance is below zero, the largest debt first.
 
@@ -754,6 +770,8 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
             numeric=True,
             template_name="billing/debt_cell.html",
         ),
+        # Last, so ``?sort=2`` (by debt) in saved views and links keeps its meaning.
+        DEBTOR_CONTACT,
     )
     search_fields = ("last_name", "first_name", "middle_name")
     empty_text = gettext_lazy("Nobody owes money.")
@@ -771,7 +789,7 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
 
     def get_base_queryset(self) -> QuerySet:
         active = Enrollment.objects.active().select_related("group__teacher", "group__level")
-        return (
+        queryset = (
             with_balance(Student.all_objects.all())
             .filter(balance__lt=0)
             .prefetch_related(
@@ -779,6 +797,16 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
             )
             .order_by("balance", "last_name", "first_name", "pk")
         )
+        if can_see_contacts(self.request.user):
+            queryset = queryset.prefetch_related("contacts")
+        return queryset
+
+    def get_base_columns(self) -> tuple[Column, ...]:
+        # Every money role sees phones today; the contacts rule still decides,
+        # so a change to either policy cannot leak a number here.
+        if can_see_contacts(self.request.user):
+            return self.columns
+        return tuple(column for column in self.columns if column is not DEBTOR_CONTACT)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)

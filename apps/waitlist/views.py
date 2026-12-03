@@ -52,7 +52,13 @@ from .policy import (
 )
 from .tables import matching_rows
 
-LIST_PHONE = Column(label=_("Phone"), value=lambda a: _student_phone(a))
+# The cell links the number (tap-to-call on a phone); ``value`` stays plain text.
+LIST_PHONE = Column(
+    label=_("Phone"),
+    value=lambda a: _student_phone(a),
+    nowrap=True,
+    template_name="waitlist/phone_cell.html",
+)
 
 
 def _student_phone(application: Application) -> str:
