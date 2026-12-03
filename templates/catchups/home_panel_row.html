@@ -1,0 +1,11 @@
+{% load i18n %}
+{# One row of the home panel (catchups/home_panel.html). Params: row (catchup, actions), past (an earlier day: the date is shown, amber), panel, user. #}
+{% with catchup=row.catchup %}
+  <tr>
+    <td class="whitespace-nowrap tabular-nums{% if past %} text-warning{% endif %}">{% if past %}{{ catchup.date|date:"d.m.Y" }} {% endif %}{{ catchup.start_time|time:"H:i" }}</td>
+    <td><a href="{{ catchup.student.get_absolute_url }}#student-catchups" class="link">{{ catchup.student }}</a></td>
+    <td>{{ catchup.room.name }}</td>
+    <td>{{ catchup.supporter }}{% if catchup.supporter_id == user.pk %} <span class="badge ml-1">{% translate "you" %}</span>{% endif %}</td>
+    <td class="w-px whitespace-nowrap">{% if row.actions %}{% include "components/row_actions.html" with actions=row.actions record=catchup next=panel.home_url %}{% endif %}</td>
+  </tr>
+{% endwith %}

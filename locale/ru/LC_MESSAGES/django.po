@@ -4746,3 +4746,12 @@ msgstr "Начислить за этот месяц всем ученикам г
 
 msgid "today"
 msgstr "сегодня"
+
+msgid "Not marked yet"
+msgstr "Не отмечены"
+
+msgid "Schedule %(n)s absence"
+msgid_plural "Schedule %(n)s absences"
+msgstr[0] "Назначить %(n)s пропуск"
+msgstr[1] "Назначить %(n)s пропуска"
+msgstr[2] "Назначить %(n)s пропусков"

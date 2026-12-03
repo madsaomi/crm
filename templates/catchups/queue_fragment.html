@@ -20,6 +20,7 @@
           <th scope="col">{% translate "Lesson" %}</th>
           <th scope="col">{% translate "Mark" %}</th>
           <th scope="col">{% translate "Days ago" %}</th>
+          {% if can_change %}<th scope="col" class="w-px"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -34,6 +35,15 @@
             <td class="whitespace-nowrap tabular-nums">{{ row.lesson.effective_date|date:"d.m.Y" }}</td>
             <td>{% include "attendance/_mark.html" with status=row.status %}</td>
             <td class="tabular-nums">{{ row.days_ago }}</td>
+            {% if can_change %}
+              {# Only on the student's first row: the link ticks all their absences shown here. #}
+              <td class="w-px whitespace-nowrap">
+                {% if row.schedule_url %}
+                  {# The student's name, for screen readers only, tells the buttons of the column apart. #}
+                  <a href="{{ row.schedule_url }}" class="btn btn-sm">{% blocktranslate count n=row.count %}Schedule {{ n }} absence{% plural %}Schedule {{ n }} absences{% endblocktranslate %}<span class="sr-only"> — {{ row.student }}</span></a>
+                {% endif %}
+              </td>
+            {% endif %}
           </tr>
         {% endfor %}
       </tbody>

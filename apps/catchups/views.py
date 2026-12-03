@@ -139,11 +139,14 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
             }
             for mark in self.get_queryset()
         ]
+        can_change = self.can_write(user)
+        if can_change:
+            self._add_schedule_links(rows)
         context.update(
             page_title=_("Absence queue"),
             rows=rows,
             bulk_actions=bulk_actions_for(self.get_list_url_name(), user),
-            can_change=self.can_write(user),
+            can_change=can_change,
             assign_url=links.assign_url(),
             # A student falling behind has no absence row to tick (S10-12):
             # the form opens empty, with no absences, and asks for the reason.
@@ -158,6 +161,26 @@ class QueueView(CatchUpSection, ReadRequiredMixin, TemplateView):
             queue_topic=realtime.QUEUE_TOPIC,
         )
         return context
+
+    def _add_schedule_links(self, rows: list[dict[str, Any]]) -> None:
+        """Give each student's first row a link to the form with all their
+        shown absences ticked: the queue is ordered by date, so one student's
+        rows are scattered and ticking them one by one is slow (ticking two
+        students by mistake is refused). Under a filter, «all» means all the
+        rows shown; the form lists every absence of the student anyway."""
+        by_student: dict[int, list[int]] = {}
+        for row in rows:
+            by_student.setdefault(row["student"].pk, []).append(row["mark"].pk)
+        back = links.queue_url(branch=self.branch_filter, group=self.group_filter)
+        seen: set[int] = set()
+        for row in rows:
+            student_pk = row["student"].pk
+            if student_pk in seen:
+                continue
+            seen.add(student_pk)
+            missed = by_student[student_pk]
+            row["count"] = len(missed)
+            row["schedule_url"] = links.create_url(student_pk, missed=missed, next_url=back)
 
 
 class AssignView(CatchUpSection, WriteRequiredMixin, View):
