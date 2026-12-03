@@ -240,6 +240,12 @@ def test_tabs_count_open_tasks_and_overdue_is_red_only_when_there_are_any(client
     counts, _html = _tabs(client, assignee="all")
     assert counts["overdue"] == 3
 
+    # A teacher's "All" counts only the tasks the teacher may see.
+    client.force_login(world["teacher"])
+    counts, _html = _tabs(client, assignee="all")
+    assert counts["overdue"] == 1
+    client.force_login(world["manager"])
+
     for task in overdue:
         services.close_task(task, by=world["manager"], result="Сделано")
     counts, html = _tabs(client)

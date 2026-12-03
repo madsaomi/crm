@@ -107,7 +107,7 @@ class TaskListView(TaskSection, ArchivableListView):
         return timezone.localdate()
 
     def assigned_tasks(self):
-        """The scoped tasks (archive toggle included) of the chosen assignee, any period."""
+        """The chosen assignee's tasks (archive toggle included), any period, not yet scoped."""
         tasks = super().get_base_queryset()
         if self.assignee != "all":
             tasks = tasks.filter(
@@ -118,8 +118,11 @@ class TaskListView(TaskSection, ArchivableListView):
     @cached_property
     def tab_counts(self):
         # "Completed" gets no count: it only ever grows and says nothing about the day.
+        # The rows are scoped later, in get_queryset(); the counts must be scoped too,
+        # or "All" would count tasks a teacher may not see.
         open_tasks = Q(status=TaskStatus.OPEN)
-        return self.assigned_tasks().aggregate(
+        tasks = self.scope_queryset(self.assigned_tasks(), self.request.user)
+        return tasks.aggregate(
             overdue=Count("pk", filter=open_tasks & Q(due_date__lt=self.today)),
             today=Count("pk", filter=open_tasks & Q(due_date=self.today)),
             soon=Count("pk", filter=open_tasks & Q(due_date__gt=self.today)),
