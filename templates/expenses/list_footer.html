@@ -1,8 +1,9 @@
 {% load i18n %}
 <tfoot>
   <tr class="font-semibold">
-    <th scope="row" class="text-left" colspan="{% if bulk_actions %}7{% else %}6{% endif %}">{% translate "Total for the selected filters" %}</th>
-    <td class="tabular-nums">{{ expense_total }}</td>
-    {% if has_actions %}<td></td>{% endif %}
+    {% if bulk_actions and rows %}<td class="print:hidden"></td>{% endif %}
+    <th scope="row" class="sheet-num" colspan="6">{% translate "Total for the selected filters" %}</th>
+    <td class="sheet-num whitespace-nowrap">{{ expense_total }}</td>
+    {% if has_actions %}<td class="print:hidden"></td>{% endif %}
   </tr>
 </tfoot>

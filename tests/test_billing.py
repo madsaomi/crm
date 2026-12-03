@@ -1090,6 +1090,32 @@ def test_debtors_list_shows_only_debts_largest_first(client, world):
     assert format_sum(PRICE) in content and format_sum(90_000) in content
 
 
+def test_debtors_list_highlights_the_numeric_debt(client, world):
+    client.force_login(world["manager"])
+    _debtor(world, "Много")
+
+    html = client.get(reverse("billing:debtor_list")).content.decode()
+    assert (
+        f'<td class="sheet-num whitespace-nowrap"><span class="text-danger">'
+        f"{format_sum(PRICE)}</span>" in html
+    )
+
+
+def test_payments_list_formats_date_and_aligns_amount(client, world):
+    manager = world["manager"]
+    pupil = world["student"]("Design")
+    date = D(2026, 9, 3)
+    services.register_payment(
+        pupil, amount=25_000, paid_on=date, method=PaymentMethod.CASH, by=manager
+    )
+    client.force_login(manager)
+
+    html = client.get(reverse("billing:payment_list")).content.decode()
+    assert '<td class="whitespace-nowrap">03.09.2026' in html
+    assert f'<td class="whitespace-nowrap"><a href="{pupil.get_absolute_url()}"' in html
+    assert '<td class="sheet-num whitespace-nowrap">25 000 ' in html
+
+
 def test_debtor_filters_by_branch_group_and_sum(client, world):
     manager = world["manager"]
     client.force_login(manager)

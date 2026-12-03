@@ -1015,6 +1015,17 @@ def test_list_shows_effective_lesson_date(world, client):
     assert f"{new_day:%d.%m}" in response.content.decode()
 
 
+def test_catchup_list_keeps_date_and_time_together(world, client):
+    catchup = schedule(world)
+    client.force_login(world["supporter"])
+
+    html = client.get(url("list")).content.decode()
+    assert (
+        f'<td class="whitespace-nowrap">{catchup.date:%d.%m.%Y} '
+        f"{catchup.start_time:%H:%M}</td>" in html
+    )
+
+
 # --- query counts: the list and the card region stay flat ----------------------
 
 

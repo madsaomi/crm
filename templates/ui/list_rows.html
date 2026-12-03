@@ -3,16 +3,16 @@
 <div id="live-list" {% include "ui/live_attrs.html" with fragment="live-list" topic=realtime_list_topic %}>
 {% include "ui/live_notice.html" %}
 {% endif %}
-{% if rows %}
-{% if bulk_actions %}
+{% if rows or list_footer %}
+{% if bulk_actions and rows %}
 <div x-data="{ selected: [] }">
   {% include "ui/bulk_actions.html" %}
 {% endif %}
-<div class="card sheet-frame">
+<div class="card sheet-frame{% if not rows %} mb-4{% endif %}">
   <table class="sheet">
     <thead>
       <tr>
-        {% if bulk_actions %}
+        {% if bulk_actions and rows %}
           <th scope="col" class="w-px print:hidden">
             <input type="checkbox" aria-label="{% translate 'Select all rows on this page' %}"
                    :checked="selected.length === {{ rows|length|unlocalize }}"
@@ -22,12 +22,12 @@
         {% endif %}
         {% if headers %}
         {% for header in headers %}
-          <th scope="col"{% if header.direction %} aria-sort="{{ header.direction }}"{% endif %}>
+          <th scope="col"{% if header.numeric %} class="sheet-num"{% endif %}{% if header.direction %} aria-sort="{{ header.direction }}"{% endif %}>
             {% if header.url %}<a href="{{ header.url }}" class="sort-link">{{ header.label }}<span class="sort-mark" aria-hidden="true">{% if header.direction == "ascending" %}↑{% elif header.direction == "descending" %}↓{% else %}↕{% endif %}</span></a>{% else %}{{ header.label }}{% endif %}
           </th>
         {% endfor %}
         {% else %}
-          {% for column in columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+          {% for column in columns %}<th scope="col"{% if column.numeric %} class="sheet-num"{% endif %}>{{ column.label }}</th>{% endfor %}
         {% endif %}
         {% if has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
       </tr>
@@ -54,7 +54,7 @@
     {% if list_footer %}{% include list_footer %}{% endif %}
   </table>
 </div>
-{% if bulk_actions %}</div>{% endif %}
+{% if bulk_actions and rows %}</div>{% endif %}
 
 {% if is_paginated %}
 <nav class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm print:hidden" aria-label="{% translate 'Pages' %}">
@@ -66,10 +66,13 @@
 </nav>
 {% endif %}
 
-{% elif is_filtered %}
-  {% translate "Nothing matches these filters." as nothing_found %}
-  {% include "components/empty_state.html" with text=nothing_found %}
-{% else %}
-  {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
+{% endif %}
+{% if not rows %}
+  {% if is_filtered %}
+    {% translate "Nothing matches these filters." as nothing_found %}
+    {% include "components/empty_state.html" with text=nothing_found %}
+  {% else %}
+    {% include "components/empty_state.html" with text=empty_text add_url=create_url add_label=create_label %}
+  {% endif %}
 {% endif %}
 {% if realtime_list_topic %}</div>{% endif %}

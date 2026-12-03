@@ -4,11 +4,11 @@
 {% block section_content %}
 {% include "components/page_header.html" with title=page_title %}
 <form method="get" class="mb-4 flex flex-wrap items-end gap-4">
-  <div>
+  <div class="w-full min-w-0 sm:w-auto">
     <label for="profit-year" class="field-label">{% translate "Year" %}</label>
     <input id="profit-year" name="year" type="number" min="{{ first_year|stringformat:'d' }}" max="{{ last_year|stringformat:'d' }}" value="{{ year|stringformat:'d' }}" class="input" required>
   </div>
-  <div>
+  <div class="w-full min-w-0 sm:w-auto">
     <label for="profit-branch" class="field-label">{% translate "Expense branch" %}</label>
     <select id="profit-branch" name="branch" class="input">
       <option value="">{% translate "Whole center" %}</option>
@@ -22,43 +22,48 @@
 {% if branch %}
   <p class="mb-4 text-sm text-muted">{% translate "Payments are recorded for the whole center. With a branch selected, profit is the center’s receipts minus only that branch’s expenses, not the branch’s profit." %}</p>
 {% endif %}
-<div class="card sheet-frame">
+<div class="stat-grid mb-6">
+  {% for stat in annual_stats %}
+    {% include "dashboard/stat.html" %}
+  {% endfor %}
+</div>
+<div class="card sheet-frame w-fit max-w-full">
   <table class="sheet">
     <thead>
       <tr>
         <th scope="col">{% translate "Month" %}</th>
-        <th scope="col">{% translate "Received (whole center)" %}</th>
-        <th scope="col">{% translate "Expenses" %}</th>
-        <th scope="col">{% translate "Profit" %}</th>
+        <th scope="col" class="sheet-num">{% translate "Received (whole center)" %}</th>
+        <th scope="col" class="sheet-num">{% translate "Expenses" %}</th>
+        <th scope="col" class="sheet-num">{% translate "Profit" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in rows %}
-        <tr>
+        <tr{% if row.totals.empty %} class="text-muted"{% endif %}>
           <th scope="row" class="text-left">{{ row.month|date:"F"|capfirst }}</th>
-          <td class="tabular-nums">{{ row.totals.received }}</td>
-          <td class="tabular-nums">
+          <td class="sheet-num whitespace-nowrap">{{ row.totals.received }}</td>
+          <td class="sheet-num">
             {% if row.breakdown %}
               <details>
-                <summary>{{ row.totals.spent }} <span class="sr-only">{% translate "by category" %}</span></summary>
+                <summary class="whitespace-nowrap">{{ row.totals.spent }} <span class="sr-only">{% translate "by category" %}</span></summary>
                 <dl class="mt-2 space-y-2 text-sm">
                   {% for category, amount in row.breakdown %}
-                    <div><dt class="text-muted">{{ category }}</dt><dd>{{ amount }}</dd></div>
+                    <div><dt class="text-muted">{{ category }}</dt><dd class="whitespace-nowrap">{{ amount }}</dd></div>
                   {% endfor %}
                 </dl>
               </details>
-            {% else %}{{ row.totals.spent }}{% endif %}
+            {% else %}<span class="whitespace-nowrap">{{ row.totals.spent }}</span>{% endif %}
           </td>
-          <td class="tabular-nums{% if row.totals.negative %} text-danger{% endif %}">{{ row.totals.profit }}</td>
+          <td class="sheet-num whitespace-nowrap{% if row.totals.negative %} text-danger{% endif %}">{{ row.totals.profit }}</td>
         </tr>
       {% endfor %}
     </tbody>
     <tfoot>
       <tr class="font-semibold">
         <th scope="row" class="text-left">{% translate "Year total" %}</th>
-        <td class="tabular-nums">{{ totals.received }}</td>
-        <td class="tabular-nums">{{ totals.spent }}</td>
-        <td class="tabular-nums{% if totals.negative %} text-danger{% endif %}">{{ totals.profit }}</td>
+        <td class="sheet-num whitespace-nowrap">{{ totals.received }}</td>
+        <td class="sheet-num whitespace-nowrap">{{ totals.spent }}</td>
+        <td class="sheet-num whitespace-nowrap{% if totals.negative %} text-danger{% endif %}">{{ totals.profit }}</td>
       </tr>
     </tfoot>
   </table>

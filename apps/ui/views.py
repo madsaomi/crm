@@ -381,7 +381,9 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
             if column.sort_field(self.model):
                 query["sort"] = f"-{index}" if current == "ascending" else str(index)
                 url = "?" + query.urlencode()
-            headers.append({"label": column.label, "url": url, "direction": current})
+            headers.append(
+                {"label": column.label, "url": url, "direction": current, "numeric": column.numeric}
+            )
         return headers
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:

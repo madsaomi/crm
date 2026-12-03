@@ -335,6 +335,18 @@ def test_list_filters_by_branch_and_period(world, client):
     assert listed(branch=world["univer"].pk) == [past]
 
 
+def test_booking_list_keeps_date_in_one_line(world, client):
+    booking = book(world)
+    client.force_login(world["manager"])
+
+    html = client.get(reverse("schedule:booking_list")).content.decode()
+    detail_url = reverse("schedule:booking_detail", args=[booking.pk])
+    assert (
+        f'<td class="whitespace-nowrap"><a href="{detail_url}" class="link">'
+        f"{booking.date:%d.%m.%Y}</a></td>" in html
+    )
+
+
 def test_archive_and_restore_through_the_screens(world, client):
     booking = book(world)
     client.force_login(world["manager"])
