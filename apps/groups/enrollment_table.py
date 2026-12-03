@@ -91,7 +91,9 @@ class EnrollmentTable:
 
     @property
     def student_roster_columns(self) -> int:
-        return 3 + self.show_contract + len(self.extra_columns)
+        """Columns of the student card's list: group, dates, status, and the
+        optional contract, money and actions."""
+        return 3 + self.show_contract + self.has_actions + len(self.extra_columns)
 
 
 def _ordered(enrollments: QuerySet) -> list[Enrollment]:
@@ -157,15 +159,21 @@ def student_enrollments(student: Student, user, *, include_archived: bool) -> Qu
     return manager.filter(student=student, group__in=visible_groups(groups.all(), user))
 
 
-def student_enrollments_table(student: Student, user) -> EnrollmentTable:
-    """The student card's groups (read-only: changes are made on the group card)."""
+def student_enrollments_table(
+    student: Student, user, *, can_change: bool = False
+) -> EnrollmentTable:
+    """The student card's groups; ``can_change`` adds the same row actions as
+    the group card, so a call about quitting is handled without leaving the
+    student (the action pages come back here through ``?next=``)."""
     enrollments = _ordered(student_enrollments(student, user, include_archived=False))
     extra = roster_columns_for(None, enrollments, user) if enrollments else []
+    actions = ENROLLMENT_ACTIONS if can_change else ()
     rows = [
         EnrollmentRow(
             enrollment=e,
             subject=str(e.group),
             subject_url=e.group.get_absolute_url(),
+            actions=[(a, a.url(e)) for a in actions if a.visible(e, user)],
             extras=tuple(values.get(e.pk) for _column, values in extra),
         )
         for e in enrollments
@@ -176,5 +184,6 @@ def student_enrollments_table(student: Student, user) -> EnrollmentTable:
         next=student.get_absolute_url(),
         empty_text=_("Not enrolled in any group yet."),
         show_contract=can_see_contracts(user),
+        has_actions=any(row.actions for row in rows),
         extra_columns=tuple(column for column, _values in extra),
     )

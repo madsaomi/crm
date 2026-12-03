@@ -9,6 +9,7 @@
           <th scope="col">{% translate "Dates" %}</th>
           <th scope="col">{% translate "Status" %}</th>
           {% for column in table.extra_columns %}<th scope="col"{% if column.numeric %} class="sheet-num"{% endif %}>{{ column.label }}</th>{% endfor %}
+          {% if table.has_actions %}<th scope="col" class="print:hidden"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       {% if table.active_rows %}

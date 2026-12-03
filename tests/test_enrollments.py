@@ -3,6 +3,7 @@ what teachers may see of students (SPEC §4, §5.5)."""
 
 import datetime
 import pathlib
+from urllib.parse import urlencode
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -544,6 +545,104 @@ def test_teacher_sees_only_their_groups_on_the_student_card(world, students, gro
 
     assert groups["a"].get_absolute_url() in content
     assert groups["b"].get_absolute_url() not in content and "B-1" not in content
+
+
+def test_manager_transfers_and_marks_as_left_from_the_student_card(
+    world, students, groups, client
+):
+    ivan = students["ivan"]
+    current = enroll(ivan, groups["a"], world["manager"], number="A-1")
+    former = enroll(ivan, groups["b"], world["manager"], number="B-1")
+    services.leave(former, end_date=START, left_reason="—", by=world["manager"])
+    student_url = ivan.get_absolute_url()
+    transfer = reverse("groups:group_enrollment_transfer", args=[groups["a"].pk, current.pk])
+    leave = reverse("groups:group_enrollment_leave", args=[groups["a"].pk, current.pk])
+    client.force_login(world["manager"])
+
+    content = client.get(student_url).content.decode()
+
+    # The actions come back to the student card, not to the group card.
+    assert f"{transfer}?next={student_url}" in content
+    assert f"{leave}?next={student_url}" in content
+    assert "Перевести" in content and "Отчислить" in content
+    # A former enrollment has nothing left to change.
+    former_leave = reverse("groups:group_enrollment_leave", args=[groups["b"].pk, former.pk])
+    assert former_leave not in content
+
+    response = client.post(
+        f"{leave}?next={student_url}",
+        {
+            "end_date": "2026-09-10",
+            "left_reason": "Переехал",
+            "record_version": record_version(current),
+        },
+    )
+
+    assert response.status_code == 302 and response.url == student_url
+    current.refresh_from_db()
+    assert current.status == EnrollmentStatus.LEFT
+
+
+def test_teacher_and_supporter_change_nothing_from_the_student_card(
+    world, students, groups, client, make_user
+):
+    ivan = students["ivan"]
+    enrollment = enroll(ivan, groups["a"], world["manager"])
+    transfer = reverse("groups:group_enrollment_transfer", args=[groups["a"].pk, enrollment.pk])
+    pick = reverse("groups:student_enroll", args=[ivan.pk])
+
+    for reader in (world["aysulu"], make_user("sup", Role.SUPPORTER)):
+        client.force_login(reader)
+        content = client.get(ivan.get_absolute_url()).content.decode()
+        assert groups["a"].get_absolute_url() in content
+        assert transfer not in content and pick not in content
+        assert client.get(pick).status_code == 403
+
+
+def test_student_card_offers_enroll_in_a_group(world, students, groups, client):
+    from apps.groups.student_card import student_groups_region
+
+    ivan = students["ivan"]
+    client.force_login(world["manager"])
+
+    content = client.get(ivan.get_absolute_url()).content.decode()
+
+    assert reverse("groups:student_enroll", args=[ivan.pk]) in content
+    assert "Зачислить в группу" in content
+    # An archived student is enrolled nowhere: no button for them.
+    ivan.archive(by=world["manager"])
+    assert student_groups_region(ivan, world["manager"]).context["enroll_url"] is None
+
+
+def test_enroll_from_the_student_card_picks_a_group_then_goes_to_its_enroll_page(
+    world, students, groups, client
+):
+    ivan = students["ivan"]
+    enroll(ivan, groups["a"], world["manager"], number="A-1")
+    full = make_group(
+        world, capacity=1, room=world["uni_room"], teacher=world["bekzod"], weekdays=TTS
+    )
+    enroll(students["olga"], full, world["manager"], number="F-1")
+    groups["a2"].status = GroupStatus.FINISHED
+    groups["a2"].save()
+    url = reverse("groups:student_enroll", args=[ivan.pk])
+    client.force_login(world["manager"])
+
+    page = client.get(url)
+
+    # Not the group Ivan studies in, not a full one, not a finished one.
+    assert set(page.context["form"].fields["group"].queryset) == {groups["b"]}
+    assert "Зачисление: Иванов" in page.content.decode()
+    assert client.post(url, {"group": groups["a"].pk}).status_code == 200
+
+    response = client.post(url, {"group": groups["b"].pk})
+
+    query = urlencode({"student": ivan.pk, "next": ivan.get_absolute_url()})
+    assert response.status_code == 302
+    assert response.url == reverse("groups:group_enroll", args=[groups["b"].pk]) + "?" + query
+    assert not Enrollment.objects.filter(group=groups["b"]).exists()
+    enroll_page = client.get(response.url)
+    assert enroll_page.context["form"].initial["student"] == ivan.pk
 
 
 # --- teachers and students ---------------------------------------------------

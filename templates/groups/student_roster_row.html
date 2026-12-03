@@ -10,5 +10,8 @@
     {% if enrollment.left_reason %}<div class="text-xs text-muted">{{ enrollment.left_reason }}</div>{% endif %}
   </td>
   {% for value in row.extras %}<td class="sheet-num whitespace-nowrap{% if value.alert %} text-danger{% endif %}">{{ value.text|default:"—" }}</td>{% endfor %}
+  {% if table.has_actions %}
+    <td class="w-px whitespace-nowrap print:hidden">{% include "components/row_actions.html" with actions=row.actions next=table.next %}</td>
+  {% endif %}
 </tr>
 {% endwith %}

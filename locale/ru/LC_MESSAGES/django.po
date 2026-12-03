@@ -4746,3 +4746,12 @@ msgstr "Начислить за этот месяц всем ученикам г
 
 msgid "today"
 msgstr "сегодня"
+
+msgid "Enroll in a group"
+msgstr "Зачислить в группу"
+
+msgid "Enroll: %(student)s"
+msgstr "Зачисление: %(student)s"
+
+msgid "No group has a free seat right now."
+msgstr "Сейчас нет групп со свободными местами."

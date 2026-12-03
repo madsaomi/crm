@@ -184,6 +184,24 @@ class EnrollForm(StyledFormMixin, forms.Form):
         self.fields["student"].queryset = students
 
 
+class PickGroupForm(StyledFormMixin, forms.Form):
+    """Step one of enrolling from the student card: which group. The
+    enrollment itself is the group's «Enroll» page, with the student filled in."""
+
+    group = GroupChoiceField(
+        label=_("Group"),
+        queryset=Group.objects.none(),
+        help_text=_("Only groups with free seats that have not finished."),
+    )
+
+    def __init__(self, *args, groups: QuerySet, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["group"].queryset = groups
+        if not groups.exists():
+            # An empty list alone reads like a broken page.
+            self.fields["group"].help_text = _("No group has a free seat right now.")
+
+
 class TransferForm(StyledFormMixin, forms.Form):
     """Move a student to another group; ``services.transfer`` checks the rules."""
 

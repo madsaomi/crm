@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from django.db.models import Model, Q, QuerySet
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
@@ -55,7 +56,7 @@ from apps.ui.views import (
 from . import services
 from .enrollment_table import group_enrollments_table
 from .events import notify_enrolled
-from .forms import EnrollForm, LeaveForm, TransferForm
+from .forms import EnrollForm, LeaveForm, PickGroupForm, TransferForm
 from .models import Enrollment, Group, GroupStatus, _short_name
 from .policy import (
     can_see_contracts,
@@ -473,6 +474,57 @@ class EnrollView(GroupChildFormView):
         # application enrolled); they are told, not imported.
         notify_enrolled(self.request, enrollment)
         return enrollment
+
+
+class StudentEnrollPickView(GroupSection, WriteFormView, FormView):
+    """«Enroll in a group» from the student card: pick a group, then go on to
+    that group's «Enroll» page with the student filled in. That page does the
+    enrolling (and its checks) and comes back to the student card (``?next=``),
+    so nothing is saved here."""
+
+    form_class = PickGroupForm
+
+    @cached_property
+    def student(self) -> Student:
+        students = visible_students(Student.objects.all(), self.request.user)
+        return get_object_or_404(students, pk=self.kwargs["student_pk"])
+
+    def target_groups(self) -> QuerySet:
+        studying = Enrollment.objects.active().filter(student=self.student).values("group")
+        groups = (
+            Group.objects.exclude(status=GroupStatus.FINISHED)
+            .exclude(pk__in=studying)
+            .select_related("teacher", "level")
+        )
+        return with_free_seats(visible_groups(groups, self.request.user))
+
+    def get_form_kwargs(self) -> dict[str, Any]:
+        return {**super().get_form_kwargs(), "groups": self.target_groups()}
+
+    def get_cancel_url(self) -> str:
+        return self.student.get_absolute_url()
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        student_url = self.student.get_absolute_url()
+        context.update(
+            page_title=gettext("Enroll: %(student)s") % {"student": self.student},
+            submit_label=_("Next"),
+            breadcrumbs=[
+                {
+                    "label": capfirst(Student._meta.verbose_name_plural),
+                    "url": reverse("students:student_list"),
+                },
+                {"label": str(self.student), "url": student_url},
+            ],
+        )
+        return context
+
+    def form_valid(self, form: PickGroupForm) -> HttpResponse:
+        # Not ``super()``: that would save and say «Saved.» — nothing is saved yet.
+        group = form.cleaned_data["group"]
+        query = urlencode({"student": self.student.pk, "next": self.student.get_absolute_url()})
+        return HttpResponseRedirect(reverse("groups:group_enroll", args=[group.pk]) + "?" + query)
 
 
 class TransferView(EnrollmentChildMixin, GroupChildFormView):
