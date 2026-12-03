@@ -195,6 +195,50 @@
     @apply p-6 sm:p-7;
   }
 
+  /* --- feedback: messages, empty states, the loading bar (static/js/feedback.js) --- */
+  .message {
+    @apply flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm transition duration-300;
+  }
+  .message-leaving {
+    @apply -translate-y-1 opacity-0;
+  }
+  .message-close {
+    @apply -my-0.5 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded opacity-60 hover:bg-black/5 hover:opacity-100;
+  }
+  .empty-state {
+    @apply flex flex-col items-center gap-3 border-dashed px-6 py-10 text-center;
+  }
+  .empty-state-icon {
+    @apply inline-flex size-12 items-center justify-center rounded-full bg-hover text-muted;
+  }
+  /* A thin bar on top while a page or an htmx answer is on its way. */
+  html.is-loading body::before {
+    content: "";
+    @apply fixed inset-x-0 top-0 z-50 h-0.5 bg-accent print:hidden;
+    transform-origin: left;
+    animation: page-progress 1.6s ease-out infinite;
+  }
+  @keyframes page-progress {
+    0% {
+      transform: scaleX(0);
+      opacity: 1;
+    }
+    70% {
+      transform: scaleX(0.85);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html.is-loading body::before {
+      animation: none;
+      @apply opacity-60;
+    }
+  }
+
   /* A key number on the home page (apps.ui.home): label, big value, note. */
   /* As many tiles in a row as fit (all five on a laptop), never one left alone. */
   .stat-grid {

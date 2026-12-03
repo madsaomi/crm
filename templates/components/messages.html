@@ -1,9 +1,14 @@
-{# Django messages by level: error red (role="alert"), warning amber (asks for an action), info accent (neutral news), success and the rest green. #}
+{% load i18n ui %}
+{# Django messages by level: error red (role="alert"), warning amber (asks for an action), info accent (neutral news), success and the rest green. Each has an icon and a close button; success messages fade out by themselves (static/js/feedback.js). #}
 {% if messages %}
 <ul class="mb-4 space-y-2" aria-live="polite">
   {% for message in messages %}
-    <li class="rounded-lg px-3 py-2 text-sm {% if message.level_tag == 'error' %}bg-danger-soft text-danger{% elif message.level_tag == 'warning' %}bg-warning-soft text-warning{% elif message.level_tag == 'info' %}bg-accent-soft text-accent{% else %}bg-success-soft text-success{% endif %}"
-        {% if message.level_tag == 'error' %}role="alert"{% endif %}>{{ message }}</li>
+    <li class="message {% if message.level_tag == 'error' %}bg-danger-soft text-danger{% elif message.level_tag == 'warning' %}bg-warning-soft text-warning{% elif message.level_tag == 'info' %}bg-accent-soft text-accent{% else %}bg-success-soft text-success{% endif %}"
+        {% if message.level_tag == 'error' %}role="alert"{% elif message.level_tag == 'success' %}data-message-autohide{% endif %}>
+      {% if message.level_tag == 'error' %}{% icon "alert-circle" "size-4 mt-0.5" %}{% elif message.level_tag == 'warning' %}{% icon "alert-triangle" "size-4 mt-0.5" %}{% elif message.level_tag == 'info' %}{% icon "info-circle" "size-4 mt-0.5" %}{% else %}{% icon "circle-check" "size-4 mt-0.5" %}{% endif %}
+      <span class="min-w-0 flex-1">{{ message }}</span>
+      <button type="button" class="message-close" data-message-close aria-label="{% translate 'Close' %}">{% icon "x" "size-3.5" %}</button>
+    </li>
   {% endfor %}
 </ul>
 {% endif %}
