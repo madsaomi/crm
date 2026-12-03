@@ -100,6 +100,19 @@
     <button type="button" class="btn btn-sm btn-icon btn-ghost modal-close" data-modal-close aria-label="{% translate "Close" %}">{% icon "x" %}</button>
     <div id="modal-body"></div>
   </dialog>
+  {# An in-place (htmx) action that failed — server error or no network — says so here (static/js/feedback.js). #}
+  {# A manual popover, so it also shows above the open modal window; «hidden» covers browsers without popovers. #}
+  <div id="request-error" class="request-error print:hidden" role="alert" popover="manual" hidden
+       data-offline="{% translate 'No connection to the server. Nothing was saved — check the network and try again.' %}"
+       data-failed="{% translate 'Could not save: the server answered with an error. Refresh the page and try again.' %}"
+       data-denied="{% translate 'You do not have access to this action.' %}"
+       data-load-failed="{% translate 'Could not load the data. Check the network and refresh the page.' %}">
+    <div class="message bg-danger-soft text-danger">
+      {% icon "alert-circle" "size-4 mt-0.5" %}
+      <span class="min-w-0 flex-1" data-request-error-text></span>
+      <button type="button" class="message-close" data-request-error-close aria-label="{% translate 'Close' %}">{% icon "x" "size-3.5" %}</button>
+    </div>
+  </div>
 {% endif %}
 </body>
 </html>
