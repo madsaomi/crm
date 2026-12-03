@@ -11,7 +11,7 @@
           <th scope="col" class="min-w-28 sm:min-w-48"><span class="att-num">№</span>{% translate "Student" %}</th>
           {% for column in columns %}
             {% with lesson=column.lesson %}
-              <th scope="col" class="att-col{% if lesson.status == "cancelled" %} att-col-off{% endif %}{% if lesson.effective_date == today %} att-col-today{% endif %}" title="{{ lesson.effective_date|date:'D, d.m' }}"{% if lesson.effective_date == today %} aria-current="date"{% endif %}>
+              <th scope="col" id="lesson-{{ lesson.pk }}" class="att-col{% if lesson.status == "cancelled" %} att-col-off{% endif %}{% if lesson.effective_date == today %} att-col-today{% endif %}" title="{{ lesson.effective_date|date:'D, d.m' }}"{% if lesson.effective_date == today %} aria-current="date"{% endif %}>
                 <span class="att-col-num">{{ forloop.counter }}</span>
                 <span class="att-col-date">{{ lesson.effective_date|date:"d.m" }}</span>
                 {% if lesson.effective_date == today %}<span class="att-col-note att-today-note">{% translate "today" %}</span>{% endif %}

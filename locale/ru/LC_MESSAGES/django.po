@@ -4746,3 +4746,6 @@ msgstr "Начислить за этот месяц всем ученикам г
 
 msgid "today"
 msgstr "сегодня"
+
+msgid "Not fully marked"
+msgstr "Не до конца отмечены"

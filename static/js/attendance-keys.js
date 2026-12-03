@@ -99,9 +99,16 @@
     }, 30);
   });
 
+  // Scrolls to the lesson named in the address (#lesson-<pk>, from the home
+  // page's «Not fully marked»), else to today's column.
   function showToday(frame) {
     if (!frame || frame.scrollWidth <= frame.clientWidth) return;
-    const today = frame.querySelector(".att-sheet th.att-col-today");
+    const wanted = location.hash.startsWith("#lesson-")
+      ? document.getElementById(location.hash.slice(1))
+      : null;
+    const today =
+      (wanted && frame.contains(wanted) ? wanted : null) ||
+      frame.querySelector(".att-sheet th.att-col-today");
     if (!today) return;
     const name = frame.querySelector(".att-sheet thead th");
     const visibleLeft = name.getBoundingClientRect().right;
