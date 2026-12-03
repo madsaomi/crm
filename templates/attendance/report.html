@@ -29,8 +29,8 @@
   {% endfor %}
   <input type="hidden" name="sort" value="{{ sort }}">
   <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-    <button type="submit" class="btn btn-primary">{% translate "Apply" %}</button>
-    <a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>
+    <button type="submit" class="btn">{% translate "Apply" %}</button>
+    {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
   </div>
 </form>
 

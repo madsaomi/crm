@@ -1,7 +1,7 @@
 {% load i18n ui %}
 {# Results of the quick search (Ctrl+K), swapped into the dialog of base.html. Each result is an option the arrow keys move through (static/js/search.js). #}
 {% if not term %}
-  <p class="search-hint">{% translate "Type a student's name or phone, a group, a contract number or a section." %}</p>
+  <p class="search-hint">{{ search_hint }}</p>
 {% elif too_short %}
   <p class="search-hint">{% translate "Type at least two characters." %}</p>
 {% elif not menu_links and not groups %}

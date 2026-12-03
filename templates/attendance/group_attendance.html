@@ -23,7 +23,7 @@
       <form method="post" action="{{ open_month_url }}">
         {% csrf_token %}
         <input type="hidden" name="billing_month" value="{{ month|date:'Y-m' }}">
-        <button type="submit" class="btn btn-primary btn-sm">{% translate "Open month" %}</button>
+        <button type="submit" class="btn btn-sm">{% translate "Open month" %}</button>
       </form>
     {% endif %}
   </div>

@@ -23,8 +23,8 @@
               <td class="whitespace-nowrap">{{ row.lesson.effective_time|time:"H:i" }}</td>
               <td>{{ row.group }}</td>
               <td>{{ row.group.room.name }}</td>
-              <td class="whitespace-nowrap {% if row.marks < row.students %}text-danger{% endif %}">{{ row.marks }} / {{ row.students }}</td>
-              <td class="w-px whitespace-nowrap"><a href="{{ row.sheet_url }}" class="btn btn-primary btn-sm">{% translate "Mark attendance" %}</a></td>
+              <td class="whitespace-nowrap {% if row.marks < row.students %}text-warning{% endif %}">{{ row.marks }} / {{ row.students }}</td>
+              <td class="w-px whitespace-nowrap"><a href="{{ row.sheet_url }}" class="btn btn-sm">{% translate "Mark attendance" %}</a></td>
             </tr>
           {% endfor %}
         </tbody>
