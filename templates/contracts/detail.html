@@ -1,16 +1,26 @@
 {% extends "ui/detail.html" %}
 {% load i18n %}
+{# Contract card: the facts in one strip (.facts, as on the group card), the comment and the reason under it, then the scan and «Cancel the contract». #}
 {% block card_main %}
-<section class="card card-padded">
-  <dl class="space-y-3">
-    <div><dt class="field-label">{% translate "Student" %}</dt><dd><a class="link" href="{{ object.student.get_absolute_url }}">{{ object.student }}</a></dd></div>
-    <div><dt class="field-label">{% translate "Status" %}</dt><dd>{{ object.get_status_display }}</dd></div>
-    {% if object.signed_on %}<div><dt class="field-label">{% translate "Signed on" %}</dt><dd>{{ object.signed_on|date:"d.m.Y" }}</dd></div>{% endif %}
-    {% if object.terminated_on %}<div><dt class="field-label">{% translate "Terminated on" %}</dt><dd>{{ object.terminated_on|date:"d.m.Y" }}</dd></div>{% endif %}
-    {% if object.comment %}<div><dt class="field-label">{% translate "Comment" %}</dt><dd>{{ object.comment }}</dd></div>{% endif %}
-    {% if object.is_archived and object.archive_reason %}<div><dt class="field-label">{% translate "Reason for cancelling" %}</dt><dd>{{ object.archive_reason }}</dd></div>{% endif %}
+<section class="card card-padded" aria-labelledby="contract-facts-title">
+  <h2 id="contract-facts-title" class="mb-4 text-lg font-semibold">{% translate "Contract" %}</h2>
+  <dl class="facts">
+    <div class="fact min-w-0"><dt>{% translate "Student" %}</dt><dd><a class="link" href="{{ object.student.get_absolute_url }}">{{ object.student }}</a></dd></div>
+    <div class="fact"><dt>{% translate "Status" %}</dt><dd>{{ object.get_status_display }}</dd></div>
+    {% if object.signed_on %}<div class="fact"><dt>{% translate "Signed on" %}</dt><dd>{{ object.signed_on|date:"d.m.Y" }}</dd></div>{% endif %}
+    {% if object.terminated_on %}<div class="fact"><dt>{% translate "Terminated on" %}</dt><dd>{{ object.terminated_on|date:"d.m.Y" }}</dd></div>{% endif %}
   </dl>
-  {% if scan_url %}<a class="btn mt-3" href="{{ scan_url }}">{% translate "Scan" %}</a>{% endif %}
-  {% if cancel_contract_url %}<a class="btn btn-danger mt-3" href="{{ cancel_contract_url }}?next={{ request.path|urlencode }}">{% translate "Cancel the contract" %}</a>{% endif %}
+  {% if object.comment or object.is_archived and object.archive_reason %}
+    <dl class="facts-more">
+      {% if object.comment %}<div class="basis-full min-w-0"><dt>{% translate "Comment" %}:</dt><dd class="min-w-0 whitespace-pre-line">{{ object.comment }}</dd></div>{% endif %}
+      {% if object.is_archived and object.archive_reason %}<div class="basis-full min-w-0"><dt>{% translate "Reason for cancelling" %}:</dt><dd class="min-w-0">{{ object.archive_reason }}</dd></div>{% endif %}
+    </dl>
+  {% endif %}
+  {% if scan_url or cancel_contract_url %}
+    <div class="mt-4 flex flex-wrap gap-2 print:hidden">
+      {% if scan_url %}<a class="btn" href="{{ scan_url }}">{% translate "Scan" %}</a>{% endif %}
+      {% if cancel_contract_url %}<a class="btn btn-danger" href="{{ cancel_contract_url }}?next={{ request.path|urlencode }}">{% translate "Cancel the contract" %}</a>{% endif %}
+    </div>
+  {% endif %}
 </section>
 {% endblock %}

@@ -36,3 +36,11 @@ def test_no_inline_handlers_in_the_page_frame(client, make_user):
     page = client.get(reverse("students:student_list")).content.decode()
     assert "onchange=" not in page
     assert 'name="language" data-autosubmit' in page
+
+
+def test_profit_report_offers_reset_only_for_another_year(client, make_user):
+    client.force_login(make_user("profit-admin", Role.ADMIN))
+    url = reverse("expenses:profit_report")
+    assert ">Сбросить</a>" not in client.get(url).content.decode()
+    other = client.get(url, {"year": "2025"}).content.decode()
+    assert f'<a href="{url}" class="btn">Сбросить</a>' in other

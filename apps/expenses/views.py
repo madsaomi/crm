@@ -213,6 +213,9 @@ class ProfitReportView(ReadRequiredMixin, ScreenMixin, TemplateView):
             last_year=LAST_YEAR,
             branches=branches,
             branch=branch,
+            # «Reset» back to this year and the whole center, as on the lists.
+            is_filtered=bool(branch) or year != timezone.localdate().year,
+            reset_url=self.request.path,
             rows=[
                 {
                     "month": row.month,

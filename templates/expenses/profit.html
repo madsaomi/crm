@@ -17,7 +17,10 @@
       {% endfor %}
     </select>
   </div>
-  <button type="submit" class="btn">{% translate "Apply" %}</button>
+  <div class="flex gap-2">
+    <button type="submit" class="btn">{% translate "Apply" %}</button>
+    {% if is_filtered %}<a href="{{ reset_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+  </div>
 </form>
 {% if branch %}
   <p class="mb-4 text-sm text-muted">{% translate "Payments are recorded for the whole center. With a branch selected, profit is the center’s receipts minus only that branch’s expenses, not the branch’s profit." %}</p>
