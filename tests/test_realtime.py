@@ -234,6 +234,7 @@ def test_services_publish_only_metadata_after_commit_and_silence_after_rollback(
                 "type": "changed",
                 "topic": topic,
                 "kind": kind,
+                "origin": "",  # no browser tab behind a service call
             }
             assert await subscriber.receive_nothing(timeout=0.1)
 
