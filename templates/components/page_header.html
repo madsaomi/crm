@@ -1,4 +1,12 @@
 {% load i18n ui %}
+{# Breadcrumbs: a «breadcrumbs» list of {label, url} in the page context (cards and forms, apps.ui.views) shows above the title, not in a modal. #}
+{% if breadcrumbs and not modal %}
+<nav class="crumbs print:hidden" aria-label="{% translate 'Breadcrumbs' %}">
+  <ol>
+    {% for crumb in breadcrumbs %}<li><a href="{{ crumb.url }}" class="crumb-link">{{ crumb.label }}</a>{% icon "chevron-right" "size-3.5 text-muted" %}</li>{% endfor %}
+  </ol>
+</nav>
+{% endif %}
 {# Params: title; add_url (optional, shown only when given); add_label (optional, the add button's text, default «Add»); actions (optional: name of a template with the page's buttons, rendered with the page context); printable (optional: show the «Print» button) #}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
   <h1 class="min-w-0 break-words text-2xl font-semibold"{% if modal %} id="modal-title"{% endif %}>{{ title }}</h1>

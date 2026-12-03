@@ -30,6 +30,7 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views import View
@@ -169,6 +170,12 @@ class ScreenMixin:
 
     def get_list_url(self) -> str:
         return reverse(self.get_list_url_name())
+
+    def list_crumb(self) -> dict[str, str]:
+        """The first step of the breadcrumbs above a card or a form: back to the list."""
+        model = getattr(self, "model", None)
+        label = capfirst(model._meta.verbose_name_plural) if model is not None else ""
+        return {"label": label, "url": self.get_list_url()}
 
     def live_target(self) -> str | None:
         if (
@@ -582,6 +589,7 @@ class ArchivableDetailView(ScopedObjectMixin, ReadRequiredMixin, ScreenMixin, De
         context.update(
             card_regions=regions,
             page_title=str(obj),
+            breadcrumbs=[self.list_crumb()],
             is_archived=obj.is_archived,
             edit_url=self._url("update", can_write and not obj.is_archived),
             archive_url=self._url("archive", can_write and not obj.is_archived),
@@ -704,6 +712,7 @@ class WriteCreateView(WriteFormView, CreateView):
         context["page_title"] = getattr(self.model, "create_title", None) or (
             _("New %(name)s") % {"name": self.model._meta.verbose_name}
         )
+        context["breadcrumbs"] = [self.list_crumb()]
         return context
 
 
@@ -715,6 +724,10 @@ class WriteUpdateView(ScopedObjectMixin, VersionedModelUpdateMixin, WriteFormVie
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["page_title"] = _("Edit: %(what)s") % {"what": self.object}
+        crumbs = [self.list_crumb()]
+        if hasattr(self.object, "get_absolute_url"):
+            crumbs.append({"label": str(self.object), "url": self.object.get_absolute_url()})
+        context["breadcrumbs"] = crumbs
         return context
 
 

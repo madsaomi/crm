@@ -195,6 +195,17 @@
     @apply p-6 sm:p-7;
   }
 
+  /* --- breadcrumbs above a card or a form (components/page_header.html) --- */
+  .crumbs ol {
+    @apply mb-1 flex flex-wrap items-center gap-1 text-sm text-muted;
+  }
+  .crumbs li {
+    @apply flex min-w-0 items-center gap-1;
+  }
+  .crumb-link {
+    @apply max-w-[16rem] truncate hover:text-ink hover:underline;
+  }
+
   /* --- feedback: messages, empty states, the loading bar (static/js/feedback.js) --- */
   .message {
     @apply flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm transition duration-300;

@@ -1,0 +1,29 @@
+"""Breadcrumbs above a card and its forms lead back to the list (components/page_header.html)."""
+
+from django.urls import reverse
+
+from apps.accounts.roles import Role
+from apps.students.models import Student
+
+
+def test_card_and_edit_form_show_the_way_back(client, make_user):
+    client.force_login(make_user("crumbs", Role.ADMIN))
+    pupil = Student.objects.create(last_name="Crumbs", first_name="Test")
+    list_url = reverse("students:student_list")
+
+    card = client.get(pupil.get_absolute_url())
+    assert card.context["breadcrumbs"][0]["url"] == list_url
+    assert 'class="crumbs' in card.content.decode()
+
+    edit = client.get(reverse("students:student_update", args=[pupil.pk]))
+    crumbs = edit.context["breadcrumbs"]
+    assert [c["url"] for c in crumbs] == [list_url, pupil.get_absolute_url()]
+
+    create = client.get(reverse("students:student_create"))
+    assert [c["url"] for c in create.context["breadcrumbs"]] == [list_url]
+
+
+def test_list_pages_have_no_breadcrumbs(client, make_user):
+    client.force_login(make_user("crumbs2", Role.ADMIN))
+    page = client.get(reverse("students:student_list"))
+    assert 'class="crumbs' not in page.content.decode()

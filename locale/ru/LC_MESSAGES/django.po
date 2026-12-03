@@ -4654,3 +4654,7 @@ msgstr[2] "%(years)s лет"
 #. student-card
 msgid "Former groups"
 msgstr "Прежние группы"
+
+#. breadcrumbs
+msgid "Breadcrumbs"
+msgstr "Навигация"
