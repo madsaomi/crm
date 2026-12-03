@@ -18,7 +18,7 @@
   </dl>
   {% if not object.is_archived %}
     {% if object.status == "open" %}
-      <a class="btn btn-primary btn-sm" href="{% url 'tasks:task_close' object.pk %}">{% translate "Mark done" %}</a>
+      <a class="btn btn-primary btn-sm" href="{% url 'tasks:task_close' object.pk %}" data-modal>{% translate "Mark done" %}</a>
     {% else %}
       <form method="post" action="{% url 'tasks:task_reopen' object.pk %}">
         {% csrf_token %}{% record_version_input object %}

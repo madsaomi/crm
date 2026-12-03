@@ -6,8 +6,9 @@
 {% include "components/messages.html" %}
 {% include "ui/saved_views.html" %}
 <nav class="mb-4 flex flex-wrap gap-1 border-b border-line pb-2" aria-label="{% translate 'Task period' %}">
-  {% for key, label in tabs %}
-    <a href="{% querystring tab=key page=None %}" class="tab {% if key == tab %}tab-current{% endif %} {% if key == 'overdue' %}text-danger{% endif %}" {% if key == tab %}aria-current="page"{% endif %}>{{ label }}</a>
+  {# Red only while something is actually overdue; "Completed" has no count (count is None). #}
+  {% for key, label, count in tabs %}
+    <a href="{% querystring tab=key page=None %}" class="tab {% if key == tab %}tab-current{% endif %} {% if key == 'overdue' and count %}text-danger{% endif %}" {% if key == tab %}aria-current="page"{% endif %}>{{ label }}{% if count is not None %}<span class="ml-1.5 tabular-nums {% if key != 'overdue' or not count %}text-muted{% endif %}">{{ count }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 <form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
