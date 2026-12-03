@@ -76,7 +76,7 @@
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <label for="language-select" class="sr-only">{% translate "Language" %}</label>
-        <select id="language-select" name="language" onchange="this.form.submit()" class="input input-sm">
+        <select id="language-select" name="language" data-autosubmit class="input input-sm">
           {% get_available_languages as LANGUAGES %}
           {% for code, name in LANGUAGES %}
             <option value="{{ code }}" {% if code == LANGUAGE_CODE %}selected{% endif %}>{{ name }}</option>

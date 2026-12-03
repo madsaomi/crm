@@ -29,3 +29,10 @@ def test_attendance_report_offers_reset_only_when_filtered(client, make_user):
     client.force_login(make_user("rep-admin", Role.ADMIN))
     url = reverse("attendance:report")
     assert ">Сбросить</a>" not in client.get(url).content.decode()
+
+
+def test_no_inline_handlers_in_the_page_frame(client, make_user):
+    client.force_login(make_user("inline", Role.ADMIN))
+    page = client.get(reverse("students:student_list")).content.decode()
+    assert "onchange=" not in page
+    assert 'name="language" data-autosubmit' in page

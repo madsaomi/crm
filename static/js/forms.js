@@ -3,7 +3,8 @@
 //   type: 690000 → «690 000», so a missing or extra zero is easy to see;
 // - a form marked data-warn-unsaved (templates/ui/form.html) asks before the
 //   page is left with changes that were not saved;
-// - «/» outside a field puts the cursor in the list's search (templates/ui/list.html).
+// - «/» outside a field puts the cursor in the list's search (templates/ui/list.html);
+// - a select marked data-autosubmit sends its form on change (the language).
 (function () {
   "use strict";
 
@@ -43,6 +44,13 @@
     event.preventDefault();
     search.focus();
     search.select();
+  });
+
+  document.addEventListener("change", function (event) {
+    const field = event.target;
+    if (field.matches && field.matches("select[data-autosubmit]") && field.form) {
+      field.form.requestSubmit();
+    }
   });
 
   // --- unsaved changes ------------------------------------------------------
