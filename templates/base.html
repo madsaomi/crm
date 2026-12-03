@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# The page name first, then the CRM: several tabs stay apart («Каримов Айсулу · CRM учебного центра»). #}
   <title>{% block title %}{% translate "Learning Center CRM" %}{% endblock %}{% block title_suffix %} · {% translate "Learning Center CRM" %}{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=21">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=22">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/menu.js' %}" defer></script>
   <script src="{% static 'js/realtime.js' %}" defer></script>
@@ -22,6 +22,8 @@
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{# The first Tab stop: past the menu straight to the page. #}
+<a href="#main" class="skip-link">{% translate "Skip to content" %}</a>
 {% if user.is_authenticated and nav_sections %}
   {# One menu for the whole CRM: a sidebar from 1024px; below that the same menu opens from «Меню». #}
   <div class="min-h-screen lg:flex" x-data="{ menuOpen: false }">
@@ -84,7 +86,7 @@
     </div>
   </header>
 {% endif %}
-  <main class="mx-auto max-w-7xl px-4 py-6{% if user.is_authenticated and nav_sections %} lg:px-8{% endif %}">
+  <main id="main" tabindex="-1" class="mx-auto max-w-7xl px-4 py-6{% if user.is_authenticated and nav_sections %} lg:px-8{% endif %}">
     {% block content %}{% endblock %}
   </main>
 {% if user.is_authenticated and nav_sections %}

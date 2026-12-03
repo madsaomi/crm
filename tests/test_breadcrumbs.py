@@ -79,3 +79,12 @@ def test_tab_title_names_the_page_then_the_crm(client, make_user):
     assert "· CRM учебного центра</title>" in card
     home = client.get("/").content.decode()
     assert "<title>CRM учебного центра</title>" in home
+
+
+def test_the_first_tab_stop_skips_the_menu(client, make_user):
+    client.force_login(make_user("skip", Role.ADMIN))
+    page = client.get(reverse("students:student_list")).content.decode()
+    body = page.split("<body", 1)[1]
+    assert body.index('href="#main"') < body.index("<nav")
+    assert "Перейти к содержимому" in body
+    assert '<main id="main" tabindex="-1"' in body

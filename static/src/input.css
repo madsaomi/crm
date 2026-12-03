@@ -296,6 +296,13 @@
   .search-trigger {
     @apply flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-canvas px-3 text-sm text-muted hover:border-line-strong hover:text-ink;
   }
+  /* «Skip to content» (base.html): hidden until the keyboard reaches it. */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent focus:shadow-lg;
+  }
+  main:focus {
+    @apply outline-none;
+  }
   .kbd {
     @apply rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px] text-muted;
   }

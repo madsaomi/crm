@@ -26,7 +26,6 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpR
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
@@ -734,13 +733,11 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
 
     def get_row_actions(self) -> tuple[RowAction, ...]:
         # Receive the payment right from the list (a modal); back here afterwards.
-        back = urlencode({"next": reverse("billing:debtor_list")})
+        back = reverse("billing:debtor_list")
         return (
             RowAction(
                 label=gettext_lazy("Receive payment"),
-                url_for=lambda student: (
-                    f"{reverse('billing:student_payment', args=[student.pk])}?{back}"
-                ),
+                url_for=lambda student: links.payment_url(student.pk, next_url=back),
                 modal=True,
             ),
         )
