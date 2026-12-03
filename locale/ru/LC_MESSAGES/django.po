@@ -4746,3 +4746,12 @@ msgstr "Начислить за этот месяц всем ученикам г
 
 msgid "today"
 msgstr "сегодня"
+
+msgid "This student may already be in the CRM"
+msgstr "Возможно, этот ученик уже есть в CRM"
+
+msgid "This is a different student, save anyway"
+msgstr "Это другой ученик, всё равно сохранить"
+
+msgid "Add a brother or sister"
+msgstr "Добавить брата или сестру"

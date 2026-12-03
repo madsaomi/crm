@@ -1,5 +1,28 @@
 {% extends "ui/form.html" %}
-{% load i18n %}
+{% load i18n ui %}
+{% block form_top %}
+  {# StudentCreateView.possible_duplicates: held once; the tick below saves anyway. #}
+  {% if possible_duplicates %}
+    <div class="form-warning" role="alert">
+      {% icon "alert-triangle" "size-4 mt-0.5" %}
+      <div class="min-w-0 space-y-2">
+        <p class="font-medium">{% translate "This student may already be in the CRM" %}</p>
+        <ul class="space-y-1">
+          {% for other in possible_duplicates %}
+            <li>
+              <a href="{{ other.get_absolute_url }}" class="link" target="_blank" rel="noopener">{{ other.full_name }}</a>{% if other.birth_date %}, <span class="tabular-nums">{{ other.birth_date|date:"d.m.Y" }}</span>{% endif %}
+              {% if other.is_archived %}<span class="badge">{% translate "Archived" %}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="confirm_new" value="1">
+          {% translate "This is a different student, save anyway" %}
+        </label>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
 {% block form_extra %}
   {% translate "Contacts" as contacts_title %}{% translate "Add a phone" as add_phone %}
   {% include "components/formset.html" with formset=formset title=contacts_title add_label=add_phone %}

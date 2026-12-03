@@ -37,16 +37,19 @@ from apps.ui.views import (
     SectionAccessMixin,
     WriteCreateView,
     WriteUpdateView,
+    safe_next_url,
 )
 
 from .archiving import archive_student
 from .forms import ContactFormSet
-from .models import MAX_GRADE, Contact, OccupationType, Student
+from .importing import same_person
+from .models import MAX_GRADE, Contact, Family, OccupationType, Student
 from .policy import can_see_contacts, visible_students
 from .search import render_picker_results, student_search_condition
 from .timeline_sources import timeline_context
 
 LIST_CONTACTS = 2  # phones shown per row of the list
+MAX_DUPLICATES = 5  # same-name students checked before a new one is saved
 
 
 class StudentSection(SectionAccessMixin, ScreenMixin):
@@ -221,7 +224,60 @@ class StudentFormMixin(InlineFormsetMixin):
 
 
 class StudentCreateView(StudentSection, StudentFormMixin, WriteCreateView):
-    pass
+    """A new student; ``?family=<pk>`` (the card's «Add a brother or sister»)
+    starts in that family, ``?next=`` is where «Cancel» goes back to.
+
+    Before saving, students already in the CRM (archived ones too) with the
+    same name are looked for by the import's rule (``importing.same_person``):
+    a match holds the save once and is listed above the fields; ticking
+    «confirm_new» saves anyway. Name only, never phone only: brothers and
+    sisters share their parents' phones.
+    """
+
+    def get_initial(self) -> dict[str, Any]:
+        initial = super().get_initial()
+        raw = self.request.GET.get("family", "")
+        family = Family.objects.filter(pk=int(raw)).first() if raw.isdecimal() else None
+        if family is not None:
+            initial["family"] = family.pk
+            # A convenience: a sister's surname may need its ending changed.
+            sibling = family.students.order_by("pk").first()
+            if sibling is not None:
+                initial["last_name"] = sibling.last_name
+        return initial
+
+    def get_cancel_url(self) -> str:
+        return safe_next_url(self.request, self.request.GET.get("next")) or super().get_cancel_url()
+
+    def form_valid(self, form) -> HttpResponse:
+        if self.formset.is_valid() and self.request.POST.get("confirm_new") != "1":
+            duplicates = self.possible_duplicates(form)
+            if duplicates:
+                return self.render_to_response(
+                    self.get_context_data(form=form, possible_duplicates=duplicates)
+                )
+        return super().form_valid(form)
+
+    def possible_duplicates(self, form) -> list[Student]:
+        data = form.cleaned_data
+        phones = {
+            row.cleaned_data["phone"]
+            for row in self.formset.forms
+            if row.cleaned_data.get("phone") and not row.cleaned_data.get("DELETE")
+        }
+        candidates = Student.all_objects.filter(
+            last_name__iexact=data["last_name"], first_name__iexact=data["first_name"]
+        ).prefetch_related("contacts")
+        return [
+            other
+            for other in candidates[:MAX_DUPLICATES]
+            if same_person(
+                phones,
+                data.get("birth_date"),
+                {contact.phone for contact in other.contacts.all()},
+                other.birth_date,
+            )
+        ]
 
 
 class StudentUpdateView(StudentSection, StudentFormMixin, WriteUpdateView):

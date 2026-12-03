@@ -229,6 +229,10 @@
   .form-errors {
     @apply flex items-start gap-2.5 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger;
   }
+  /* Needs a decision before saving, not an error (a possible duplicate): amber. */
+  .form-warning {
+    @apply flex items-start gap-2.5 rounded-lg bg-warning-soft px-3 py-2.5 text-sm text-warning;
+  }
   .field-required {
     @apply ml-0.5 text-danger;
   }

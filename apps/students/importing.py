@@ -274,7 +274,7 @@ def _existing_matches(rows: Sequence[PlannedRow]) -> dict[tuple[str, str], list[
     return found
 
 
-def _same_person(numbers: set[str], birth_date, other_numbers: set[str], other_birth) -> bool:
+def same_person(numbers: set[str], birth_date, other_numbers: set[str], other_birth) -> bool:
     """Two records with the same name: the same student?"""
     if numbers & other_numbers:
         return True
@@ -290,7 +290,7 @@ def plan_rows(rows: Sequence[Sequence[str]], mapping: Sequence[str]) -> list[Pla
 
     A row is a duplicate when a student with the same last and first name —
     in the CRM or earlier in the file — shares a phone, or has the same date
-    of birth, or nothing tells them apart (see ``_same_person``).
+    of birth, or nothing tells them apart (see ``same_person``).
     """
     planned = [_parse_row(index + 2, cells, mapping) for index, cells in enumerate(rows)]
     existing = _existing_matches(planned)
@@ -303,13 +303,13 @@ def plan_rows(rows: Sequence[Sequence[str]], mapping: Sequence[str]) -> list[Pla
         birth = row.student.get("birth_date")
         for student in existing.get(key, ()):
             other = {contact.phone for contact in student.contacts.all()}
-            if _same_person(own_phones, birth, other, student.birth_date):
+            if same_person(own_phones, birth, other, student.birth_date):
                 row.status, row.duplicate_of = DUPLICATE, student
                 break
         else:
             for earlier in seen.get(key, ()):
                 other = {phone for _kind, phone in earlier.contacts}
-                if _same_person(own_phones, birth, other, earlier.student.get("birth_date")):
+                if same_person(own_phones, birth, other, earlier.student.get("birth_date")):
                     row.status = DUPLICATE
                     row.warnings.append(
                         gettext("Same student as row %(row)d.") % {"row": earlier.number}
