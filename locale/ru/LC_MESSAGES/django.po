@@ -4692,3 +4692,6 @@ msgstr "Долг: %(sum)s"
 
 msgid "Press / to search this list"
 msgstr "Нажмите /, чтобы искать в этом списке"
+
+msgid "Rows %(first)s–%(last)s of %(rows)s"
+msgstr "Записи %(first)s–%(last)s из %(rows)s"

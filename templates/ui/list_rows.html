@@ -61,7 +61,7 @@
 
 {% if is_paginated %}
 <nav class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm print:hidden" aria-label="{% translate 'Pages' %}">
-  <span class="text-muted">{% blocktranslate with number=page_obj.number total=paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+  <span class="text-muted">{% blocktranslate with first=page_obj.start_index last=page_obj.end_index rows=paginator.count %}Rows {{ first }}–{{ last }} of {{ rows }}{% endblocktranslate %} · {% blocktranslate with number=page_obj.number total=paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
   <div class="flex gap-2">
     {% if page_obj.has_previous %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
     {% if page_obj.has_next %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}

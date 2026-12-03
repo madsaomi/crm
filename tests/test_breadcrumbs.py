@@ -52,3 +52,12 @@ def test_list_search_announces_the_slash_shortcut(client, make_user):
     page = client.get(reverse("students:student_list")).content.decode()
     assert 'id="list-search"' in page
     assert 'aria-keyshortcuts="/"' in page
+
+
+def test_pages_say_which_rows_they_show(client, make_user):
+    client.force_login(make_user("pages", Role.ADMIN))
+    Student.objects.bulk_create(
+        [Student(last_name=f"Row{i:02}", first_name="Test") for i in range(30)]
+    )
+    page = client.get(reverse("students:student_list"), {"page": 2}).content.decode()
+    assert "Записи 26–30 из 30" in page
