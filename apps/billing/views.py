@@ -562,8 +562,18 @@ class PaymentCreateView(BillingFormView):
         except ValidationError as error:
             add_validation_error(form, error)
             return self.form_invalid(form)
+        # Who paid and what is left: from the debtors list the next row is a different student.
+        balance = student_balance(self.student)
+        left = balance.charged - balance.paid
+        after = (
+            _("Still owes %(sum)s.") % {"sum": format_sum(left)} if left > 0 else _("No debt now.")
+        )
         messages.success(
-            self.request, _("Payment received: %(sum)s.") % {"sum": payment.amount_display}
+            self.request,
+            _("Payment received from %(student)s: %(sum)s.")
+            % {"student": self.student.full_name, "sum": payment.amount_display}
+            + " "
+            + after,
         )
         return HttpResponseRedirect(self.get_success_url())
 

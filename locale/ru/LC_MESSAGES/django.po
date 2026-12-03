@@ -4710,3 +4710,12 @@ msgstr[2] "Итого: %(people)s должников"
 
 msgid "Skip to content"
 msgstr "Перейти к содержимому"
+
+msgid "Payment received from %(student)s: %(sum)s."
+msgstr "Оплата от %(student)s принята: %(sum)s."
+
+msgid "Still owes %(sum)s."
+msgstr "Осталось долга: %(sum)s."
+
+msgid "No debt now."
+msgstr "Долга больше нет."
