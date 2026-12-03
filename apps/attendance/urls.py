@@ -25,6 +25,11 @@ urlpatterns = [
         views.MarkAttendanceView.as_view(),
         name="group_attendance_mark",
     ),
+    path(
+        "lessons/<int:pk>/mark-rest-present/",
+        views.MarkRestPresentView.as_view(),
+        name="lesson_mark_rest_present",
+    ),
     path("lessons/<int:pk>/cancel/", views.CancelLessonView.as_view(), name="lesson_cancel"),
     path(
         "lessons/<int:pk>/reschedule/",

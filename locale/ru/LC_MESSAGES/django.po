@@ -4670,3 +4670,18 @@ msgstr "Есть выбранные фильтры"
 #. attendance keyboard
 msgid "Keyboard: P, A, E (or 1, 2, 3) mark the cell, Delete clears it, arrows move."
 msgstr "С клавиатуры: Б, Н, О (или 1, 2, 3) ставят отметку, Delete стирает, стрелки двигают."
+#. attendance mark rest present
+msgid "Mark the rest present"
+msgstr "Отметить остальных: был"
+
+#. attendance mark rest present
+#, python-format
+msgid "Marked present: %(count)d"
+msgid_plural "Marked present: %(count)d"
+msgstr[0] "Отмечено «был»: %(count)d"
+msgstr[1] "Отмечено «был»: %(count)d"
+msgstr[2] "Отмечено «был»: %(count)d"
+
+#. attendance mark rest present
+msgid "There are no remaining cells to mark."
+msgstr "Нет ячеек, которые осталось отметить."
