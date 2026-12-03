@@ -2063,3 +2063,11 @@ def test_payment_form_offers_the_debt_and_debtors_list_receives_it(client, bille
     debtors = client.get(reverse("billing:debtor_list")).content.decode()
     assert f"{url}?next=%2Fdebtors%2F" in debtors
     assert "data-modal" in debtors
+
+
+def test_a_lone_row_link_is_a_button_not_a_menu(client, billed):
+    client.force_login(billed["manager"])
+    debtors = client.get(reverse("billing:debtor_list")).content.decode()
+    url = reverse("billing:student_payment", args=[billed["pupil"].pk])
+    assert f'href="{url}?next=%2Fdebtors%2F" class="btn btn-sm" data-modal' in debtors
+    assert 'role="menuitem"' not in debtors

@@ -741,7 +741,6 @@ class DebtorListView(ExcelExportMixin, BillingSection, FilteredListView):
                     f"{reverse('billing:student_payment', args=[student.pk])}?{back}"
                 ),
                 modal=True,
-                style="btn btn-primary",
             ),
         )
 

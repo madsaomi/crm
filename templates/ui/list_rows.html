@@ -43,7 +43,10 @@
           {% endfor %}
           {% if has_actions %}
             <td class="w-px whitespace-nowrap print:hidden">
-              {% if row.actions %}
+              {% if row.actions|length == 1 and row.actions.0.0.method == "get" %}
+                {# A lone link (e.g. «Receive payment») is a button: no menu to open first. #}
+                {% include "components/row_actions.html" with actions=row.actions record=row.object %}
+              {% elif row.actions %}
                 {% include "components/row_actions.html" with actions=row.actions record=row.object menu=True row_id=row.object.pk|unlocalize %}
               {% endif %}
             </td>
