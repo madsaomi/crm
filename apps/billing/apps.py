@@ -25,7 +25,7 @@ class BillingConfig(AppConfig):
             group_billing_region,
             student_billing_region,
         )
-        from .home import debts_stat
+        from .home import debts_stat, received_stat
         from .policy import MONEY_ROLES
         from .realtime import register
         from .timeline import register_billing_timeline
@@ -33,6 +33,15 @@ class BillingConfig(AppConfig):
         register()
         register_home_stat(
             HomeStat(key="debts", label=_("Debts"), roles=MONEY_ROLES, value=debts_stat, order=10)
+        )
+        register_home_stat(
+            HomeStat(
+                key="received",
+                label=_("Received this month"),
+                roles=MONEY_ROLES,
+                value=received_stat,
+                order=12,
+            )
         )
         register_header_link(
             HeaderLink(

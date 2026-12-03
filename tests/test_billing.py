@@ -2105,3 +2105,15 @@ def test_payments_list_filters_by_month_and_totals_it(client, billed):
     )
     response = client.get(url, {"month": month})
     assert response.context["list_total"]["value"] == format_sum(0)
+
+
+def test_home_shows_what_came_in_this_month(client, billed):
+    from apps.billing.home import received_stat
+
+    paid = Payment.objects.get(student=billed["pupil"])
+    stat = received_stat(billed["manager"], paid.paid_on)
+    assert stat.value == format_sum(123_000)
+    assert stat.url == f"{reverse('billing:payment_list')}?month={paid.paid_on:%Y-%m}"
+    assert stat.note == "1 оплата"
+    client.force_login(billed["manager"])
+    assert "Принято за месяц" in client.get("/").content.decode()

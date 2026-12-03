@@ -4719,3 +4719,12 @@ msgstr "Осталось долга: %(sum)s."
 
 msgid "No debt now."
 msgstr "Долга больше нет."
+
+msgid "Received this month"
+msgstr "Принято за месяц"
+
+msgid "%(count)d payment"
+msgid_plural "%(count)d payments"
+msgstr[0] "%(count)d оплата"
+msgstr[1] "%(count)d оплаты"
+msgstr[2] "%(count)d оплат"
