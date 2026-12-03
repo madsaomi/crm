@@ -4658,3 +4658,7 @@ msgstr "Прежние группы"
 #. breadcrumbs
 msgid "Breadcrumbs"
 msgstr "Навигация"
+
+#. forms
+msgid "Check these fields:"
+msgstr "Проверьте поля:"

@@ -27,3 +27,14 @@ def test_list_pages_have_no_breadcrumbs(client, make_user):
     client.force_login(make_user("crumbs2", Role.ADMIN))
     page = client.get(reverse("students:student_list"))
     assert 'class="crumbs' not in page.content.decode()
+
+
+def test_form_errors_are_summarised_and_required_fields_marked(client, make_user):
+    client.force_login(make_user("crumbs3", Role.ADMIN))
+    url = reverse("students:student_create")
+    blank = client.get(url).content.decode()
+    assert 'class="field-required"' in blank
+    assert "data-form-errors" not in blank
+    sent = client.post(url, {}).content.decode()
+    assert "data-form-errors" in sent
+    assert 'aria-invalid="true"' in sent

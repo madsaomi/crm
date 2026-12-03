@@ -6,7 +6,7 @@
     {% include "components/student_picker.html" %}
   {% elif field.widget_type == 'checkboxselectmultiple' or field.widget_type == 'radioselect' %}
     <fieldset>
-      <legend class="field-label">{{ field.label }}</legend>
+      <legend class="field-label">{{ field.label }}{% if field.field.required %}<span class="field-required" aria-hidden="true">*</span>{% endif %}</legend>
       {# Short choices (weekdays, MWF / TTS) sit in one row; longer lists stack. #}
       <div class="{% if field.field.choices|length <= 7 %}flex flex-wrap gap-x-5 gap-y-1{% else %}space-y-1{% endif %}">
         {% for choice in field %}
@@ -17,7 +17,7 @@
   {% elif field.widget_type == 'checkbox' %}
     <label class="flex min-h-11 items-center gap-2 sm:min-h-0" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
   {% else %}
-    <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="field-required" aria-hidden="true">*</span>{% endif %}</label>
     {{ field }}
   {% endif %}
   {# A <div>, not a <p>: Django's password help text is a <ul>, which may not sit inside a <p>. #}

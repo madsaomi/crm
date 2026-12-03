@@ -123,11 +123,22 @@
     });
   }
 
+  // A form sent back with errors: the cursor goes to the first field to fix.
+  function focusFirstError(scope) {
+    const summary = scope.querySelector("[data-form-errors]");
+    if (!summary) return;
+    const form = summary.closest("form");
+    const field = form && form.querySelector('[aria-invalid="true"]:not([type=hidden])');
+    if (field) field.focus({ preventScroll: false });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     watchMessages(document);
+    focusFirstError(document);
   });
   document.addEventListener("htmx:afterSettle", function (event) {
     watchMessages(event.target);
+    focusFirstError(event.target);
   });
 
   // The close button on any message.
