@@ -147,6 +147,21 @@ def test_list_filters_total_all_pages_and_export(client, admin):
     assert event.details["row_count"] == 26
 
 
+def test_expense_list_formats_date_and_aligns_amount_and_footer(client, admin):
+    client.force_login(admin)
+    expense = expense_for(admin)
+
+    html = client.get(url("expense_list"), {"month": "2024-03"}).content.decode()
+    body, footer = html.split("<tfoot>", 1)
+    assert (
+        f'<td class="whitespace-nowrap"><a href="{expense.get_absolute_url()}" class="link">'
+        f"{MARCH:%d.%m.%Y}</a></td>" in body
+    )
+    assert f'<td class="sheet-num whitespace-nowrap">{format_sum(100)}</td>' in body
+    assert "Итого по выбранным фильтрам" in footer.split("</tfoot>", 1)[0]
+    assert f'<td class="sheet-num whitespace-nowrap">{format_sum(100)}</td>' in footer
+
+
 def test_month_defaults_and_empty_total(client, admin, monkeypatch):
     client.force_login(admin)
     monkeypatch.setattr("apps.expenses.views.timezone.localdate", lambda *args, **kwargs: APRIL)
@@ -157,7 +172,9 @@ def test_month_defaults_and_empty_total(client, admin, monkeypatch):
     assert response.context["expense_total"] == format_sum(45)
     empty = client.get(url("expense_list"), {"month": "2024-05"})
     assert empty.context["expense_total"] == format_sum(0)
-    assert "Итого по выбранным фильтрам" in empty.content.decode()
+    footer = empty.content.decode().split("<tfoot>", 1)[1].split("</tfoot>", 1)[0]
+    assert "Итого по выбранным фильтрам" in footer
+    assert f'<td class="sheet-num whitespace-nowrap">{format_sum(0)}</td>' in footer
     assert client.get(url("profit_report")).context["year"] == 2024
 
 
@@ -198,6 +215,50 @@ def test_annual_profit_uses_only_active_rows_and_explains_branch_filter(client, 
     assert "не прибыль филиала" in html
     assert "Коммунальные" in html
     assert "Итого за год" in html
+
+
+def test_annual_report_tiles_and_numeric_table(client, admin):
+    client.force_login(admin)
+    student = Student.objects.create(first_name="Test", last_name="Student")
+    payment_for(admin, student, 200)
+    expense_for(admin, amount=250)
+    payment_for(admin, student, 900, date(2025, 1, 1))
+
+    html = client.get(url("profit_report"), {"year": 2024}).content.decode()
+    tiles, table = html.split('<table class="sheet">', 1)
+    assert tiles.count("card card-padded stat-tile") == 3
+    assert "stat-grid" in tiles
+    for label, total in (("Поступило (весь центр)", 200), ("Расходы", 250), ("Прибыль", -50)):
+        assert f'class="text-sm text-muted">{label}</span>' in tiles
+        assert f">{format_sum(total)}</span>" in tiles
+    assert f'text-danger">{format_sum(-50)}</span>' in tiles
+    assert table.count('<tr class="text-muted">') == 11
+    assert f'<td class="sheet-num whitespace-nowrap text-danger">{format_sum(-50)}</td>' in table
+    footer = table.split("<tfoot>", 1)[1]
+    assert '<tr class="font-semibold">' in footer
+    assert f'<td class="sheet-num whitespace-nowrap">{format_sum(200)}</td>' in footer
+
+
+@pytest.mark.parametrize("screen", ["expense_create", "expense_update"])
+def test_expense_form_uses_section_grid_and_radio_choices(client, admin, screen):
+    client.force_login(admin)
+    expense = expense_for(admin) if screen == "expense_update" else None
+    response = client.get(url(screen, expense))
+    assert response.status_code == 200
+    [(title, fields)] = response.context["form"].layout_sections
+    assert str(title) == "Сведения о расходе"
+    assert [(field.name, wide) for field, wide in fields] == [
+        ("spent_on", False),
+        ("amount", False),
+        ("category", False),
+        ("branch", False),
+        ("description", True),
+        ("method", True),
+    ]
+    html = response.content.decode()
+    assert 'class="form-section-grid"' in html
+    assert html.count('type="radio" name="method"') == len(PaymentMethod.choices)
+    assert "flex flex-wrap gap-x-5 gap-y-1" in html
 
 
 def test_report_query_count_is_constant(client, admin):

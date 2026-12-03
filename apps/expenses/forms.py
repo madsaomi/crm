@@ -1,6 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from apps.billing.models import PaymentMethod
 from apps.catalog.models import Branch
 from apps.ui.forms import StyledFormMixin, SumField, selectable
 
@@ -9,6 +10,16 @@ from .models import Expense
 
 class ExpenseForm(StyledFormMixin, forms.ModelForm):
     amount = SumField(label=_("Sum, UZS"), min_value=1)
+    method = forms.ChoiceField(
+        label=_("Payment method"), choices=PaymentMethod.choices, widget=forms.RadioSelect
+    )
+    fieldsets = [
+        (
+            _("Expense details"),
+            ("spent_on", "amount", "category", "branch", "description", "method"),
+        )
+    ]
+    wide_fields = ("description",)
 
     class Meta:
         model = Expense

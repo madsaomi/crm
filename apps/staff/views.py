@@ -84,13 +84,15 @@ class StaffListView(StaffSection, FilteredListView):
     )
     columns = (
         Column(
-            label=gettext_lazy("Name"), value=lambda u: u.get_full_name() or "—", sort="last_name"
+            label=gettext_lazy("Full name"),
+            value=lambda u: u.get_full_name() or u.get_username(),
+            sort="last_name",
         ),
         Column(label=gettext_lazy("Username"), value="username"),
         Column(label=gettext_lazy("Role"), value=lambda u: u.get_role_display(), sort="role"),
         Column(
             label=gettext_lazy("Branches"),
-            value=lambda u: ", ".join(b.name for b in u.branches.all()),
+            value=lambda u: ", ".join(b.name for b in u.branches.all()) or "—",
         ),
         # No status column: a deactivated row is muted with a pill (get_row_badge),
         # the way archived rows are on the reference lists.

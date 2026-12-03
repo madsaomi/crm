@@ -45,7 +45,7 @@ class RoomListView(ReferenceListView):
     columns = (
         Column(label=_("Name"), value="name"),
         Column(label=_("Branch"), value="branch"),
-        Column(label=_("Capacity"), value="capacity"),
+        Column(label=_("Capacity"), value="capacity", numeric=True),
     )
     empty_text = _("No rooms yet.")
 
@@ -74,7 +74,7 @@ class LevelListView(ReferenceListView):
     columns = (
         Column(label=_("Name"), value="name"),
         Column(label=_("Direction"), value="direction"),
-        Column(label=_("Order"), value="order"),
+        Column(label=_("Order"), value="order", numeric=True),
     )
     empty_text = _("No levels yet.")
 

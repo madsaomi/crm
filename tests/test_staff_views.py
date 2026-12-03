@@ -1,5 +1,6 @@
 import pytest
 from django.urls import reverse
+from django.utils import translation
 
 from apps.accounts.models import User
 from apps.accounts.roles import Role
@@ -40,6 +41,16 @@ def test_teacher_cannot_open_staff_screens(client, make_user):
     assert client.get(reverse("staff:update", args=[target.pk])).status_code == 403
     assert client.get(reverse("staff:password", args=[target.pk])).status_code == 403
     assert client.post(reverse("staff:deactivate", args=[target.pk])).status_code == 403
+
+
+def test_staff_list_shows_full_name_or_login_and_empty_branches(admin_client, make_user):
+    make_user("nameless", Role.SUPPORTER)
+    with translation.override("ru"):
+        response = admin_client.get(reverse("staff:list"), {"q": "nameless"})
+    html = response.content.decode()
+    assert "ФИО" in html
+    assert '<td class="whitespace-nowrap">nameless</td>' in html
+    assert "<td>—</td>" in html
 
 
 def test_admin_creates_staff_with_both_branches(admin_client, branches):
