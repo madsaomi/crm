@@ -11,8 +11,8 @@
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4 print:hidden" role="search" x-data="{ more: false }">
   {% if searchable %}
     <div class="w-full sm:w-64">
-      <label for="list-search" class="field-label">{% translate "Search" %}</label>
-      <input id="list-search" type="search" name="q" value="{{ search }}" class="input">
+      <label for="list-search" class="field-label flex items-center justify-between">{% translate "Search" %}<kbd class="kbd max-sm:hidden" title="{% translate 'Press / to search this list' %}">/</kbd></label>
+      <input id="list-search" type="search" name="q" value="{{ search }}" class="input" aria-keyshortcuts="/">
     </div>
   {% endif %}
   <div id="list-filters-more" class="list-filters-more" :class="more && 'list-filters-open'">

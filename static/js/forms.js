@@ -2,7 +2,8 @@
 // - a sum field (apps.ui.forms.SumField, marked data-sum) groups digits as you
 //   type: 690000 → «690 000», so a missing or extra zero is easy to see;
 // - a form marked data-warn-unsaved (templates/ui/form.html) asks before the
-//   page is left with changes that were not saved.
+//   page is left with changes that were not saved;
+// - «/» outside a field puts the cursor in the list's search (templates/ui/list.html).
 (function () {
   "use strict";
 
@@ -31,6 +32,17 @@
   document.addEventListener("input", function (event) {
     const input = event.target;
     if (input instanceof HTMLInputElement && input.hasAttribute("data-sum")) formatSum(input);
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target.closest && target.closest("input, textarea, select, [contenteditable], dialog[open]")) return;
+    const search = document.getElementById("list-search");
+    if (!search || search.offsetParent === null) return;
+    event.preventDefault();
+    search.focus();
+    search.select();
   });
 
   // --- unsaved changes ------------------------------------------------------

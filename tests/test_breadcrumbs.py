@@ -45,3 +45,10 @@ def test_sum_fields_format_while_typing_and_forms_warn_before_leaving(client, ma
     page = client.get(reverse("expenses:expense_create")).content.decode()
     assert 'name="amount"' in page and "data-sum" in page
     assert "data-warn-unsaved" in page
+
+
+def test_list_search_announces_the_slash_shortcut(client, make_user):
+    client.force_login(make_user("slash", Role.ADMIN))
+    page = client.get(reverse("students:student_list")).content.decode()
+    assert 'id="list-search"' in page
+    assert 'aria-keyshortcuts="/"' in page

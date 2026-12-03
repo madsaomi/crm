@@ -4689,3 +4689,6 @@ msgstr "Нет ячеек, которые осталось отметить."
 #. payments
 msgid "Debt: %(sum)s"
 msgstr "Долг: %(sum)s"
+
+msgid "Press / to search this list"
+msgstr "Нажмите /, чтобы искать в этом списке"
