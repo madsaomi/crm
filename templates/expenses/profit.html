@@ -25,7 +25,7 @@
 {% if branch %}
   <p class="mb-4 text-sm text-muted">{% translate "Payments are recorded for the whole center. With a branch selected, profit is the center’s receipts minus only that branch’s expenses, not the branch’s profit." %}</p>
 {% endif %}
-<div class="stat-grid mb-6">
+<div class="stat-grid sm:grid-cols-3 xl:grid-cols-3 mb-6">
   {% for stat in annual_stats %}
     {% include "dashboard/stat.html" %}
   {% endfor %}
