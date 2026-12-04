@@ -3,19 +3,25 @@
 {% block page_header %}{% include "components/page_header.html" with title=page_title actions="ui/detail_actions.html" printable=True %}{% endblock %}
 {% block card_body %}
 {% include "students/student_details_fragment.html" %}
-{% for card_region in card_regions %}{% if card_region.full_width %}
-  <div class="mt-6 min-w-0">{% include card_region.template_name with region=card_region.content.context %}</div>
-{% endif %}{% endfor %}
-<div class="mt-6 grid gap-6 xl:grid-cols-2 print:grid-cols-1">
-  <div class="min-w-0 space-y-6">
+<div x-data="{ tab: 'overview' }" class="mt-7">
+  <div class="mb-6 flex flex-wrap gap-2 border-b border-line pb-3 print:hidden" role="tablist">
+    <button type="button" role="tab" class="tab" :class="tab === 'overview' && 'tab-current'" :aria-selected="(tab === 'overview').toString()" @click="tab = 'overview'">{% translate "Overview" %}</button>
+    <button type="button" role="tab" class="tab" :class="tab === 'learning' && 'tab-current'" :aria-selected="(tab === 'learning').toString()" @click="tab = 'learning'">{% translate "Learning and billing" %}</button>
+  </div>
+
+  <div x-show="tab === 'overview'" class="print:block">
+    {% include "students/student_activity.html" %}
+  </div>
+
+  <div x-show="tab === 'learning'" x-cloak class="space-y-7 print:block">
+    {% for card_region in card_regions %}{% if card_region.full_width %}
+      <div class="min-w-0">{% include card_region.template_name with region=card_region.content.context %}</div>
+    {% endif %}{% endfor %}
     {% for card_region in card_regions %}
       {% if not card_region.full_width and card_region.fragment_id != "student-timeline" and card_region.fragment_id != "record-tasks" and card_region.fragment_id != "interaction-feed" %}
-        {% include card_region.template_name with region=card_region.content.context %}
+        <div class="min-w-0">{% include card_region.template_name with region=card_region.content.context %}</div>
       {% endif %}
     {% endfor %}
-  </div>
-  <div class="min-w-0">
-    {% include "students/student_activity.html" %}
   </div>
 </div>
 {% endblock %}

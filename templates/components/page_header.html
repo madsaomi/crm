@@ -8,7 +8,7 @@
 </nav>
 {% endif %}
 {# Params: title; add_url (optional, shown only when given); add_label (optional, the add button's text, default «Add»); actions (optional: name of a template with the page's buttons, rendered with the page context); heading_context (optional: template above the title); title_detail (optional: text after the title); printable (optional: show the «Print» button) #}
-<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <div class="min-w-0">
     {% if heading_context %}{% include heading_context %}{% endif %}
     <h1 class="min-w-0 break-words text-2xl font-semibold"{% if modal %} id="modal-title"{% endif %}>{{ title }}{% if title_detail %} · {{ title_detail }}{% endif %}</h1>

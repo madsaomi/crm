@@ -4746,3 +4746,15 @@ msgstr "Начислить за этот месяц всем ученикам г
 
 msgid "today"
 msgstr "сегодня"
+
+msgid "Overview"
+msgstr "Обзор"
+
+msgid "Learning and billing"
+msgstr "Обучение и оплаты"
+
+msgid "Students and activity"
+msgstr "Ученики и лента"
+
+msgid "Attendance and billing"
+msgstr "Посещаемость и оплаты"

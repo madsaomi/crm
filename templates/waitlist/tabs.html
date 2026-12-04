@@ -8,3 +8,15 @@
     {% include "components/nav_item.html" with key="board" icon="layout-kanban" %}
   </ul>
 </nav>
+{% if filters %}
+  {% for list_filter, options, current in filters %}
+    {% if list_filter.param == "direction" and options %}
+      <div class="mb-4 flex flex-wrap gap-1.5 print:hidden" role="navigation" aria-label="{{ list_filter.label }}">
+        <a href="{{ list_url }}" class="tab{% if not current %} tab-current{% endif %}">{% translate "All" %}</a>
+        {% for value, label in options %}
+          <a href="{{ list_url }}?direction={{ value }}" class="tab{% if value == current %} tab-current{% endif %}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endfor %}
+{% endif %}

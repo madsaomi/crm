@@ -4,12 +4,22 @@
 {% block page_header %}{% include "components/page_header.html" with title=page_title actions="ui/detail_actions.html" printable=True %}{% endblock %}
 {% block card_body %}
 {% include "groups/group_details_fragment.html" %}
-<div class="mt-6">{% include "groups/group_students_fragment.html" %}</div>
-<div class="mt-6 grid gap-6 xl:grid-cols-2 print:grid-cols-1">
-  <div class="min-w-0 space-y-6">
-    {% for card_region in card_regions %}{% if card_region.fragment_id != "record-tasks" %}{% include card_region.template_name with region=card_region.content.context %}{% endif %}{% endfor %}
+<div x-data="{ tab: 'students' }" class="mt-7">
+  <div class="mb-6 flex flex-wrap gap-2 border-b border-line pb-3 print:hidden" role="tablist">
+    <button type="button" role="tab" class="tab" :class="tab === 'students' && 'tab-current'" :aria-selected="(tab === 'students').toString()" @click="tab = 'students'">{% translate "Students and activity" %}</button>
+    <button type="button" role="tab" class="tab" :class="tab === 'regions' && 'tab-current'" :aria-selected="(tab === 'regions').toString()" @click="tab = 'regions'">{% translate "Attendance and billing" %}</button>
   </div>
-  <div class="min-w-0">{% include "groups/group_activity.html" %}</div>
+
+  <div x-show="tab === 'students'" class="space-y-7 print:block">
+    <div>{% include "groups/group_students_fragment.html" %}</div>
+    <div class="min-w-0">{% include "groups/group_activity.html" %}</div>
+  </div>
+
+  <div x-show="tab === 'regions'" x-cloak class="space-y-7 print:block">
+    {% for card_region in card_regions %}{% if card_region.fragment_id != "record-tasks" %}
+      <div class="min-w-0">{% include card_region.template_name with region=card_region.content.context %}</div>
+    {% endif %}{% endfor %}
+  </div>
 </div>
 {% endblock %}
 {% block card_history %}{% endblock %}

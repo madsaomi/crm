@@ -270,7 +270,7 @@
   /* As many tiles in a row as fit (all five on a laptop), never one left alone. */
   /* Two tiles side by side even on a phone (375px), more as the page widens. */
   .stat-grid {
-    @apply grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3;
+    @apply grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6;
   }
   .stat-tile {
     @apply flex flex-col gap-1 transition hover:border-accent;
@@ -792,7 +792,7 @@
     @apply sticky left-2 rounded bg-accent-soft px-1.5 py-0.5 text-accent;
   }
   .grid-block {
-    @apply flex h-6 min-w-0 items-center gap-1 overflow-hidden rounded border-l-3 px-1.5 text-xs leading-none;
+    @apply flex min-h-6 h-full min-w-0 items-center gap-1 overflow-hidden rounded border-l-3 px-1.5 text-xs leading-none;
   }
   a.grid-block {
     @apply hover:brightness-95 focus-visible:outline-2 focus-visible:outline-accent;

@@ -7,18 +7,18 @@
 {% include "ui/presence.html" %}
 {% include "components/messages.html" %}
 {% block card_body %}
-<div class="grid gap-6 xl:grid-cols-2 print:grid-cols-1">
-  <div class="min-w-0 space-y-6">
+<div class="grid gap-7 xl:grid-cols-2 print:grid-cols-1">
+  <div class="min-w-0 space-y-7">
     {% block card_main %}{% endblock %}
     {% for card_region in card_regions %}{% if not card_region.full_width %}{% include card_region.template_name with region=card_region.content.context %}{% endif %}{% endfor %}
   </div>
-  <div class="min-w-0 space-y-6">{% block card_aside %}{% endblock %}</div>
+  <div class="min-w-0 space-y-7">{% block card_aside %}{% endblock %}</div>
 </div>
-{% for card_region in card_regions %}{% if card_region.full_width %}<div class="mt-6 min-w-0">{% include card_region.template_name with region=card_region.content.context %}</div>{% endif %}{% endfor %}
+{% for card_region in card_regions %}{% if card_region.full_width %}<div class="mt-7 min-w-0">{% include card_region.template_name with region=card_region.content.context %}</div>{% endif %}{% endfor %}
 {% endblock %}
 {% block card_below %}{% endblock %}
 {% block card_history %}
-<div class="mt-6">
+<div class="mt-7">
   {% include "components/history.html" with entries=history %}
 </div>
 {% endblock %}
