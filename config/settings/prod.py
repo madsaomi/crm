@@ -27,6 +27,9 @@ SECURE_HSTS_PRELOAD = False
 # from the CRM's own address (https://crm.local, https://192.168.1.10) pass CSRF.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+# Caddy already redirects HTTP to HTTPS; this also covers a request that
+# reaches Django over plain HTTP by mistake.
+SECURE_SSL_REDIRECT = env.bool("DJANGO_SSL_REDIRECT", default=True)
 
 # Daphne does not serve static files; WhiteNoise does, right after the
 # security middleware. (Development uses runserver's own static handling.)

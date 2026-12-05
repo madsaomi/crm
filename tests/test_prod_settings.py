@@ -36,6 +36,7 @@ def test_https_proxy_and_trusted_origins(prod):
 
 
 def test_security_headers(prod):
+    assert prod.SECURE_SSL_REDIRECT
     assert prod.SECURE_HSTS_SECONDS >= 3600
     assert not prod.SECURE_HSTS_INCLUDE_SUBDOMAINS
     assert prod.X_FRAME_OPTIONS == "DENY"
