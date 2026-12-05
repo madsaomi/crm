@@ -37,6 +37,8 @@ docker compose exec -T web uv run ruff format --check .
 docker compose exec -T web uv run python manage.py makemigrations --check --dry-run
 docker compose exec -T web uv run python manage.py compilemessages -l ru --ignore=node_modules --ignore=.venv
 docker compose exec -T web uv run pytest -q
+# Быстрее (pytest-xdist, отдельная тестовая база на воркер):
+docker compose exec -T web uv run pytest -q -n auto
 npm run build
 ```
 

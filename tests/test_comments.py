@@ -164,6 +164,8 @@ def test_text_can_still_be_saved_by_author(make_user, student):
 
     comment.save()
 
+    assert Comment.objects.get(pk=comment.pk).text == "исправлено"
+
 
 def test_author_cannot_be_posted(client, make_user, student):
     manager = make_user("mgr", Role.MANAGER)

@@ -885,6 +885,7 @@ def test_the_list_query_count_does_not_grow_with_rows(world, client):
 
     client.force_login(world["manager"])
     ready_application(world)
+    assert client.get(reverse("waitlist:application_list")).status_code == 200  # warm caches
     one = count_queries()
     for _ in range(4):
         ready_application(world)
@@ -895,6 +896,7 @@ def test_the_card_query_count_does_not_grow_with_matching_groups(world, client, 
     """S9-03: rooms, branches and teachers come with the candidates."""
     application = ready_application(world)
     client.force_login(world["manager"])
+    assert client.get(_detail_url(application)).status_code == 200  # warm caches
 
     def count_queries():
         with CaptureQueriesContext(connection) as queries:
