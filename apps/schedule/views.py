@@ -124,6 +124,7 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
         selection = self.get_selection(branches)
         bands = self.get_bands(selection)
         today = timezone.localdate()
+        can_book = can_act_as(user, *BookingSection.write_roles)
         context.update(
             page_title=_("Schedule"),
             realtime_topic=SCHEDULE_TOPIC,
@@ -137,7 +138,8 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
             today_query=selection.today_query(today),
             is_today=selection.date == today,
             offers_only_mine=is_teacher(user),
-            book_url=self._book_url(selection),
+            can_book=can_book,
+            book_url=self._book_url(selection) if can_book else None,
             book_label=BookingSection.create_label,
             has_blocks=any(band["blocks"] for band in bands),
             is_filtered=bool(self.request.GET),
@@ -160,6 +162,7 @@ class ScheduleGridView(GridSection, ReadRequiredMixin, TemplateView):
             {
                 "label": band.day_set.label if week else None,
                 "days": ", ".join(day.abbreviation for day in band.shown_weekdays),
+                "booking_date": band.booking_date,
                 "rooms": [room for _pk, room in lanes],
                 "blocks": table.blocks,
                 "grid": build_grid(lanes, items, time_range, selection.layout),
@@ -244,10 +247,16 @@ class BookingFormMixin:
 
 class BookingCreateView(BookingSection, BookingFormMixin, WriteCreateView):
     def get_initial(self) -> dict[str, Any]:
-        """The grid's "Book a room" passes its date (``?date=``)."""
+        """The grid passes the date, and an empty cell its room and half hour."""
         initial = super().get_initial()
-        if self.request.GET.get("date"):
-            initial["date"] = self.request.GET["date"]
+        for param, field in (
+            ("date", "date"),
+            ("room", "room"),
+            ("start", "start_time"),
+            ("end", "end_time"),
+        ):
+            if value := self.request.GET.get(param):
+                initial[field] = value
         return initial
 
 

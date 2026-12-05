@@ -44,6 +44,8 @@ const icons = [
   "layout-sidebar-left-collapse", // fold the menu to icons
   "layout-sidebar-left-expand",
   "menu-2", // header sections on a phone
+  "pencil", // edit a schedule block
+  "plus", // book an empty schedule cell
   "printer", // print button
   "receipt", // payments
   "receipt-2",

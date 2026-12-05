@@ -2,6 +2,7 @@
 shows (days, dates, branch), access, and the query budget (SPEC §5.9)."""
 
 import datetime
+from html import unescape
 
 import pytest
 from django.db import connection
@@ -82,7 +83,7 @@ def test_a_block_spans_its_duration_in_slots(duration, span):
         [Placement(lane=1, start=minutes(9), end=minutes(9) + duration, item="g")], DEFAULT_DAY
     )
     filled = [cell for cell in cells if not cell.is_empty]
-    assert [(cell.first_slot, cell.span) for cell in filled] == [(2, span)]  # 08:00, 08:30, 09:00
+    assert [(cell.first_slot, cell.span) for cell in filled] == [(1, span)]  # 08:30, 09:00
     assert sum(cell.span for cell in cells) == DEFAULT_DAY.slot_count
 
 
@@ -90,7 +91,7 @@ def test_a_block_off_the_half_hour_covers_every_slot_it_touches():
     cells = lay_out_lane(
         [Placement(lane=1, start=minutes(9, 15), end=minutes(10, 45), item="g")], DEFAULT_DAY
     )
-    assert [(c.first_slot, c.span) for c in cells if not c.is_empty] == [(2, 4)]
+    assert [(c.first_slot, c.span) for c in cells if not c.is_empty] == [(1, 4)]
 
 
 @pytest.mark.parametrize(("duration", "span"), [(90, 3), (60, 2), (120, 4)])
@@ -100,12 +101,13 @@ def test_rooms_as_columns_uses_rowspan(duration, span):
 
     assert grid.spans_rows
     assert grid.column_headings == ["A", "B"]
-    assert [row.heading for row in grid.rows][:3] == ["08:00", "08:30", "09:00"]
-    ten = grid.rows[4]
+    assert [row.heading for row in grid.rows][:3] == ["08:30", "09:00", "09:30"]
+    ten = grid.rows[3]
     assert ten.heading == "10:00"
     assert [(c.span, c.items) for c in ten.cells] == [(1, ()), (span, ("g",))]
+    assert [c.lane for c in ten.cells] == ["a", "b"]
     # The rows the block covers list only room A's cell: B is covered by the rowspan.
-    for row in grid.rows[5 : 4 + span]:
+    for row in grid.rows[4 : 3 + span]:
         assert len(row.cells) == 1
 
 
@@ -115,7 +117,7 @@ def test_times_as_columns_uses_colspan(duration, span):
     grid = build_grid([("a", "A"), ("b", "B")], placements, DEFAULT_DAY, Layout.TIMES_AS_COLUMNS)
 
     assert not grid.spans_rows
-    assert grid.column_headings[0] == "08:00"
+    assert grid.column_headings[0] == "08:30"
     assert [row.heading for row in grid.rows] == ["A", "B"]
     room_a = grid.rows[0].cells
     assert [c.span for c in room_a if not c.is_empty] == [span]
@@ -123,8 +125,11 @@ def test_times_as_columns_uses_colspan(duration, span):
     assert all(c.span == 1 and c.is_empty for c in grid.rows[1].cells)
 
 
-def test_time_range_comes_from_the_data_else_the_default():
-    assert TimeRange.covering([], default=DEFAULT_DAY) == TimeRange(minutes(8), minutes(21))
+def test_time_range_is_the_working_day_widened_by_the_data():
+    assert DEFAULT_DAY == TimeRange(minutes(8, 30), minutes(20, 30))
+    assert TimeRange.covering([], default=DEFAULT_DAY) == DEFAULT_DAY
+    # A quiet day still shows 08:30–20:30; data outside it widens the range.
+    assert TimeRange.covering([(minutes(9), minutes(10))], default=DEFAULT_DAY) == DEFAULT_DAY
     spans = [(minutes(7, 15), minutes(8, 45)), (minutes(18), minutes(22, 10))]
     assert TimeRange.covering(spans, default=DEFAULT_DAY) == TimeRange(minutes(7), minutes(22, 30))
 
@@ -137,7 +142,7 @@ def test_overlapping_blocks_share_one_cell_marked_as_a_conflict():
     [cell] = [c for c in lay_out_lane(placements, DEFAULT_DAY) if not c.is_empty]
     assert cell.items == ("group", "booking")
     assert cell.has_conflict
-    assert (cell.first_slot, cell.span) == (2, 4)
+    assert (cell.first_slot, cell.span) == (1, 4)
 
 
 def test_blocks_touching_one_slot_are_stacked_without_a_conflict():
@@ -209,6 +214,15 @@ def test_a_selection_survives_its_own_link():
     assert again == selection
 
 
+def test_booking_date_is_the_shown_day_of_the_band():
+    week = select({"mode": "week"})
+    mwf, tts = week.bands()
+    assert mwf.booking_date == MONDAY
+    assert tts.booking_date == MONDAY + datetime.timedelta(days=1)
+    wednesday = MONDAY + datetime.timedelta(days=2)
+    assert select({"mode": "day", "date": wednesday.isoformat()}).booking_date == wednesday
+
+
 # --- set and single-day modes -----------------------------------------------------
 
 
@@ -266,6 +280,16 @@ def test_rooms_come_in_name_order_with_their_capacity(world, client):
     assert response.context["grid"].column_headings == [world["room"], world["room2"]]
     html = response.content.decode()
     assert html.index("101") < html.index("102")
+
+
+def test_the_grid_shows_the_whole_working_day(world, client):
+    group(world)  # 09:00–10:30: the quiet hours around it stay in the grid
+    response = get_grid(client, world["manager"])
+    hours = [row.heading for row in response.context["grid"].rows]
+
+    assert hours[0] == "08:30"
+    assert hours[-1] == "20:00"  # the 20:00–20:30 slot closes the day
+    assert len(hours) == 24
 
 
 # --- the date decides which groups run --------------------------------------------
@@ -353,6 +377,72 @@ def test_a_booking_block_is_distinct_and_names_its_reason(world, client):
     [block] = shown(response)
     assert block.kind == "booking"
     assert "Parents&#x27; meeting" in response.content.decode()
+
+
+def test_an_empty_cell_opens_a_booking_for_its_room_and_half_hour(world, client):
+    group(world)  # 09:00–10:30 in room 101, so 08:30 is free
+    response = get_grid(client, world["manager"])
+    html = unescape(response.content.decode())
+    expected = (
+        f"{reverse('schedule:booking_create')}?date={MONDAY.isoformat()}"
+        f"&room={world['room'].pk}&start=08%3A30&end=09%3A00"
+    )
+
+    assert f'data-booking-href="{expected}"' in html
+
+
+def test_the_empty_cell_shortcut_is_only_for_managers(world, client, make_user):
+    group(world)
+    response = get_grid(client, make_user("sup_cells", Role.SUPPORTER))
+
+    assert "data-booking-href" not in response.content.decode()
+
+
+def test_managers_get_pencils_for_groups_and_bookings(world, client):
+    made = group(world)
+    made_booking = booking(world, MONDAY)
+    response = get_grid(client, world["manager"], mode="day", date=MONDAY.isoformat())
+
+    blocks = {block.kind: block for block in shown(response)}
+    assert blocks["group"].edit_url == reverse("groups:group_update", args=[made.pk])
+    assert blocks["booking"].edit_url == reverse("schedule:booking_update", args=[made_booking.pk])
+    html = response.content.decode()
+    assert blocks["group"].edit_url in html
+    assert blocks["booking"].edit_url in html
+
+
+def test_teachers_and_supporters_get_no_pencils(world, client, make_user):
+    made = group(world)
+    made_booking = booking(world, MONDAY)
+    group_edit = reverse("groups:group_update", args=[made.pk])
+    booking_edit = reverse("schedule:booking_update", args=[made_booking.pk])
+
+    for user in (world["aysulu"], make_user("sup_pencils", Role.SUPPORTER)):
+        response = get_grid(client, user, mode="day", date=MONDAY.isoformat())
+        assert all(block.edit_url is None for block in shown(response))
+        html = response.content.decode()
+        assert group_edit not in html
+        assert booking_edit not in html
+
+
+def test_the_booking_form_takes_the_cell_date_room_and_time(world, client):
+    client.force_login(world["manager"])
+
+    response = client.get(
+        reverse("schedule:booking_create"),
+        {
+            "date": MONDAY.isoformat(),
+            "room": world["room"].pk,
+            "start": "08:30",
+            "end": "09:00",
+        },
+    )
+
+    form = response.context["form"]
+    assert form.initial["date"] == MONDAY.isoformat()
+    assert form.initial["room"] == str(world["room"].pk)
+    assert form.initial["start_time"] == "08:30"
+    assert form.initial["end_time"] == "09:00"
 
 
 def test_a_booking_against_a_legacy_group_is_shown_with_a_conflict_mark(world, client):

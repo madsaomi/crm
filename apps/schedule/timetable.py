@@ -26,7 +26,9 @@ from typing import ClassVar
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Q
+from django.urls import reverse
 
+from apps.accounts.roles import Role, can_act_as
 from apps.catalog.models import Room
 from apps.groups.models import Group, RoomBooking
 from apps.groups.policy import openable_group_ids, visible_groups
@@ -62,6 +64,7 @@ class GroupBlock(Block):
     is_full: bool
     days_note: str | None
     url: str | None
+    edit_url: str | None
     tint: int
 
 
@@ -74,6 +77,7 @@ class BookingBlock(Block):
     reason: str
     date_label: str | None
     url: str
+    edit_url: str | None
 
 
 @dataclass(frozen=True)
@@ -92,7 +96,13 @@ def timetable_for(selection: ScheduleSelection, reader: AbstractBaseUser) -> Tim
     """Rooms and blocks of the selected branch, date and days for ``reader``."""
     if selection.branch_id is None:
         return Timetable(rooms=[], blocks=[])
-    blocks: list[Block] = [*group_blocks(selection, reader), *booking_blocks(selection)]
+    # Group and booking write roles are administrators and managers; a
+    # manager passes for both, an administrator passes every role gate.
+    can_edit = can_act_as(reader, Role.MANAGER)
+    blocks: list[Block] = [
+        *group_blocks(selection, reader, editable=can_edit),
+        *booking_blocks(selection, editable=can_edit),
+    ]
     window = ScheduleWindow(
         branch_id=selection.branch_id,
         dates=tuple(selection.shown_dates),
@@ -119,7 +129,9 @@ def room_sort_key(room: Room) -> tuple:
     return (tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts), room.pk)
 
 
-def group_blocks(selection: ScheduleSelection, reader: AbstractBaseUser) -> list[GroupBlock]:
+def group_blocks(
+    selection: ScheduleSelection, reader: AbstractBaseUser, *, editable: bool = False
+) -> list[GroupBlock]:
     """Groups of the selected branch running on the selected date and meeting
     on a shown weekday; with "only mine", the reader's own (``visible_groups``)."""
     groups = (
@@ -133,19 +145,27 @@ def group_blocks(selection: ScheduleSelection, reader: AbstractBaseUser) -> list
         groups = visible_groups(groups, reader)
     groups = list(with_enrolled_count(groups))
     openable = openable_group_ids((group.pk for group in groups), reader) if groups else set()
-    return [_group_block(group, selection, openable=group.pk in openable) for group in groups]
+    return [
+        _group_block(group, selection, openable=group.pk in openable, editable=editable)
+        for group in groups
+    ]
 
 
-def booking_blocks(selection: ScheduleSelection) -> list[BookingBlock]:
+def booking_blocks(selection: ScheduleSelection, *, editable: bool = False) -> list[BookingBlock]:
     """Bookings of the selected branch on the shown dates."""
     bookings = RoomBooking.objects.filter(
         room__branch_id=selection.branch_id, date__in=selection.shown_dates
     ).order_by("date", "start_time", "pk")
     several_days = selection.mode is DayMode.SET
-    return [_booking_block(booking, with_date=several_days) for booking in bookings]
+    return [
+        _booking_block(booking, with_date=several_days, editable=editable) for booking in bookings
+    ]
 
 
-def _group_block(group: Group, selection: ScheduleSelection, *, openable: bool) -> GroupBlock:
+def _group_block(
+    group: Group, selection: ScheduleSelection, *, openable: bool, editable: bool
+) -> GroupBlock:
+    edit_url = reverse("groups:group_update", args=[group.pk]) if editable else None
     return GroupBlock(
         room_id=group.room_id,
         start=group.start_minute,
@@ -160,11 +180,12 @@ def _group_block(group: Group, selection: ScheduleSelection, *, openable: bool) 
         is_full=is_full(group),
         days_note=_days_note(group.weekdays, selection),
         url=group.get_absolute_url() if openable else None,
+        edit_url=edit_url,
         tint=group.level.direction_id % BLOCK_TINTS,
     )
 
 
-def _booking_block(booking: RoomBooking, *, with_date: bool) -> BookingBlock:
+def _booking_block(booking: RoomBooking, *, with_date: bool, editable: bool) -> BookingBlock:
     return BookingBlock(
         room_id=booking.room_id,
         start=booking.start_minute,
@@ -173,6 +194,7 @@ def _booking_block(booking: RoomBooking, *, with_date: bool) -> BookingBlock:
         reason=booking.reason,
         date_label=weekday_date(booking.date) if with_date else None,
         url=booking_url(booking),
+        edit_url=reverse("schedule:booking_update", args=[booking.pk]) if editable else None,
     )
 
 

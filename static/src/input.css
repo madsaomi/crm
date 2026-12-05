@@ -777,12 +777,41 @@
   .schedule-time {
     @apply h-8 align-middle font-semibold whitespace-nowrap tabular-nums text-ink-soft;
   }
-  /* The half hour is a quieter line than the hour. */
-  .schedule-time-half {
+  /* The half hour is a quieter line than the hour; the hour closes a block
+     of the day with a slightly darker rule, so the eye finds it while
+     scrolling. */
+  .schedule-time-half,
+  .schedule-col-half {
     @apply font-normal text-muted;
   }
+  .schedule-time-hour,
+  .schedule-col-hour {
+    @apply text-ink-soft;
+  }
+  .schedule-grid .schedule-row-hour > * {
+    @apply border-t-line-strong;
+  }
   .schedule-cell {
-    @apply h-8 p-0.5 align-middle;
+    @apply relative h-8 p-0.5 align-middle;
+  }
+  /* An empty slot is a way into the booking form (static/js/schedule.js). */
+  .schedule-cell-empty {
+    @apply cursor-pointer transition-colors;
+  }
+  .schedule-cell-empty:hover {
+    @apply bg-accent-soft;
+  }
+  .schedule-empty-plus {
+    @apply pointer-events-none flex h-full items-center justify-center text-muted opacity-0 transition-opacity;
+  }
+  .schedule-cell-empty:hover .schedule-empty-plus,
+  .schedule-cell-empty:focus-within .schedule-empty-plus {
+    @apply text-accent opacity-100;
+  }
+  @media (hover: none) {
+    .schedule-empty-plus {
+      @apply opacity-50;
+    }
   }
   /* The MWF / TTS band heading of week mode. */
   .schedule-grid .schedule-band > th {
@@ -792,10 +821,27 @@
     @apply sticky left-2 rounded bg-accent-soft px-1.5 py-0.5 text-accent;
   }
   .grid-block {
-    @apply flex min-h-6 h-full min-w-0 items-center gap-1 overflow-hidden rounded border-l-3 px-1.5 text-xs leading-none;
+    @apply flex min-h-6 h-full min-w-0 items-center gap-1 overflow-hidden rounded border-l-3 px-1.5 text-xs leading-none shadow-xs;
   }
-  a.grid-block {
+  .grid-block-main {
+    @apply flex min-w-0 flex-1 items-center gap-1;
+  }
+  a.grid-block-main {
     @apply hover:brightness-95 focus-visible:outline-2 focus-visible:outline-accent;
+  }
+  /* The pencil appears on hover or keyboard focus, and stays a little visible
+     on touch screens where hover does not exist. */
+  .grid-block-edit {
+    @apply inline-flex size-5 shrink-0 items-center justify-center rounded opacity-0 transition-opacity hover:bg-hover focus-visible:opacity-100;
+  }
+  .grid-block:hover .grid-block-edit,
+  .grid-block:focus-within .grid-block-edit {
+    @apply opacity-100;
+  }
+  @media (hover: none) {
+    .grid-block-edit {
+      @apply opacity-60;
+    }
   }
   .grid-block-name {
     @apply min-w-0 flex-1 truncate;
@@ -927,6 +973,7 @@
       padding: 2px;
       font-size: 8pt;
       line-height: 1.2;
+      box-shadow: none;
     }
     #schedule-grid td.schedule-cell {
       padding-inline: 1px !important;
@@ -941,6 +988,10 @@
       white-space: normal;
       overflow-wrap: anywhere;
       overflow: visible;
+    }
+    #schedule-grid .grid-block-edit,
+    #schedule-grid .schedule-empty-plus {
+      display: none !important;
     }
     .grid-block,
     .mark,

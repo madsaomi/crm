@@ -1,5 +1,5 @@
 {% extends "ui/section.html" %}
-{% load i18n ui %}
+{% load i18n ui schedule static %}
 {# The schedule grid (apps.schedule.views.ScheduleGridView). Every link is a GET query of the same page. #}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
@@ -77,7 +77,7 @@
       <tr>
         <th scope="col" class="schedule-corner">{% if grid.spans_rows %}{% translate "Time" %}{% else %}{% translate "Room" %}{% endif %}</th>
         {% for heading in grid.column_headings %}
-          <th scope="col" class="schedule-col{% if not grid.spans_rows and heading|slice:'3:' == '30' %} schedule-col-half{% endif %}">
+          <th scope="col" class="schedule-col{% if not grid.spans_rows and heading|slice:'3:' == '30' %} schedule-col-half{% elif not grid.spans_rows %} schedule-col-hour{% endif %}">
             {% if grid.spans_rows %}{% include "schedule/room_heading.html" with room=heading %}{% else %}{{ heading }}{% endif %}
           </th>
         {% endfor %}
@@ -91,19 +91,22 @@
         </tr>
       {% endif %}
       {% for row in band.grid.rows %}
-        <tr>
+        <tr{% if band.grid.spans_rows and row.heading|slice:'3:' == '00' %} class="schedule-row-hour"{% endif %}>
           {% if band.grid.spans_rows %}
-            <th scope="row" class="schedule-time{% if row.heading|slice:'3:' == '30' %} schedule-time-half{% endif %}">{{ row.heading }}</th>
+            <th scope="row" class="schedule-time{% if row.heading|slice:'3:' == '30' %} schedule-time-half{% else %} schedule-time-hour{% endif %}">{{ row.heading }}</th>
           {% else %}
             <th scope="row" class="schedule-room">{% include "schedule/room_heading.html" with room=row.heading %}</th>
           {% endif %}
           {% for cell in row.cells %}
-            <td {% if band.grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="schedule-cell">
+            <td {% if band.grid.spans_rows %}rowspan{% else %}colspan{% endif %}="{{ cell.span }}" class="schedule-cell{% if cell.is_empty %} schedule-cell-empty{% endif %}"
+                {% if can_book and cell.is_empty %}data-booking-href="{% booking_cell_url band.booking_date cell band.grid %}" title="{% translate 'Book a room' %}"{% endif %}>
               {% if not cell.is_empty %}
                 {% if cell.has_conflict %}<span class="badge badge-alert mb-0.5">{% translate "Overlap" %}</span>{% endif %}
                 <div class="flex flex-col gap-0.5">
                   {% for block in cell.items %}{% include "schedule/block.html" %}{% endfor %}
                 </div>
+              {% elif can_book %}
+                <span class="schedule-empty-plus" aria-hidden="true">{% icon "plus" "size-3" %}</span>
               {% endif %}
             </td>
           {% endfor %}
@@ -124,4 +127,5 @@
   {% include "components/empty_state.html" with text=no_rooms %}
 {% endif %}
 </div>
+<script src="{% static 'js/schedule.js' %}?v=1" defer></script>
 {% endblock %}

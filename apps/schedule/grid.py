@@ -54,13 +54,18 @@ class TimeRange:
 
     @classmethod
     def covering(cls, spans: Iterable[tuple[int, int]], *, default: TimeRange) -> TimeRange:
-        """From the earliest start to the latest end of ``spans``, widened to
-        whole slots; ``default`` when there are no spans."""
+        """The working day ``default`` widened to the earliest start and the
+        latest end of ``spans``, on whole slots.
+
+        The grid always shows the centre's hours (08:30–20:30) even on a quiet
+        day, and a lesson or booking outside them stays visible instead of
+        being cut off.
+        """
         spans = list(spans)
         if not spans:
             return default
-        start = min(start for start, _ in spans)
-        end = max(end for _, end in spans)
+        start = min(default.start, min(start for start, _ in spans))
+        end = max(default.end, max(end for _, end in spans))
         return cls(_floor_to_slot(start), min(_ceil_to_slot(end), MINUTES_PER_DAY))
 
     @property
@@ -83,7 +88,7 @@ class TimeRange:
         return first, last - first + 1
 
 
-DEFAULT_DAY = TimeRange(8 * 60, 21 * 60)
+DEFAULT_DAY = TimeRange(8 * 60 + 30, 20 * 60 + 30)
 
 
 @dataclass(frozen=True)
@@ -98,12 +103,17 @@ class Placement:
 
 @dataclass(frozen=True)
 class Cell:
-    """``span`` slots from slot ``first_slot``; empty when it holds no items."""
+    """``span`` slots from slot ``first_slot``; empty when it holds no items.
+
+    ``lane`` is the cell's room key, so a screen can link an empty cell to a
+    booking for that room; ``None`` when the cell was laid out on its own.
+    """
 
     first_slot: int
     span: int
     items: tuple[Any, ...] = ()
     has_conflict: bool = False
+    lane: Hashable | None = None
 
     @property
     def is_empty(self) -> bool:
@@ -124,6 +134,7 @@ class Grid:
     layout: Layout
     column_headings: list[Any]
     rows: list[GridRow]
+    time_range: TimeRange
 
     @property
     def spans_rows(self) -> bool:
@@ -135,23 +146,28 @@ def minute_label(minute: int) -> str:
     return f"{minute // 60:02d}:{minute % 60:02d}"
 
 
-def lay_out_lane(placements: Iterable[Placement], time_range: TimeRange) -> list[Cell]:
+def lay_out_lane(
+    placements: Iterable[Placement], time_range: TimeRange, *, lane: Hashable | None = None
+) -> list[Cell]:
     """Cells covering every slot of ``time_range``, in order (see the module doc)."""
     clusters = _clusters(sorted(placements, key=lambda p: (p.start, p.end)), time_range)
     cells: list[Cell] = []
     next_free = 0
     for first, span, members in clusters:
-        cells.extend(Cell(first_slot=slot, span=1) for slot in range(next_free, first))
+        cells.extend(Cell(first_slot=slot, span=1, lane=lane) for slot in range(next_free, first))
         cells.append(
             Cell(
                 first_slot=first,
                 span=span,
                 items=tuple(p.item for p in members),
                 has_conflict=_any_overlap(members),
+                lane=lane,
             )
         )
         next_free = first + span
-    cells.extend(Cell(first_slot=slot, span=1) for slot in range(next_free, time_range.slot_count))
+    cells.extend(
+        Cell(first_slot=slot, span=1, lane=lane) for slot in range(next_free, time_range.slot_count)
+    )
     return cells
 
 
@@ -169,11 +185,13 @@ def build_grid(
     for placement in placements:
         if placement.lane in by_lane:
             by_lane[placement.lane].append(placement)
-    lane_cells = [(heading, lay_out_lane(by_lane[key], time_range)) for key, heading in lanes]
+    lane_cells = [
+        (heading, lay_out_lane(by_lane[key], time_range, lane=key)) for key, heading in lanes
+    ]
     time_headings = [minute_label(minute) for minute in time_range.slot_starts]
     if layout is Layout.TIMES_AS_COLUMNS:
         rows = [GridRow(heading=heading, cells=cells) for heading, cells in lane_cells]
-        return Grid(layout=layout, column_headings=time_headings, rows=rows)
+        return Grid(layout=layout, column_headings=time_headings, rows=rows, time_range=time_range)
     rows = [
         GridRow(
             heading=time_headings[slot],
@@ -181,7 +199,12 @@ def build_grid(
         )
         for slot in range(time_range.slot_count)
     ]
-    return Grid(layout=layout, column_headings=[heading for _, heading in lanes], rows=rows)
+    return Grid(
+        layout=layout,
+        column_headings=[heading for _, heading in lanes],
+        rows=rows,
+        time_range=time_range,
+    )
 
 
 # --- helpers ---------------------------------------------------------------

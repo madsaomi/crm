@@ -130,6 +130,19 @@ class ScheduleSelection:
     def shown_weekdays(self) -> list[Weekday]:
         return from_mask(self.weekday_mask)
 
+    @property
+    def booking_date(self) -> datetime.date:
+        """The date a new booking starts on: the chosen date when its weekday
+        is shown, otherwise the first shown date of that band.
+
+        A week or a day set stacks several weekdays over one grid, so a click
+        on an empty cell has to pick one; the booking form shows it and lets
+        the reader change it.
+        """
+        if self.date.weekday() in {int(day) for day in self.shown_weekdays}:
+            return self.date
+        return self.shown_dates[0]
+
     def missing_days(self, weekdays: int) -> bool:
         """Whether a group on ``weekdays`` skips some shown day (set mode only)."""
         return self.mode is DayMode.SET and weekdays & self.weekday_mask != self.weekday_mask
