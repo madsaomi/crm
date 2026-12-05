@@ -6,7 +6,6 @@ import pathlib
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db.models.query import QuerySet
 from django.urls import reverse
 from django.utils import timezone
 
@@ -180,20 +179,6 @@ def test_transfer_refuses_a_group_the_student_already_studies_in(world, students
         )
     moving.refresh_from_db()
     assert moving.is_active  # rolled back
-
-
-@pytest.fixture
-def locked_models(monkeypatch):
-    """Records the model of every ``select_for_update()`` queryset."""
-    locked = []
-    original = QuerySet.select_for_update
-
-    def spy(self, *args, **kwargs):
-        locked.append(self.model)
-        return original(self, *args, **kwargs)
-
-    monkeypatch.setattr(QuerySet, "select_for_update", spy)
-    return locked
 
 
 def test_enroll_and_transfer_lock_rows_before_counting_seats(

@@ -34,8 +34,7 @@ from apps.core.versions import VERSION_FIELD, EditVersion
 from apps.groups.models import Group
 from apps.groups.policy import visible_groups
 from apps.students.models import Student
-from apps.students.policy import can_see_contacts, visible_students
-from apps.students.search import student_search_condition
+from apps.students.search import scoped_student_search
 from apps.ui.bulk import bulk_actions_for
 from apps.ui.forms import add_validation_error
 from apps.ui.listing import Column, ListFilter
@@ -370,13 +369,9 @@ class CatchUpCreateView(CatchUpFormView):
         return self.request.GET.get("q", "").strip()
 
     def student_choices(self) -> QuerySet:
-        students = visible_students(Student.objects.all(), self.request.user)
-        term = self.get_search_term()
-        if term:
-            students = students.filter(
-                student_search_condition(term, by_phone=can_see_contacts(self.request.user))
-            ).distinct()
-        return students.order_by("last_name", "first_name", "pk")
+        return scoped_student_search(
+            Student.objects.all(), self.request.user, self.get_search_term()
+        )
 
     def selected_student_pk(self) -> int | None:
         data = self.request.POST if self.request.method == "POST" else self.request.GET

@@ -5,6 +5,14 @@
 {$CRM_HOST} {
 	tls internal
 	encode gzip
+	# Defence in depth: the app sets these too, but error pages of the proxy
+	# would not. HSTS comes from Django (config/settings/prod.py).
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
 	# WebSocket (live updates, «who is here») passes through as well.
 	reverse_proxy web:8000
 }

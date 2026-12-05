@@ -10,7 +10,7 @@ from django.shortcuts import render
 
 from .forms import student_choice_label
 from .phones import phone_search_variants
-from .policy import can_see_contacts
+from .policy import can_see_contacts, visible_students
 
 NAME_FIELDS = ("last_name", "first_name", "middle_name")
 MIN_PHONE_SEARCH_DIGITS = 3
@@ -39,6 +39,21 @@ def student_search_condition(term: str, *, by_phone: bool) -> Q:
         contacts__archived_at__isnull=True,
     )
     return by_name | phone_match
+
+
+def scoped_student_search(queryset, user, term: str, *, by_phone: bool | None = None):
+    """``queryset`` scoped to ``user``, narrowed by ``term``, in list order.
+
+    The one shape of a student search box (enrollment, catch-up, application):
+    name words always, phone digits when ``by_phone`` (default: the reader may
+    see contacts). The condition joins contacts, so rows are de-duplicated.
+    """
+    students = visible_students(queryset, user)
+    if term:
+        if by_phone is None:
+            by_phone = can_see_contacts(user)
+        students = students.filter(student_search_condition(term, by_phone=by_phone)).distinct()
+    return students.order_by("last_name", "first_name", "pk")
 
 
 def render_picker_results(request, students):

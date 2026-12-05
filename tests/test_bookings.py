@@ -16,7 +16,6 @@ from apps.groups.models import Group, GroupStatus, RoomBooking
 from apps.groups.weekdays import TTS
 from apps.schedule.links import booking_url
 from tests import test_groups
-from tests.test_enrollments import locked_models  # noqa: F401  (fixture)
 from tests.test_groups import form_data, make_group
 
 pytestmark = pytest.mark.django_db

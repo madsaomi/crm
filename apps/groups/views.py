@@ -33,8 +33,8 @@ from apps.comments.host import CommentFeedMixin
 from apps.comments.models import Comment
 from apps.core.versions import EditVersion
 from apps.students.models import Student
-from apps.students.policy import can_see_contacts, visible_students
-from apps.students.search import render_picker_results, student_search_condition
+from apps.students.policy import visible_students
+from apps.students.search import render_picker_results, scoped_student_search
 from apps.ui.activity import Note, build_activity
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
@@ -415,14 +415,10 @@ class EnrollView(GroupChildFormView):
 
     def student_choices(self) -> QuerySet:
         """Students the user may reach who do not study in this group yet."""
-        user = self.request.user
         studying = Enrollment.objects.active().filter(group=self.group).values("student")
-        students = visible_students(Student.objects.exclude(pk__in=studying), user)
-        term = self.get_search_term()
-        if term:
-            condition = student_search_condition(term, by_phone=can_see_contacts(user))
-            students = students.filter(condition).distinct()
-        return students.order_by("last_name", "first_name", "pk")
+        return scoped_student_search(
+            Student.objects.exclude(pk__in=studying), self.request.user, self.get_search_term()
+        )
 
     def get_form_kwargs(self) -> dict[str, Any]:
         return {**super().get_form_kwargs(), "students": self.student_choices()}

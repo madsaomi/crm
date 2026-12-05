@@ -17,8 +17,6 @@ Rows are created and changed only by ``apps.catchups.services``.
 
 from __future__ import annotations
 
-import datetime
-
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -30,7 +28,7 @@ from apps.attendance.models import Attendance
 from apps.catalog.models import Room
 from apps.core.models import AuditedModel
 from apps.groups.models import Enrollment
-from apps.groups.timespans import MINUTES_PER_DAY, minutes_of
+from apps.groups.timespans import MINUTES_PER_DAY, TimeSpanMixin, minutes_of
 from apps.students.models import Student
 
 DEFAULT_DURATION_MINUTES = 60
@@ -48,7 +46,7 @@ class CatchUpStatus(models.TextChoices):
     CANCELLED = "cancelled", pgettext_lazy("catch-up status", "Cancelled")
 
 
-class CatchUp(AuditedModel):
+class CatchUp(TimeSpanMixin, AuditedModel):
     """A make-up lesson of one student (SPEC §5.7).
 
     ``missed`` lists the absences it makes up for; it is empty for a student
@@ -112,21 +110,6 @@ class CatchUp(AuditedModel):
 
     def __str__(self) -> str:
         return f"{self.date:%d.%m.%Y} {self.start_time:%H:%M} · {self.student}"
-
-    @property
-    def start_minute(self) -> int:
-        """Minutes after midnight the catch-up starts (for overlap checks)."""
-        return minutes_of(self.start_time)
-
-    @property
-    def end_minute(self) -> int:
-        """Minutes after midnight the catch-up ends (up to 1440)."""
-        return self.start_minute + self.duration_minutes
-
-    @property
-    def end_time(self) -> datetime.time:
-        minutes = self.end_minute
-        return datetime.time(minutes // 60 % 24, minutes % 60)
 
     def clean(self) -> None:
         super().clean()

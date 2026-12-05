@@ -165,6 +165,14 @@ def schedule(
     )
 
 
+def test_create_catchup_locks_in_the_project_order(world, locked_models):
+    locked_models.clear()
+
+    schedule(world)
+
+    locked_models.assert_in_order()
+
+
 # --- model rules (through services) -------------------------------------------
 
 

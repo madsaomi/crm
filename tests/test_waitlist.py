@@ -132,6 +132,14 @@ def ready_application(w, **fields):
     return w["application"](**fields)
 
 
+def test_save_application_locks_in_the_project_order(world, locked_models):
+    locked_models.clear()
+
+    world["application"]()
+
+    locked_models.assert_in_order()
+
+
 # --- the model ---------------------------------------------------------------------
 
 

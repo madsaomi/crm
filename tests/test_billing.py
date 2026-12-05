@@ -118,6 +118,14 @@ def charge_of(enrollment, month=SEPTEMBER):
     return Charge.objects.get(enrollment=enrollment, billing_month=month)
 
 
+def test_charge_month_locks_in_the_project_order(world, locked_models):
+    locked_models.clear()
+
+    services.charge_month(world["group"], billing_month=SEPTEMBER, by=world["manager"])
+
+    locked_models.assert_in_order()
+
+
 def charge_one(world, start, *, studied_before=True, last="Иванов"):
     enrollment = world["enrol"](world["student"](last, studied_before=studied_before), start=start)
     return services.charge_enrollment(enrollment, billing_month=SEPTEMBER, by=world["manager"])

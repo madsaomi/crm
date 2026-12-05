@@ -1072,17 +1072,19 @@
 
 ## 2026-12-05 — SubQ Savant 1.4 Free (OpenCode): полный аудит и исправления, ветка `audit-fixes`
 
-**Статус:** на проверке (коммит `09beb48`; правки после него ещё не закоммичены).
+**Статус:** на проверке (ветка `audit-fixes`, три коммита).
 
 **Сделано**
-- Полный аудит проекта, отчёт: `plans/reviews/audit-2026-12-05.md`. Проверки: `pytest -q` **1397 passed**, `ruff check`/`format --check`, `makemigrations --check`, `manage.py check` чистые.
+- Полный аудит проекта, отчёт: `plans/reviews/audit-2026-12-05.md`. Итоговые проверки: `pytest -q` **1406 passed**, `ruff check`/`format --check`, `makemigrations --check`, `manage.py check` чистые.
 - Закрыт захват учётной записи Django-суперпользователя CRM-администратором через экраны сотрудников: правка, смена пароля и активация такой цели отвечают 404, действия в списке скрыты; смена пароля пишется в журнал событием `PASSWORD_CHANGED` (миграция `audit/0002`).
 - Пересобран `static/css/app.css` (не хватало `.xl\:grid-cols-3` со страницы прибыли).
 - Убран цикл импортов `comments ↔ students`: источник ленты комментариев регистрируется в `students`.
 - Протокол блоков сетки расписания перенесён в `apps/groups/schedule_blocks.py`; `catchups` больше не импортирует `schedule`.
 - Доступность: `id` у текста ошибки поля и `role="alert"`; быстрый поиск получил имя поля, живой `aria-expanded`, удержание фокуса и корректное дерево listbox.
-- `.claude/`, `.enola/`, `nul` исключены из Git и Docker; общий `query_url` и `ArchiveForm` вместо копий; добавлены матрицы прав в тесты справочников и сотрудников.
+- `.claude/`, `.enola/`, `nul` исключены из Git и Docker; общий `query_url` и `ArchiveForm` вместо копий; `TimeSpanMixin` для группы и отработки; `scoped_student_search` вместо трёх копий поиска ученика; добавлены матрицы прав в тесты справочников и сотрудников.
+- Общий шпион `locked_models` в `conftest.py` теперь проверяет канонический порядок блокировок; добавлены тесты для `charge_month`, `create_catchup`, `create_contract`, `save_application`.
+- Caddy отдаёт заголовки безопасности (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), HSTS отдаёт Django.
 
-**Не доделано:** прямые импорты разделов в `dashboard/my_groups.py`, разбиение `apps/billing/views.py`, тесты порядка блокировок и бюджета запросов для оставшихся списков, отставание README/CONVENTIONS по мелочам.
+**Не доделано:** прямые импорты разделов в `dashboard/my_groups.py` и разбиение `apps/billing/views.py` — это перестройки с ревью, а не механические правки.
 
 **Следующий шаг:** ревью ветки `audit-fixes` и решение о мерже в `main`.

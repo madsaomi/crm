@@ -24,8 +24,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.catalog.choices import branch_choices, direction_choices
 from apps.comments.host import CommentFeedMixin
 from apps.students.models import Student
-from apps.students.policy import visible_students
-from apps.students.search import student_search_condition
+from apps.students.search import scoped_student_search
 from apps.ui.forms import selectable
 from apps.ui.listing import Column, ListFilter
 from apps.ui.views import (
@@ -243,14 +242,11 @@ class ApplicationFormMixin(InlineFormsetMixin):
     def student_choices(self) -> QuerySet:
         """Students the reader may reach, narrowed by the search box, plus the current one."""
         user = self.request.user
-        students = visible_students(Student.objects.all(), user)
-        term = self.get_search_term()
-        if term:
-            students = students.filter(
-                student_search_condition(term, by_phone=can_see_phones(user))
-            ).distinct()
+        students = scoped_student_search(
+            Student.objects.all(), user, self.get_search_term(), by_phone=can_see_phones(user)
+        )
         current = getattr(getattr(self, "object", None), "student_id", None)
-        return selectable(students.order_by("last_name", "first_name", "pk"), [current])
+        return selectable(students, [current])
 
     def get_form_kwargs(self) -> dict[str, Any]:
         return {**super().get_form_kwargs(), "students": self.student_choices()}

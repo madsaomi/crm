@@ -154,6 +154,15 @@ def ready_contract(w, last="Иванов", *, number=None, scan=None):
     return pupil, enrollment, contract
 
 
+def test_create_contract_locks_in_the_project_order(world, locked_models):
+    enrollment = world["enrol"](world["student"]())
+    locked_models.clear()
+
+    world["contract"](enrollment.student, enrollment.contract_number)
+
+    locked_models.assert_in_order()
+
+
 # --- the model ---------------------------------------------------------------------
 
 

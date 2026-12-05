@@ -29,7 +29,7 @@ from apps.core.models import ArchivableQuerySet, AuditedModel, NotArchivedManage
 from apps.core.money import format_sum
 from apps.students.models import Student
 
-from .timespans import MINUTES_PER_DAY, minutes_of
+from .timespans import MINUTES_PER_DAY, TimeSpanMixin, minutes_of
 from .weekdays import ALL_DAYS, Weekday, days_label
 
 DEFAULT_DURATION_MINUTES = 90
@@ -58,7 +58,7 @@ class GroupQuerySet(ArchivableQuerySet):
         return self.annotate(shared_days=F("weekdays").bitand(mask)).filter(shared_days__gt=0)
 
 
-class Group(AuditedModel):
+class Group(TimeSpanMixin, AuditedModel):
     """A group of students with one teacher, room and weekly time slot.
 
     The name is never typed: it is derived from teacher, level, days and time
@@ -170,21 +170,6 @@ class Group(AuditedModel):
     def slot_label(self) -> str:
         """``MWF 09:00``."""
         return f"{self.days_label} {self.start_time:%H:%M}"
-
-    @property
-    def end_time(self) -> datetime.time:
-        minutes = minutes_of(self.start_time) + self.duration_minutes
-        return datetime.time(minutes // 60 % 24, minutes % 60)
-
-    @property
-    def start_minute(self) -> int:
-        """Minutes after midnight the lesson starts."""
-        return minutes_of(self.start_time)
-
-    @property
-    def end_minute(self) -> int:
-        """Minutes after midnight the lesson ends (1440 when it ends at midnight)."""
-        return self.start_minute + self.duration_minutes
 
     @property
     def monthly_price_display(self) -> str:
