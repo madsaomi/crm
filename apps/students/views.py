@@ -247,7 +247,7 @@ class StudentArchiveView(StudentSection, ArchiveView):
         return archive_student(obj, by=self.request.user)
 
 
-class StudentTimelineView(StudentSection, View):
+class StudentTimelineView(StudentSection, ReadRequiredMixin, View):
     """HTMX endpoint for filtering and paginating a student's timeline."""
 
     def get(self, request: HttpRequest, pk: int) -> HttpResponse:

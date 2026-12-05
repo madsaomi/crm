@@ -244,6 +244,16 @@ def test_timeline_permissions_teacher_and_foreign_student(client, world):
     assert client.get(url).status_code == 404
 
 
+def test_timeline_requires_sign_in(client):
+    student = _make_student()
+    url = reverse("students:student_timeline", args=[student.pk])
+
+    response = client.get(url)
+
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("login"))
+
+
 def test_timeline_query_count_does_not_grow_with_events(client, world):
     """One page costs the same number of queries for 2 or 12 events of each kind (no N+1)."""
     manager = world["manager"]
