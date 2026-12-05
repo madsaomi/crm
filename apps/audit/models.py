@@ -9,6 +9,7 @@ class EventKind(models.TextChoices):
     LOGOUT = "logout", _("Signed out")
     LOGIN_FAILED = "login_failed", _("Failed sign-in")
     LOCKED = "locked", _("Sign-in locked")
+    PASSWORD_CHANGED = "password_changed", _("Password changed")
     EXPORT = "export", _("Exported")
     VIEW = "view", _("Viewed")
 

@@ -86,6 +86,18 @@ def test_teacher_sees_no_write_controls(teacher_client, branch):
     assert reverse("catalog:branch_archive", args=[branch.pk]) not in content
 
 
+@pytest.mark.parametrize("role", [Role.MANAGER, Role.SUPPORTER])
+def test_other_roles_cannot_write(client, make_user, branch, role):
+    client.force_login(make_user(f"user-{role}", role))
+
+    assert client.get(reverse("catalog:branch_create")).status_code == 403
+    assert client.post(reverse("catalog:branch_create"), {"name": "X"}).status_code == 403
+    edit = reverse("catalog:branch_update", args=[branch.pk])
+    assert client.post(edit, {"name": "Changed"}).status_code == 403
+    branch.refresh_from_db()
+    assert branch.name == "Saraev"
+
+
 def test_teacher_cannot_write(teacher_client, branch):
     assert teacher_client.get(reverse("catalog:branch_create")).status_code == 403
     assert teacher_client.post(reverse("catalog:branch_create"), {"name": "X"}).status_code == 403

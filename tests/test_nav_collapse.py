@@ -21,7 +21,7 @@ def _html(client):
 
 def test_menu_is_wide_by_default(manager_client):
     html = _html(manager_client)
-    assert '<html lang="ru">' in html or 'class="nav-collapsed"' not in html
+    assert 'class="nav-collapsed"' not in html
     assert 'aria-expanded="true"' in html and "Свернуть меню" in html
 
 

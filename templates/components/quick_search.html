@@ -7,13 +7,14 @@
   <div class="absolute inset-0 bg-ink/40" @click="close()" aria-hidden="true"></div>
   <div role="dialog" aria-modal="true" aria-label="{% translate 'Search' %}" class="search-dialog"
        @keydown.escape.prevent="close()" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
-       @keydown.enter.prevent="go()">
+       @keydown.enter.prevent="go()" @keydown.tab="trap($event)">
     <div class="flex items-center gap-2 border-b border-line px-4">
       {% icon "search" "size-5 text-muted" %}
       <input x-ref="input" type="search" name="q" autocomplete="off" spellcheck="false"
              class="h-12 w-full bg-transparent text-base outline-none"
              placeholder="{{ search_placeholder }}"
-             role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list"
+             aria-label="{% translate 'Search' %}"
+             role="combobox" x-bind:aria-expanded="hasResults.toString()" aria-controls="search-results" aria-autocomplete="list"
              hx-get="{% url 'quick_search' %}" hx-trigger="input changed delay:200ms, search"
              hx-target="#search-results" hx-swap="innerHTML">
       <kbd class="kbd">Esc</kbd>

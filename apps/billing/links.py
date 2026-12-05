@@ -4,14 +4,10 @@
 from __future__ import annotations
 
 import datetime
-from urllib.parse import urlencode
 
 from django.urls import reverse
 
-
-def _query(url: str, **params: str | None) -> str:
-    given = {name: value for name, value in params.items() if value}
-    return f"{url}?{urlencode(given)}" if given else url
+from apps.ui.routing import query_url
 
 
 def _month(month: datetime.date | None) -> str | None:
@@ -19,7 +15,7 @@ def _month(month: datetime.date | None) -> str | None:
 
 
 def group_charges_url(group_pk: int, month: datetime.date | None = None) -> str:
-    return _query(reverse("billing:group_charges", args=[group_pk]), month=_month(month))
+    return query_url(reverse("billing:group_charges", args=[group_pk]), month=_month(month))
 
 
 def charge_month_url(group_pk: int) -> str:
@@ -53,7 +49,7 @@ def remove_discount_url(enrollment_pk: int) -> str:
 
 
 def payment_url(student_pk: int, *, next_url: str | None = None) -> str:
-    return _query(reverse("billing:student_payment", args=[student_pk]), next=next_url)
+    return query_url(reverse("billing:student_payment", args=[student_pk]), next=next_url)
 
 
 def archive_payment_url(payment_pk: int) -> str:

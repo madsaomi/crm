@@ -6,6 +6,7 @@ from typing import Any
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Model, QuerySet
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.money import parse_sum
 from apps.core.months import validate_supported
@@ -109,6 +110,13 @@ class ArchivingInlineFormSet(forms.BaseInlineFormSet):
             version = EditVersion.from_form(form)
             if version is not None:
                 version.lock_and_check(form.instance)
+
+
+class ArchiveForm(StyledFormMixin, forms.Form):
+    """Cancelling a row made by mistake (a charge, a payment, a contract):
+    the reason is required and kept on the row."""
+
+    archive_reason = forms.CharField(label=_("Reason"), max_length=200)
 
 
 class SumField(forms.IntegerField):

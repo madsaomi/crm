@@ -8,7 +8,9 @@ node_modules/
 staticfiles/
 media/
 *.mo
-.claude/agent-memory-local/
+.claude/
+.enola/
+nul
 /.task12-tools/
 /.task14-tools/
 /.task18-tools/

@@ -27,7 +27,7 @@ from django.views.generic import FormView
 
 from apps.core.versions import EditVersion
 from apps.students.models import Student
-from apps.ui.forms import add_validation_error
+from apps.ui.forms import ArchiveForm, add_validation_error
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
     ArchivableDetailView,
@@ -40,7 +40,7 @@ from apps.ui.views import (
 )
 
 from . import services
-from .forms import ArchiveForm, ContractForm
+from .forms import ContractForm
 from .models import Contract, ContractStatus
 from .policy import CONTRACT_ROLES, RESTORE_ROLES
 

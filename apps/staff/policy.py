@@ -10,6 +10,22 @@ from apps.accounts.roles import Role
 STAFF_READ_ROLES: tuple[Role, ...] = (Role.ADMIN, Role.MANAGER, Role.SUPPORTER)
 
 
+def can_manage_account(actor: User, target: User) -> bool:
+    """May ``actor`` act on ``target``'s account at all (edit, password, activity)?
+
+    A Django superuser's account is managed only by a superuser: the CRM role
+    «Administrator» deliberately does not open ``/admin/``, and changing a
+    superuser's password (or deactivating them) would hand it over anyway.
+    """
+    return actor.is_superuser or not target.is_superuser
+
+
+def manageable_staff(actor: User):
+    """The staff rows ``actor`` may act on: a superuser's account only for a superuser."""
+    rows = User.objects.all()
+    return rows if actor.is_superuser else rows.exclude(is_superuser=True)
+
+
 def can_change_access(actor: User, target: User) -> bool:
     """May ``actor`` change ``target``'s role or deactivate them?
 
@@ -17,4 +33,4 @@ def can_change_access(actor: User, target: User) -> bool:
     themselves (and possibly everyone) out by demoting or deactivating
     their own account.
     """
-    return actor.pk != target.pk
+    return can_manage_account(actor, target) and actor.pk != target.pk

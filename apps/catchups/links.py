@@ -5,14 +5,10 @@ together."""
 from __future__ import annotations
 
 from collections.abc import Iterable
-from urllib.parse import urlencode
 
 from django.urls import reverse
 
-
-def _query(url: str, **params) -> str:
-    given = {name: value for name, value in params.items() if value}
-    return f"{url}?{urlencode(given)}" if given else url
+from apps.ui.routing import query_url
 
 
 def list_url() -> str:
@@ -20,7 +16,7 @@ def list_url() -> str:
 
 
 def queue_url(**filters: str | None) -> str:
-    return _query(reverse("catchups:queue"), **filters)
+    return query_url(reverse("catchups:queue"), **filters)
 
 
 def assign_url() -> str:
@@ -36,7 +32,7 @@ def create_url(
 ) -> str:
     """The form of a new catch-up; ``student_pk`` and ``missed`` pre-fill it."""
     joined = ",".join(str(pk) for pk in missed) if missed else None
-    return _query(
+    return query_url(
         reverse("catchups:catchup_create"),
         student=student_pk,
         missed=joined,
@@ -49,7 +45,7 @@ def mark_done_url(catchup_pk: int) -> str:
 
 
 def update_url(catchup_pk: int, next_url: str | None = None) -> str:
-    return _query(reverse("catchups:catchup_update", args=[catchup_pk]), next=next_url)
+    return query_url(reverse("catchups:catchup_update", args=[catchup_pk]), next=next_url)
 
 
 def mark_no_show_url(catchup_pk: int) -> str:

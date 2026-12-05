@@ -4,7 +4,6 @@ so a service's ``ValidationError`` lands next to the right input."""
 from __future__ import annotations
 
 from django import forms
-from django.utils.translation import gettext_lazy as _
 
 from apps.ui.forms import StyledFormMixin
 
@@ -29,9 +28,3 @@ class ContractForm(StyledFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:  # the number is the identity of the contract
             self.fields["number"].disabled = True
-
-
-class ArchiveForm(StyledFormMixin, forms.Form):
-    """Cancelling a contract made by mistake: the reason is required."""
-
-    archive_reason = forms.CharField(label=_("Reason"), max_length=200)

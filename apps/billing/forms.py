@@ -24,12 +24,6 @@ class GroupChargesMonthForm(forms.Form):
     month = MonthField(label=_("Month"))
 
 
-class ArchiveForm(StyledFormMixin, forms.Form):
-    """Cancelling a charge or a payment made by mistake: the reason is required."""
-
-    archive_reason = forms.CharField(label=_("Reason"), max_length=200)
-
-
 class DiscountForm(StyledFormMixin, forms.Form):
     kind = forms.ChoiceField(label=_("Discount"), choices=DiscountKind.choices)
     percent = forms.IntegerField(

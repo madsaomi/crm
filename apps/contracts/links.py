@@ -3,19 +3,14 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlencode
-
 from django.urls import reverse
 
-
-def _query(url: str, **params: str | None) -> str:
-    given = {name: value for name, value in params.items() if value}
-    return f"{url}?{urlencode(given)}" if given else url
+from apps.ui.routing import query_url
 
 
 def create_url(student_pk: int, number: str, *, next_url: str | None = None) -> str:
     """The form of a new contract, with its number and the card to come back to."""
-    return _query(
+    return query_url(
         reverse("contracts:student_contract_create", args=[student_pk]),
         number=number,
         next=next_url,

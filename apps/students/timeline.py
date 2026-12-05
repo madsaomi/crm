@@ -2,8 +2,9 @@
 
 Lower apps (``students``) define the registry and ``TimelineEvent``; upper
 apps (``billing``, ``attendance``, ``catchups``, ``groups``, ``waitlist``,
-``contracts``, ``tasks``, ``comments``) register their own ``TimelineSource``
-from ``AppConfig.ready()``.
+``contracts``, ``tasks``) register their own ``TimelineSource`` from
+``AppConfig.ready()``. A lower app's events (comments) are wired in by
+``students`` itself, which may import it.
 
 Each source enforces its own role permissions and queries at most 1-2 times
 with ``select_related``, filtering by ``before`` and ``limit`` in the database.

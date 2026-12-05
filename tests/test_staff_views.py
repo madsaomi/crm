@@ -4,6 +4,7 @@ from django.utils import translation
 
 from apps.accounts.models import User
 from apps.accounts.roles import Role
+from apps.audit.models import AuditEvent, EventKind
 from apps.catalog.models import Branch
 from apps.catalog.services import set_staff_branches
 
@@ -26,6 +27,11 @@ def admin_client(client, admin):
 @pytest.fixture
 def branches():
     return Branch.objects.create(name="Saraev"), Branch.objects.create(name="Univer")
+
+
+@pytest.fixture
+def superuser(django_user_model):
+    return django_user_model.objects.create_superuser("root", password="Super-pass-2026")
 
 
 def test_teacher_cannot_open_staff_screens(client, make_user):
@@ -123,6 +129,53 @@ def test_admin_sets_password(admin_client, make_user):
     assert response.status_code == 302
     target.refresh_from_db()
     assert target.check_password(PASSWORD)
+
+
+def test_crm_admin_cannot_take_over_a_superuser(admin_client, superuser):
+    """A CRM administrator must not reach /admin/ by re-passwording a superuser."""
+    new_password = "New-pass-2026"
+
+    response = admin_client.post(
+        reverse("staff:password", args=[superuser.pk]),
+        {"new_password1": new_password, "new_password2": new_password},
+    )
+
+    assert response.status_code == 404
+    superuser.refresh_from_db()
+    assert not superuser.check_password(new_password)
+    assert admin_client.get(reverse("staff:update", args=[superuser.pk])).status_code == 404
+    assert admin_client.post(reverse("staff:deactivate", args=[superuser.pk])).status_code == 404
+    superuser.refresh_from_db()
+    assert superuser.is_active
+
+
+def test_superuser_row_hides_actions_from_a_crm_admin(admin_client, superuser):
+    content = admin_client.get(reverse("staff:list")).content.decode()
+
+    for name in ("staff:update", "staff:password", "staff:deactivate"):
+        assert reverse(name, args=[superuser.pk]) not in content
+
+
+def test_superuser_still_manages_other_superusers(client, superuser, django_user_model):
+    other = django_user_model.objects.create_superuser("root2", password="Other-pass-2026")
+    client.force_login(superuser)
+
+    assert client.get(reverse("staff:update", args=[other.pk])).status_code == 200
+
+
+def test_password_change_is_in_the_audit_journal(admin_client, admin, make_user):
+    target = make_user("teacher1")
+
+    response = admin_client.post(
+        reverse("staff:password", args=[target.pk]),
+        {"new_password1": PASSWORD, "new_password2": PASSWORD},
+    )
+
+    assert response.status_code == 302
+    event = AuditEvent.objects.get(kind=EventKind.PASSWORD_CHANGED)
+    assert event.user == admin
+    assert event.target == str(target)
+    assert event.details == {"staff_pk": target.pk}
 
 
 def test_deactivate_and_activate(admin_client, make_user):
@@ -288,3 +341,16 @@ def test_other_roles_still_read_staff(client, make_user, role):
     assert client.get(reverse("staff:list")).status_code == 200
     rooms = client.get(reverse("catalog:room_list"))
     assert reverse("staff:list").encode() in rooms.content
+
+
+@pytest.mark.parametrize("role", [Role.MANAGER, Role.SUPPORTER])
+def test_other_roles_cannot_change_staff(client, make_user, role):
+    target = make_user("target", Role.TEACHER)
+    client.force_login(make_user("reader", role))
+
+    assert client.get(reverse("staff:create")).status_code == 403
+    assert client.get(reverse("staff:update", args=[target.pk])).status_code == 403
+    assert client.get(reverse("staff:password", args=[target.pk])).status_code == 403
+    assert client.post(reverse("staff:deactivate", args=[target.pk])).status_code == 403
+    target.refresh_from_db()
+    assert target.is_active

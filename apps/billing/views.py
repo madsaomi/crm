@@ -43,7 +43,7 @@ from apps.groups.policy import visible_groups
 from apps.realtime.topics import topic_for
 from apps.students.models import Student
 from apps.ui.exports import ExcelExportMixin
-from apps.ui.forms import add_validation_error
+from apps.ui.forms import ArchiveForm, add_validation_error
 from apps.ui.listing import Column, ListFilter, RowAction
 from apps.ui.versions import VersionedFormMixin
 from apps.ui.views import (
@@ -62,7 +62,6 @@ from . import links, services
 from .balances import student_balance, with_balance
 from .discounts import family_discount_notice
 from .forms import (
-    ArchiveForm,
     BillingMonthForm,
     DiscountForm,
     GroupChargesMonthForm,

@@ -72,7 +72,7 @@ def test_saved_form_redirects_the_page_with_its_message(client, billed):
     assert response["HX-Redirect"] == card
     assert student_balance(pupil).amount == before + 100_000
     page = client.get(card)
-    assert list(get_messages(page.wsgi_request)) or "messages" in page.context
+    assert f"Оплата от {pupil.full_name}" in page.content.decode()
 
 
 def test_card_marks_short_forms_for_the_modal(client, billed):

@@ -7,7 +7,15 @@ the one place that parses and builds those names.
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from django.core.exceptions import ImproperlyConfigured
+
+
+def query_url(url: str, **params: object) -> str:
+    """``url`` with the given query parameters; empty ones (``None``, ``""``) are left out."""
+    given = {name: str(value) for name, value in params.items() if value not in (None, "")}
+    return f"{url}?{urlencode(given)}" if given else url
 
 
 def split_url_prefix(prefix: str, *, owner: str = "url_prefix") -> tuple[str, str]:

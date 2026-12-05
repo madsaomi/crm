@@ -6,6 +6,7 @@ document.addEventListener("alpine:init", () => {
   window.Alpine.data("quickSearch", () => ({
     isOpen: false,
     active: -1,
+    hasResults: false,
     returnTo: null,
 
     open() {
@@ -36,6 +37,22 @@ document.addEventListener("alpine:init", () => {
       this.options().forEach((option, index) => {
         option.id = `search-option-${index}`;
       });
+      this.hasResults = this.options().length > 0;
+    },
+
+    // Keep Tab inside the dialog (the page under the overlay is out of reach).
+    trap(event) {
+      const focusables = [this.$refs.input, ...this.options()];
+      if (focusables.length < 2) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     },
 
     move(step) {

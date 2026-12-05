@@ -2306,6 +2306,10 @@ msgstr "Включить"
 msgid "Set password: %(who)s"
 msgstr "Сменить пароль: %(who)s"
 
+#: apps/audit/models.py:12
+msgid "Password changed"
+msgstr "Пароль изменён"
+
 #: apps/staff/views.py:160
 #, python-format
 msgid "Password changed for %(who)s."
