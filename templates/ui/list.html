@@ -38,7 +38,7 @@
   <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
     {% if filters or archive_toggle %}
     <button type="button" class="btn sm:hidden" @click="more = !more" :aria-expanded="more.toString()" aria-expanded="false" aria-controls="list-filters-more">
-      {% translate "Filters" %}{% if is_filtered %}<span class="filter-dot" aria-label="{% translate 'Some filters are set' %}"></span>{% endif %}
+      {% translate "Filters" %}{% if is_filtered %}<span class="filter-dot" role="img" aria-label="{% translate 'Some filters are set' %}"></span>{% endif %}
     </button>
   {% endif %}
     <button type="submit" class="btn">{% translate "Apply" %}</button>

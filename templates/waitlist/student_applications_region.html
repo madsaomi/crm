@@ -31,6 +31,7 @@
       </table>
     </div>
   {% else %}
-    <p class="mt-3 text-sm text-muted">{% translate "No applications yet." %}</p>
+    {% translate "No applications yet." as empty %}
+    {% include "components/empty_state.html" with text=empty nested=True %}
   {% endif %}
 </section>

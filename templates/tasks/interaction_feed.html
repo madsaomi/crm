@@ -56,5 +56,6 @@
     {% endfor %}
   </ol>
 {% elif not region.in_student_feed %}
-  <p class="mt-3 text-sm text-muted">{% translate "No interactions recorded yet." %}</p>
+  {% translate "No interactions recorded yet." as empty %}
+  {% include "components/empty_state.html" with text=empty nested=True %}
 {% endif %}

@@ -20,8 +20,8 @@
     <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="field-required" aria-hidden="true">*</span>{% endif %}</label>
     {{ field }}
   {% endif %}
-  {# A <div>, not a <p>: Django's password help text is a <ul>, which may not sit inside a <p>. #}
-  {% if field.help_text %}<div class="mt-1 text-sm text-muted" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+  {# A <div>, not a <p>: Django's password help text is a <ul> (already a SafeString, so it is not escaped), which may not sit inside a <p>. #}
+  {% if field.help_text %}<div class="mt-1 text-sm text-muted" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
   {# The id matches the aria-describedby Django puts on the widget; role="alert" announces it. #}
   {% for error in field.errors %}<p class="field-error"{% if forloop.first %} id="{{ field.auto_id }}_error"{% endif %} role="alert">{{ error }}</p>{% endfor %}
 </div>

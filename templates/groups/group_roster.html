@@ -32,5 +32,5 @@
     </table>
   </div>
 {% else %}
-  <p class="mt-4 text-sm text-muted">{{ table.empty_text }}</p>
+  {% include "components/empty_state.html" with text=table.empty_text nested=True %}
 {% endif %}

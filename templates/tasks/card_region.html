@@ -15,5 +15,5 @@
         {% endfor %}</tbody>
       </table>
     </div>
-  {% else %}<p class="text-sm text-muted">{% translate "No open tasks." %}</p>{% endif %}
+  {% else %}{% translate "No open tasks." as empty %}{% include "components/empty_state.html" with text=empty nested=True %}{% endif %}
 </section>

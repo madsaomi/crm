@@ -60,6 +60,7 @@
       </table>
     </div>
   {% else %}
-    <p class="mt-3 text-sm text-muted">{% translate "No catch-ups yet." %}</p>
+    {% translate "No catch-ups yet." as empty %}
+    {% include "components/empty_state.html" with text=empty nested=True %}
   {% endif %}
 </section>

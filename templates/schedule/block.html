@@ -14,7 +14,7 @@
   {% if block.url %}<a href="{{ block.url }}"{% else %}<div{% endif %} class="grid-block tint-{{ block.tint }}" title="{{ details }}{% if block.days_note %} · {{ block.days_note }}{% endif %} · {{ seats_title }}">
     <span class="grid-block-name"><span class="font-semibold">{{ block.teacher_short }}</span> {{ block.level_name }}{% if block.days_note %} <span class="opacity-75">({{ block.days_note }})</span>{% endif %}</span>
     {% if block.is_full %}
-      <span class="grid-block-seats grid-block-full" aria-label="{% translate 'No seats' %}">{{ block.seats }}</span>
+      <span class="grid-block-seats grid-block-full" role="img" aria-label="{% translate 'No seats' %}">{{ block.seats }}</span>
     {% else %}
       <span class="grid-block-seats">{{ block.seats }}</span>
     {% endif %}
