@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats), the panels other apps register (two in a row; lessons today across the page), then «My groups» for managers and administrators. #}
+{# Each role's start page: a greeting with the date, key numbers (apps.ui.home stats) and the panels other apps register (two in a row; a wide one across the page). This template is a shell: it knows no section. #}
 {% block title_suffix %}{% endblock %}
 {% block content %}
 {% blocktranslate asvar welcome %}Hello, {{ user }}{% endblocktranslate %}
@@ -25,14 +25,7 @@
   </div>
 {% endif %}
 
-{% if my_groups %}
-  {# A section of the page under the greeting (the page's one h1), so its title is an h2. #}
-  <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-    <h2 id="my-groups-title" class="text-xl font-semibold">{{ title }}</h2>
-    {% include "dashboard/_my_groups_toggle.html" %}
-  </div>
-  {% include "dashboard/_my_groups.html" %}
-{% elif not home_stats and not home_panels %}
+{% if not home_stats and not home_panels %}
   <p class="text-muted">{% translate "Choose a section in the menu." %}</p>
 {% endif %}
 {% endblock %}

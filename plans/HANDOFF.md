@@ -1084,7 +1084,9 @@
 - `.claude/`, `.enola/`, `nul` исключены из Git и Docker; общий `query_url` и `ArchiveForm` вместо копий; `TimeSpanMixin` для группы и отработки; `scoped_student_search` вместо трёх копий поиска ученика; добавлены матрицы прав в тесты справочников и сотрудников.
 - Общий шпион `locked_models` в `conftest.py` теперь проверяет канонический порядок блокировок; добавлены тесты для `charge_month`, `create_catchup`, `create_contract`, `save_application`.
 - Caddy отдаёт заголовки безопасности (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), HSTS отдаёт Django.
+- «Мои группы» вынесены из `dashboard` в новое приложение `apps.manager_home` (регистрирует `HomePanel`); главная больше не импортирует разделы. `apps/ui/home.py` передаёт панелям `request`.
+- `billing/views.py` (864 строки) разбит на `apps/billing/screens/` (`base`, `charges`, `payments`, `discounts`, `debtors`), `views.py` — фасад имён.
 
-**Не доделано:** прямые импорты разделов в `dashboard/my_groups.py` и разбиение `apps/billing/views.py` — это перестройки с ревью, а не механические правки.
+**Не доделано:** только мелкие пункты раздела 3 отчёта (дубли разметки фильтр-форм, `aria-label` на `span` без роли, пустые состояния в регионах карточек).
 
 **Следующий шаг:** ревью ветки `audit-fixes` и решение о мерже в `main`.

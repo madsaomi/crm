@@ -9,7 +9,9 @@ contracts. Debtors are money and contracts are numbers: they are computed
 only for who may see them (both are administrators and managers, the same
 roles, so the rows never reach a teacher or a supporter).
 
-This module is the top of the dependency chain (nobody imports ``dashboard``).
+This module is the top of the dependency chain (nobody imports
+``manager_home``): it may read every section, and the home page only shows the
+panel it registers.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Count, Exists, F, OuterRef, QuerySet
 from django.db.models.expressions import Window
 from django.db.models.functions import RowNumber
+from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.roles import Role, can_act_as, is_admin
 from apps.attendance.models import (
@@ -76,6 +79,20 @@ class GroupRow:
     month_unopened: bool
     # Active enrollments whose (student, contract number) has no signed contract.
     unsigned_contracts: int = 0
+
+
+def my_groups_panel(user: AbstractBaseUser, today: datetime.date, request=None) -> dict | None:
+    """The panel's template context, or ``None`` for a role without the table."""
+    if not can_see_my_groups(user):
+        return None
+    requested = request is not None and request.GET.get("all") == "1"
+    everyone = wants_all_groups(user, requested)
+    return {
+        "rows": my_groups_rows(user, today=today, everyone=everyone),
+        "everyone": everyone,
+        "can_toggle": can_toggle_all_groups(user),
+        "title": _("All groups") if everyone else _("My groups"),
+    }
 
 
 def my_groups_rows(

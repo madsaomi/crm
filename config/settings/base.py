@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.waitlist",
     "apps.schedule",
     "apps.dashboard",
+    "apps.manager_home",
     "apps.catchups",
     "apps.audit",
     "apps.tasks",

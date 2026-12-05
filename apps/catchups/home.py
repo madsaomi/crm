@@ -30,7 +30,7 @@ def queue_stat(user, today: datetime.date) -> StatValue:
     )
 
 
-def supporter_home_panel(user, today: datetime.date) -> dict[str, Any]:
+def supporter_home_panel(user, today: datetime.date, request=None) -> dict[str, Any]:
     planned = list(
         CatchUp.objects.filter(status=CatchUpStatus.PLANNED, date=today)
         .select_related("student", "room", "supporter")

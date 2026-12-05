@@ -19,10 +19,10 @@ from apps.attendance.models import AttendanceStatus, Lesson
 from apps.billing import services as billing
 from apps.billing.models import PaymentMethod
 from apps.catalog.models import Branch, Direction, Level, Room
-from apps.dashboard.my_groups import my_groups_rows, wants_all_groups
 from apps.groups.models import Group, GroupStatus
 from apps.groups.services import enroll, leave, save_group
 from apps.groups.weekdays import MWF
+from apps.manager_home.my_groups import my_groups_rows, wants_all_groups
 from apps.students.models import Student
 
 pytestmark = pytest.mark.django_db

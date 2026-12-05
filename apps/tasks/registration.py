@@ -37,7 +37,7 @@ def overdue_stat(user, today):
     )
 
 
-def home_tasks(user, today):
+def home_tasks(user, today, request=None):
     tasks = Task.objects.filter(
         assignee=user, due_date__lte=today, status=TaskStatus.OPEN
     ).order_by("due_date", "due_time", "pk")

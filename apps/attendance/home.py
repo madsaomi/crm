@@ -23,7 +23,7 @@ from . import links
 from .models import Lesson, LessonStatus
 
 
-def teacher_home_panel(user, today: datetime.date) -> dict[str, Any] | None:
+def teacher_home_panel(user, today: datetime.date, request=None) -> dict[str, Any] | None:
     groups = visible_groups(Group.objects.all(), user)
     lessons = list(
         Lesson.objects.filter(group__in=groups)

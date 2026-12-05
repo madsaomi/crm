@@ -82,13 +82,15 @@ def test_panels_follow_the_roles(world):
         return [panel.template_name for panel in panels_for(user, today)]
 
     mine = "tasks/home_panel.html"  # «My tasks» (task 18), for everyone, first
+    groups = "manager_home/my_groups.html"  # «My groups», managers and administrators
     assert templates(world["teacher"]) == [mine, "attendance/home_panel.html"]
     assert templates(world["supporter"]) == [mine, "catchups/home_panel.html"]
-    assert templates(world["manager"]) == [mine]
+    assert templates(world["manager"]) == [mine, groups]
     assert templates(world["admin"]) == [
         mine,
         "attendance/home_panel.html",
         "catchups/home_panel.html",
+        groups,
     ]
 
 

@@ -1,6 +1,13 @@
 {% load i18n %}
-{# Params: rows — apps.dashboard.my_groups.GroupRow list; built only for managers and administrators, who handle money, so the debtors column is always shown. #}
-{% if rows %}
+{# «My groups» home panel: params rows, everyone, can_toggle, title (apps.manager_home.my_groups). Managers and administrators handle money, so the debtors column is always shown. #}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+  <h2 id="my-groups-title" class="text-xl font-semibold">{{ panel.title }}</h2>
+  {% if panel.can_toggle %}
+    {% if panel.everyone %}<a href="{% url 'dashboard:home' %}" class="btn">{% translate "My groups" %}</a>
+    {% else %}<a href="{% url 'dashboard:home' %}?all=1" class="btn">{% translate "All groups" %}</a>{% endif %}
+  {% endif %}
+</div>
+{% if panel.rows %}
 <div class="card sheet-frame">
   <table class="sheet">
     <thead>
@@ -14,7 +21,7 @@
       </tr>
     </thead>
     <tbody>
-      {% for row in rows %}
+      {% for row in panel.rows %}
         <tr>
           <td><a href="{{ row.group.get_absolute_url }}" class="link">{{ row.group.name }}</a></td>
           <td>{{ row.seats }}{% if row.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</td>
@@ -27,7 +34,7 @@
     </tbody>
   </table>
 </div>
-{% elif everyone %}
+{% elif panel.everyone %}
   {% translate "No groups are running." as empty %}
   {% include "components/empty_state.html" with text=empty %}
 {% else %}

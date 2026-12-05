@@ -24,10 +24,10 @@ from apps.contracts.models import Contract, ContractStatus
 from apps.contracts.policy import history_withheld_fields
 from apps.contracts.tables import student_contracts
 from apps.core.versions import record_version
-from apps.dashboard.my_groups import my_groups_rows
 from apps.groups.models import Enrollment, Group
 from apps.groups.services import enroll, leave, save_group, transfer
 from apps.groups.weekdays import MWF
+from apps.manager_home.my_groups import my_groups_rows
 from apps.students.models import Student
 from apps.ui.history import _hidden_entirely, history_entries
 

@@ -46,7 +46,8 @@ class HomePanel:
     key: str
     roles: tuple[Role, ...]
     template_name: str
-    build: Callable[[Any, datetime.date], Mapping[str, Any] | None]
+    # (user, today, request) -> template context, or None to leave the panel out.
+    build: Callable[[Any, datetime.date, Any], Mapping[str, Any] | None]
     order: int = 100
     wide: bool = False  # the whole width of the page; the others sit two in a row
 
@@ -86,9 +87,12 @@ def stats_for(user, today: datetime.date) -> list[ShownStat]:
     return shown
 
 
-def panels_for(user, today: datetime.date) -> list[ShownPanel]:
+def panels_for(user, today: datetime.date, request=None) -> list[ShownPanel]:
     shown = []
     for panel in sorted(_panels.values(), key=lambda p: (p.order, p.key)):
-        if can_act_as(user, *panel.roles) and (context := panel.build(user, today)) is not None:
+        if (
+            can_act_as(user, *panel.roles)
+            and (context := panel.build(user, today, request)) is not None
+        ):
             shown.append(ShownPanel(panel.template_name, context, wide=panel.wide))
     return shown
