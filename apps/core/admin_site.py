@@ -2,7 +2,7 @@ from django.contrib.admin import AdminSite
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.http import HttpRequest
 
-from apps.accounts.forms import INVALID_LOGIN
+from .messages import INVALID_LOGIN
 
 
 class SuperuserAuthenticationForm(AdminAuthenticationForm):

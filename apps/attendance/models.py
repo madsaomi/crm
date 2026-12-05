@@ -126,6 +126,11 @@ class Lesson(AuditedModel):
         verbose_name = _("lesson")
         verbose_name_plural = _("lessons")
         ordering = ["date", "start_time", "pk"]
+        indexes = [
+            # A month of a group is read on every charge, attendance sheet and
+            # billable-flag change; the FK index alone leaves all its years.
+            models.Index(fields=["group", "billing_month"], name="lesson_group_month_idx"),
+        ]
         constraints = [
             unique_among_not_archived(
                 "group",
