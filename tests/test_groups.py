@@ -355,6 +355,20 @@ def test_teacher_cannot_write_any_group(world, client, two_teachers_groups, scre
         assert method(reverse(f"groups:group_{screen}", args=[group.pk])).status_code == 403
 
 
+def test_supporter_reads_but_cannot_write_groups(world, client, make_user):
+    """Supporters read every group (like managers) but hold no write role."""
+    group = make_group(world)
+    client.force_login(make_user("sup", Role.SUPPORTER))
+
+    assert client.get(reverse("groups:group_list")).status_code == 200
+    assert client.get(group.get_absolute_url()).status_code == 200
+    assert client.get(reverse("groups:group_create")).status_code == 403
+    assert client.get(reverse("groups:group_update", args=[group.pk])).status_code == 403
+    assert client.post(reverse("groups:group_archive", args=[group.pk])).status_code == 403
+    group.refresh_from_db()
+    assert not group.is_archived
+
+
 def test_teacher_comments_on_own_group(world, client, two_teachers_groups):
     mine, _ = two_teachers_groups
     client.force_login(world["aysulu"])

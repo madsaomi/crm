@@ -1124,6 +1124,36 @@ def test_payments_list_formats_date_and_aligns_amount(client, world):
     assert '<td class="sheet-num whitespace-nowrap">25 000 ' in html
 
 
+def test_payment_list_queries_do_not_grow(client, world):
+    manager = world["manager"]
+    services.register_payment(
+        world["student"]("Первый"),
+        amount=25_000,
+        paid_on=D(2026, 9, 1),
+        method=PaymentMethod.CASH,
+        by=manager,
+    )
+    client.force_login(manager)
+    url = reverse("billing:payment_list")
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(url).status_code == 200
+        return len(queries.captured_queries)
+
+    before = count()
+    for number in range(5):
+        services.register_payment(
+            world["student"](f"Ещё {number}"),
+            amount=25_000,
+            paid_on=D(2026, 9, 2),
+            method=PaymentMethod.CASH,
+            by=manager,
+        )
+
+    assert count() == before
+
+
 def test_debtor_filters_by_branch_group_and_sum(client, world):
     manager = world["manager"]
     client.force_login(manager)

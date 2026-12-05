@@ -162,6 +162,23 @@ def test_expense_list_formats_date_and_aligns_amount_and_footer(client, admin):
     assert f'<td class="sheet-num whitespace-nowrap">{format_sum(100)}</td>' in footer
 
 
+def test_expense_list_queries_do_not_grow(client, admin):
+    client.force_login(admin)
+    expense_for(admin)
+    list_url = f"{url('expense_list')}?month=2024-03"
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(list_url).status_code == 200
+        return len(queries.captured_queries)
+
+    before = count()
+    for number in range(5):
+        expense_for(admin, description=f"Ещё {number}")
+
+    assert count() == before
+
+
 def test_month_defaults_and_empty_total(client, admin, monkeypatch):
     client.force_login(admin)
     monkeypatch.setattr("apps.expenses.views.timezone.localdate", lambda *args, **kwargs: APRIL)

@@ -267,6 +267,11 @@ class Payment(ArchivedWithReason):
         verbose_name = _("payment")
         verbose_name_plural = _("payments")
         ordering = ["-paid_on", "-pk"]
+        indexes = [
+            # The payment list (month filter and date order), the profit report
+            # and the home page's received stat all range over paid_on.
+            models.Index(fields=["paid_on"], name="payment_paid_on_idx"),
+        ]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
         ]
