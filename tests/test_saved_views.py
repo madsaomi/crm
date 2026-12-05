@@ -193,6 +193,30 @@ def test_selected_export_query_count_does_not_grow_per_row(client, make_user):
     assert query_count(records[:1]) == query_count(records)
 
 
+def test_a_shared_view_hides_a_search_the_reader_cannot_make(client, make_user):
+    """A phone search saved by an admin is not shown to a teacher (audit 3)."""
+    admin = make_user("admin", Role.ADMIN)
+    teacher = make_user("teacher", Role.TEACHER)
+    url = reverse("students:student_list")
+    SavedView.objects.create(
+        owner=admin,
+        list_key="students:student_list",
+        name="По телефону",
+        query="q=934856080",
+        shared=True,
+    )
+
+    client.force_login(teacher)
+    [item] = items(client.get(url))
+    assert item["name"] == "По телефону"
+    assert "934856080" not in item["url"]
+    assert "934856080" not in client.get(url).content.decode()
+
+    client.force_login(admin)
+    [item] = items(client.get(url))
+    assert "934856080" in item["url"]
+
+
 def test_saved_view_chips_use_one_query(client, make_user):
     admin = make_user(role=Role.ADMIN)
     client.force_login(admin)

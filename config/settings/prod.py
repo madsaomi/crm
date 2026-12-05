@@ -17,6 +17,12 @@ SESSION_COOKIE_HTTPONLY = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
+# HTTPS only (Caddy redirects HTTP too). HSTS is on by default for this
+# deployment; set DJANGO_HSTS_SECONDS=0 to turn it off while testing a new server.
+SECURE_HSTS_SECONDS = env.int("DJANGO_HSTS_SECONDS", default=31536000)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+
 # The proxy terminates HTTPS and says so in X-Forwarded-Proto; forms posted
 # from the CRM's own address (https://crm.local, https://192.168.1.10) pass CSRF.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

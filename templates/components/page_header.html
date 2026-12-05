@@ -11,7 +11,12 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <div class="min-w-0">
     {% if heading_context %}{% include heading_context %}{% endif %}
-    <h1 class="min-w-0 break-words text-2xl font-semibold"{% if modal %} id="modal-title"{% endif %}>{{ title }}{% if title_detail %} · {{ title_detail }}{% endif %}</h1>
+    {% if modal %}
+      {# A dialog is its own document context: the page under it already has the h1. #}
+      <h2 class="min-w-0 break-words text-2xl font-semibold" id="modal-title">{{ title }}{% if title_detail %} · {{ title_detail }}{% endif %}</h2>
+    {% else %}
+      <h1 class="min-w-0 break-words text-2xl font-semibold">{{ title }}{% if title_detail %} · {{ title_detail }}{% endif %}</h1>
+    {% endif %}
   </div>
   {% if actions or add_url or printable %}
     <div class="flex flex-wrap items-center gap-2{% if hide_actions_in_print %} print:hidden{% endif %}">

@@ -1,4 +1,6 @@
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.roles import Role
@@ -49,6 +51,21 @@ def test_every_role_can_read_lists(client, make_user, url_name):
     for role in Role:
         client.force_login(make_user(f"user-{role}", role))
         assert client.get(reverse(url_name)).status_code == 200
+
+
+def test_branch_list_queries_do_not_grow(admin_client, branch):
+    url = reverse("catalog:branch_list")
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert admin_client.get(url).status_code == 200
+        return len(queries.captured_queries)
+
+    before = count()
+    for number in range(5):
+        Branch.objects.create(name=f"Branch {number}")
+
+    assert count() == before
 
 
 @pytest.mark.parametrize(

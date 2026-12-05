@@ -1,5 +1,5 @@
 {% load i18n ui %}
-{# Results of the quick search (Ctrl+K), swapped into the dialog of base.html. Each result is an option the arrow keys move through (static/js/search.js). #}
+{# Results of the quick search (Ctrl+K), swapped into the dialog of base.html. Each result is an option the arrow keys move through (static/js/search.js). The listbox is inside the swap target so that hints stay outside it; group labels are visible but hidden from the accessibility tree (the group's aria-label names it). #}
 {% if not term %}
   <p class="search-hint">{{ search_hint }}</p>
 {% elif too_short %}
@@ -7,19 +7,19 @@
 {% elif not menu_links and not groups %}
   <p class="search-hint" role="status">{% blocktranslate %}Nothing found for «{{ term }}».{% endblocktranslate %}</p>
 {% else %}
-  {% if menu_links %}
-    <p class="search-group-label">{% translate "Sections" %}</p>
-    <ul>
-      {% for link in menu_links %}
-        <li><a href="{% url link.url_name %}" role="option" aria-selected="false" class="search-hit">{% icon link.icon %}<span class="min-w-0 truncate">{{ link.label }}</span></a></li>
-      {% endfor %}
-    </ul>
-  {% endif %}
-  {% for group in groups %}
-    <p class="search-group-label">{{ group.label }}</p>
-    <ul>
-      {% for hit in group.hits %}
-        <li>
+  <div role="listbox" aria-label="{% translate 'Results' %}">
+    {% if menu_links %}
+      <div role="group" aria-label="{% translate 'Sections' %}">
+        <p class="search-group-label" aria-hidden="true">{% translate "Sections" %}</p>
+        {% for link in menu_links %}
+          <a href="{% url link.url_name %}" role="option" aria-selected="false" class="search-hit">{% icon link.icon %}<span class="min-w-0 truncate">{{ link.label }}</span></a>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% for group in groups %}
+      <div role="group" aria-label="{{ group.label }}">
+        <p class="search-group-label" aria-hidden="true">{{ group.label }}</p>
+        {% for hit in group.hits %}
           <a href="{{ hit.url }}" role="option" aria-selected="false" class="search-hit">
             {% icon group.icon %}
             <span class="min-w-0 flex-1">
@@ -27,8 +27,8 @@
               {% if hit.subtitle %}<span class="block truncate text-xs text-muted">{{ hit.subtitle }}</span>{% endif %}
             </span>
           </a>
-        </li>
-      {% endfor %}
-    </ul>
-  {% endfor %}
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
 {% endif %}

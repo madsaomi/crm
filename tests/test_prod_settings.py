@@ -33,3 +33,11 @@ def test_https_proxy_and_trusted_origins(prod):
     assert prod.SECURE_PROXY_SSL_HEADER == ("HTTP_X_FORWARDED_PROTO", "https")
     assert prod.CSRF_TRUSTED_ORIGINS == ["https://crm.local", "https://192.168.1.10"]
     assert prod.SESSION_COOKIE_SECURE and prod.CSRF_COOKIE_SECURE
+
+
+def test_security_headers(prod):
+    assert prod.SECURE_HSTS_SECONDS >= 3600
+    assert not prod.SECURE_HSTS_INCLUDE_SUBDOMAINS
+    assert prod.X_FRAME_OPTIONS == "DENY"
+    assert prod.SESSION_COOKIE_HTTPONLY
+    assert prod.SECURE_CONTENT_TYPE_NOSNIFF

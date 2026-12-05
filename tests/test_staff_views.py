@@ -1,4 +1,6 @@
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
@@ -47,6 +49,21 @@ def test_teacher_cannot_open_staff_screens(client, make_user):
     assert client.get(reverse("staff:update", args=[target.pk])).status_code == 403
     assert client.get(reverse("staff:password", args=[target.pk])).status_code == 403
     assert client.post(reverse("staff:deactivate", args=[target.pk])).status_code == 403
+
+
+def test_staff_list_queries_do_not_grow(admin_client, make_user, branches):
+    url = reverse("staff:list")
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            assert admin_client.get(url).status_code == 200
+        return len(queries.captured_queries)
+
+    before = count()
+    for number in range(5):
+        set_staff_branches(make_user(f"person{number}", Role.TEACHER), branches)
+
+    assert count() == before
 
 
 def test_staff_list_shows_full_name_or_login_and_empty_branches(admin_client, make_user):

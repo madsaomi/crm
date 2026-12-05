@@ -74,6 +74,19 @@ def test_close_needs_a_result_and_the_right_person(world):
     )
 
 
+def test_an_archived_task_is_not_edited(world):
+    """A POST with record_version cannot edit a task in the archive (audit 3)."""
+    task = new_task(world)
+    services.archive_task(task, by=world["manager"])
+    version = EditVersion(record_version(task))
+    task.title = "Правка архивной"
+
+    with pytest.raises(ValidationError):
+        services.save_task(task, by=world["manager"], version=version)
+
+    assert Task.all_objects.get(pk=task.pk).title != "Правка архивной"
+
+
 def test_a_stale_edit_is_refused(world):
     task = new_task(world)
     version = EditVersion(record_version(task))

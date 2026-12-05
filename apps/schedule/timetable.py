@@ -20,9 +20,8 @@ so no price or student can be shown by mistake.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
 from typing import ClassVar
 
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -31,29 +30,15 @@ from django.db.models import Q
 from apps.catalog.models import Room
 from apps.groups.models import Group, RoomBooking
 from apps.groups.policy import openable_group_ids, visible_groups
+from apps.groups.schedule_blocks import Block, ScheduleWindow, block_sources
 from apps.groups.seats import is_full, seats_label, with_enrolled_count
-from apps.groups.weekdays import Weekday, from_mask
+from apps.groups.weekdays import from_mask, weekday_date
 
 from .grid import Placement
 from .links import booking_url
 from .selection import DayMode, ScheduleSelection
 
 BLOCK_TINTS = 8  # .tint-0 … .tint-7 in static/src/input.css
-
-
-@dataclass(frozen=True, kw_only=True)
-class Block:
-    """Where a block sits: a room, from ``start`` to ``end`` minutes after midnight."""
-
-    kind: ClassVar[str]
-    template_name: ClassVar[str | None] = None
-    room_id: int
-    start: int
-    end: int
-    time_label: str
-
-    def placement(self) -> Placement:
-        return Placement(lane=self.room_id, start=self.start, end=self.end, item=self)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -97,17 +82,10 @@ class Timetable:
     blocks: list[Block]
 
     def placements(self) -> list[Placement]:
-        return [block.placement() for block in self.blocks]
-
-
-BlockSource = Callable[[ScheduleSelection, AbstractBaseUser], list[Block]]
-_block_sources: list[BlockSource] = []
-
-
-def register_block_source(source: BlockSource) -> None:
-    """Add a source of blocks for the selected branch and dates."""
-    if source not in _block_sources:
-        _block_sources.append(source)
+        return [
+            Placement(lane=block.room_id, start=block.start, end=block.end, item=block)
+            for block in self.blocks
+        ]
 
 
 def timetable_for(selection: ScheduleSelection, reader: AbstractBaseUser) -> Timetable:
@@ -115,8 +93,13 @@ def timetable_for(selection: ScheduleSelection, reader: AbstractBaseUser) -> Tim
     if selection.branch_id is None:
         return Timetable(rooms=[], blocks=[])
     blocks: list[Block] = [*group_blocks(selection, reader), *booking_blocks(selection)]
-    for source in _block_sources:
-        blocks.extend(source(selection, reader))
+    window = ScheduleWindow(
+        branch_id=selection.branch_id,
+        dates=tuple(selection.shown_dates),
+        several_days=selection.mode is DayMode.SET,
+    )
+    for source in block_sources():
+        blocks.extend(source(window, reader))
     return Timetable(rooms=_rooms_for(selection.branch_id, blocks), blocks=blocks)
 
 
@@ -188,7 +171,7 @@ def _booking_block(booking: RoomBooking, *, with_date: bool) -> BookingBlock:
         end=booking.end_minute,
         time_label=booking.time_label,
         reason=booking.reason,
-        date_label=grid_date_label(booking.date) if with_date else None,
+        date_label=weekday_date(booking.date) if with_date else None,
         url=booking_url(booking),
     )
 
@@ -198,8 +181,3 @@ def _days_note(weekdays: int, selection: ScheduleSelection) -> str | None:
     if not selection.missing_days(weekdays):
         return None
     return ", ".join(day.abbreviation for day in from_mask(weekdays))
-
-
-def grid_date_label(day: date) -> str:
-    """``Wed 12.11``."""
-    return f"{Weekday(day.weekday()).abbreviation} {day:%d.%m}"

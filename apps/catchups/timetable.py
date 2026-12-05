@@ -4,8 +4,8 @@ from typing import ClassVar
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.utils.translation import gettext as _
 
-from apps.schedule.selection import DayMode, ScheduleSelection
-from apps.schedule.timetable import Block, grid_date_label
+from apps.groups.schedule_blocks import Block, ScheduleWindow
+from apps.groups.weekdays import weekday_date
 
 from .models import CatchUp, CatchUpStatus
 from .policy import can_see_catchups
@@ -20,11 +20,11 @@ class CatchUpBlock(Block):
     url: str | None
 
 
-def catchup_blocks(selection: ScheduleSelection, reader: AbstractBaseUser) -> list[Block]:
+def catchup_blocks(window: ScheduleWindow, reader: AbstractBaseUser) -> list[Block]:
     planned = CatchUp.objects.filter(
         status=CatchUpStatus.PLANNED,
-        room__branch_id=selection.branch_id,
-        date__in=selection.shown_dates,
+        room__branch_id=window.branch_id,
+        date__in=window.dates,
     ).order_by("date", "start_time", "pk")
     can_read = can_see_catchups(reader)
     if can_read:
@@ -47,7 +47,7 @@ def catchup_blocks(selection: ScheduleSelection, reader: AbstractBaseUser) -> li
                 start=catchup.start_minute,
                 end=end,
                 time_label=f"{catchup.start_time:%H:%M}–{end // 60:02d}:{end % 60:02d}",
-                date_label=grid_date_label(catchup.date) if selection.mode is DayMode.SET else None,
+                date_label=weekday_date(catchup.date) if window.several_days else None,
                 label=label,
                 url=url,
             )

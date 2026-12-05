@@ -277,6 +277,10 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
     def get_saved_view_extra_params(self) -> dict[str, str]:
         return {}
 
+    def saved_view_query(self, view) -> str:
+        """The query a saved view applies for this reader; a section may narrow it."""
+        return view.query
+
     def get_saved_view_query(self) -> str:
         keys = {"sort", *(list_filter.param for list_filter in self.filters)}
         params = {key: value for key in keys if (value := self.request.GET.get(key))}
@@ -452,6 +456,7 @@ class FilteredListView(ReadRequiredMixin, ScreenMixin, ListView):
                 self.get_list_url_name(),
                 context["list_url"],
                 self.get_saved_view_query(),
+                query_for=self.saved_view_query,
             )
         return context
 

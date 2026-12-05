@@ -18,7 +18,7 @@ class CatchUpsConfig(AppConfig):
         from apps.accounts.roles import Role
         from apps.attendance.annotations import register_mark_note
         from apps.groups import occupancy
-        from apps.schedule.timetable import register_block_source
+        from apps.groups.schedule_blocks import register_block_source
         from apps.students.models import Student
         from apps.ui.card_regions import CardRegion, register_card_region
         from apps.ui.home import HomePanel, HomeStat, register_home_panel, register_home_stat

@@ -15,9 +15,11 @@
 
 ## Зависимости между приложениями (не нарушать)
 ```
-core, accounts  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  <-  schedule
-                                                                       groups  <-  attendance  <-  billing
+core, accounts, realtime  <-  ui  <-  comments  <-  catalog, staff, students  <-  groups  <-  schedule
+                                                                      groups  <-  attendance  <-  billing
+                                                                      groups  <-  catchups
 ```
+`audit`, `tasks` и `dashboard` стоят над разделами: экран журнала `audit.journal` читает политики всех приложений, `tasks` ссылается на учеников и заявки, `dashboard` собирает главную; сами они никем не импортируются. При этом `audit.models`/`audit.events` — инфраструктура журнала, в которую может писать любой слой (`staff` пишет туда смену пароля).
 - **Меню приложения** — одно, слева (`templates/components/app_nav.html`, на телефоне — за кнопкой «Меню»). Приложение добавляет пункты в `AppConfig.ready()` через `ui.navigation.register_header_link(HeaderLink(...))`: `group` (`HOME`, `STUDY`, `PEOPLE`, `MONEY`, `ADMIN`), `roles` экрана, у подстраниц — `nav_key`. Текущий пункт отмечается по `section_key` + `nav_key` экрана. Боковых меню у разделов нет; несколько списков одного пункта — вкладки `section_tabs` (как у справочников).
 - **Быстрый поиск (Ctrl+K)** — `ui.search.register_search_provider(SearchProvider(...))` в `AppConfig.ready()`: `search(user, term, limit)` сужает строки так же, как список раздела (преподаватель — только своё, телефоны и номера договоров — только тем, кто их видит), один-два запроса на поставщика.
 - **Главная страница** (`apps/dashboard`) собирается из того, что регистрируют приложения через `ui.home`: `register_home_stat(HomeStat(...))` — число со ссылкой, `register_home_panel(HomePanel(...))` — блок со своим шаблоном; у каждого `roles`. Главная не импортирует разделы.

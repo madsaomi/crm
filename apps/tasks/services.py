@@ -68,6 +68,8 @@ def save_task(task: Task, *, by: AbstractBaseUser, version: EditVersion | None =
         previous = None
         if task.pk is not None:
             previous = _lock(task)
+            if previous.is_archived:
+                raise ValidationError(_("The task is in the archive: restore it first."))
             _ensure_may_change(by, previous)
             _check(version, previous)
             task.created_by_id = previous.created_by_id

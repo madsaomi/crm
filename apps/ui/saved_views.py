@@ -16,8 +16,15 @@ class SavedViewForm(forms.Form):
     shared = forms.BooleanField(required=False)
 
 
-def saved_view_context(request, list_key, list_url, query):
+def saved_view_context(request, list_key, list_url, query, *, query_for=None):
+    """The saved-view chips of one list.
+
+    ``query_for(view)`` is the query a view applies for this reader; a section
+    narrows it when the stored filters hold something the reader may not see
+    (a phone search for a teacher), so the chip's link never carries it.
+    """
     admin = is_admin(request.user)
+    query_for = query_for or (lambda view: view.query)
     views = SavedView.objects.filter(list_key=list_key).filter(
         Q(owner=request.user) | Q(shared=True)
     )
@@ -29,8 +36,8 @@ def saved_view_context(request, list_key, list_url, query):
             {
                 "id": view.pk,
                 "name": view.name,
-                "url": _list_url(list_url, view.query),
-                "active": view.query == query,
+                "url": _list_url(list_url, query_for(view)),
+                "active": query_for(view) == query,
                 "shared": view.shared,
                 "can_delete": admin if view.shared else view.owner_id == request.user.pk,
             }

@@ -12,6 +12,7 @@ and TTS (Tue/Thu/Sat), as in the old timetable.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Iterable
 from enum import IntEnum
 
@@ -99,3 +100,8 @@ def pattern_condition(pattern: str, field: str = "weekdays") -> Q:
 
 def day_choices() -> list[tuple[int, str]]:
     return [(day.value, day.abbreviation) for day in Weekday]
+
+
+def weekday_date(day: datetime.date) -> str:
+    """``Wed 12.11``: a date as the timetable heads name it."""
+    return f"{Weekday(day.weekday()).abbreviation} {day:%d.%m}"

@@ -19,7 +19,7 @@
              hx-target="#search-results" hx-swap="innerHTML">
       <kbd class="kbd">Esc</kbd>
     </div>
-    <div id="search-results" x-ref="results" role="listbox" aria-label="{% translate 'Results' %}"
+    <div id="search-results" x-ref="results"
          class="max-h-[60vh] overflow-y-auto p-2" @htmx:after-swap="reset()">
       <p class="search-hint">{{ search_hint }}</p>
     </div>

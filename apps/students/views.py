@@ -14,7 +14,7 @@ import datetime
 from typing import Any
 
 from django.db.models import Model, Q, QuerySet
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -91,6 +91,15 @@ CONTACTS_COLUMN = Column(label=_("Primary contact"), value=_primary_contact_summ
 
 
 class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):
+    def saved_view_query(self, view) -> str:
+        """A teacher cannot search phones: a shared view's search term is dropped."""
+        query = super().saved_view_query(view)
+        if can_see_contacts(self.request.user):
+            return query
+        params = QueryDict(query, mutable=True)
+        params.pop("q", None)
+        return params.urlencode()
+
     export_url_name = "students:student_export"
     select_related = ("family",)
     filters = (
