@@ -840,7 +840,7 @@
   }
   @media (hover: none) {
     .grid-block-edit {
-      @apply opacity-60;
+      @apply size-6 opacity-60;
     }
   }
   .grid-block-name {
