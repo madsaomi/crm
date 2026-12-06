@@ -24,6 +24,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from apps.accounts.roles import Role, is_admin
+from apps.comments.forms import focused_comment_form
 from apps.comments.host import CommentFeedMixin
 from apps.ui.exports import ExcelExportMixin
 from apps.ui.listing import Column, ListFilter
@@ -221,9 +222,13 @@ class StudentDetailView(StudentSection, CommentFeedMixin, ArchivableDetailView):
         return context
 
     @classmethod
-    def render_comment_response(cls, request, target, *, form=None):
+    def render_comment_response(cls, request, target, *, form=None, focus_text=False):
+        # A saved change (no form with errors) also refreshes the timeline.
+        refresh_timeline = form is None
+        if form is None and focus_text:
+            form = focused_comment_form()
         context = {"feed": cls.build_comment_feed(target, request.user, form=form)}
-        if form is None:
+        if refresh_timeline:
             context["timeline"] = timeline_context(target, request.user)
         return TemplateResponse(request, "students/comment_form.html", context)
 
@@ -278,4 +283,5 @@ class StudentTimelineView(StudentSection, ReadRequiredMixin, View):
             if before is not None
             else "students/_timeline_body.html"
         )
-        return render(request, template, {"region": region})
+        # ``appended``: a "Load more" page, whose first day takes the focus.
+        return render(request, template, {"region": region, "appended": before is not None})

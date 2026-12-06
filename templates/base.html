@@ -16,12 +16,12 @@
   <script src="{% static 'js/modal.js' %}" defer></script>
   <script src="{% static 'js/nav.js' %}" defer></script>
   <script src="{% static 'js/print.js' %}" defer></script>
-  <script src="{% static 'js/feedback.js' %}" defer></script>
+  <script src="{% static 'js/feedback.js' %}?v=2" defer></script>
   <script src="{% static 'js/forms.js' %}" defer></script>
   <script src="{% static 'js/attendance-keys.js' %}?v=3" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </head>
-<body class="min-h-screen bg-canvas text-ink antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="min-h-screen bg-canvas text-ink antialiased" data-login-url="{% url 'login' %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {# The first Tab stop: past the menu straight to the page. #}
 <a href="#main" class="skip-link">{% translate "Skip to content" %}</a>
 {% if user.is_authenticated and nav_sections %}

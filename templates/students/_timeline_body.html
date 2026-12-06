@@ -1,7 +1,10 @@
 {% load i18n %}
+{# The tabs sit inside the region they replace: a stable id lets htmx put the #}
+{# focus back on the pressed tab, and aria-pressed tells which filter is on. #}
 <nav class="flex flex-wrap gap-2 sm:gap-1.5 print:hidden" aria-label="{% translate 'Timeline filters' %}">
   <button
     type="button"
+    id="timeline-kind-all" aria-pressed="{% if region.selected_kind %}false{% else %}true{% endif %}"
     class="tab {% if not region.selected_kind %}tab-current{% endif %}"
     hx-get="{{ region.timeline_url }}"
     hx-target="#student-timeline-body"
@@ -10,6 +13,7 @@
   {% for kind_key, kind_label in region.kinds %}
     <button
       type="button"
+      id="timeline-kind-{{ kind_key }}" aria-pressed="{% if region.selected_kind == kind_key %}true{% else %}false{% endif %}"
       class="tab {% if region.selected_kind == kind_key %}tab-current{% endif %}"
       hx-get="{{ region.timeline_url }}?kind={{ kind_key }}"
       hx-target="#student-timeline-body"

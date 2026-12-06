@@ -61,11 +61,13 @@ class CommentFeedView(RoleRequiredMixin, View):
     def handle(self, request: HttpRequest) -> HttpResponse:
         raise NotImplementedError
 
-    def respond(self, *, done: str = "", form: CommentForm | None = None) -> HttpResponse:
+    def respond(
+        self, *, done: str = "", form: CommentForm | None = None, focus_text: bool = False
+    ) -> HttpResponse:
         """The re-rendered feed for HTMX (errors inline), else a redirect with a message."""
         if self.request.headers.get("HX-Request") == "true":
             return self.get_host_view().render_comment_response(
-                self.request, self.target, form=form
+                self.request, self.target, form=form, focus_text=focus_text
             )
         if form is not None and form.errors:
             messages.error(self.request, " ".join(form.errors.get("text", [])))
@@ -83,7 +85,8 @@ class CommentCreateView(CommentFeedView):
         comment.target = self.target
         comment.author = request.user
         comment.save()
-        return self.respond(done=_("Comment added."))
+        # Only here: after an archive the cursor stays where the user clicked.
+        return self.respond(done=_("Comment added."), focus_text=True)
 
 
 class CommentArchiveView(CommentFeedView):
