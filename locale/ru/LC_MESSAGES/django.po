@@ -4762,3 +4762,6 @@ msgstr "Ученики и лента"
 
 msgid "Attendance and billing"
 msgstr "Посещаемость и оплаты"
+
+msgid "No upcoming room bookings."
+msgstr "Предстоящих броней кабинетов нет."

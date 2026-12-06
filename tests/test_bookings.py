@@ -331,7 +331,10 @@ def test_list_filters_by_branch_and_period(world, client):
 
     assert listed(period="upcoming") == [upcoming]
     assert listed(period="past") == [past]
-    assert listed(branch=world["univer"].pk) == [past]
+    assert listed(branch=world["univer"].pk, period="") == [past]
+    # The bare URL lists from today on; «All» (``period=``) lists every date.
+    assert listed() == [upcoming]
+    assert listed(period="") == [past, upcoming]
 
 
 def test_booking_list_keeps_date_in_one_line(world, client):
@@ -490,3 +493,34 @@ def test_the_form_shows_the_past_date_next_to_the_date(world, client):
     )
     assert response.status_code == 200
     assert response.context["form"].errors["date"]
+
+
+# --- the bookings list opens on «From today on» ----------------------------------------------
+
+
+def test_the_bookings_list_opens_on_from_today_on(world, client):
+    book(world)
+    client.force_login(world["manager"])
+    response = client.get(reverse("schedule:booking_list"))
+    html = response.content.decode()
+    assert '<option value="upcoming" selected>' in html
+    # The default is not a filter the user set: no «Reset».
+    assert response.context["is_filtered"] is False
+
+
+def test_the_empty_default_list_says_no_upcoming_bookings(world, client):
+    past_booking(world)
+    client.force_login(world["manager"])
+    url = reverse("schedule:booking_list")
+    assert "Предстоящих броней кабинетов нет." in client.get(url).content.decode()
+    every_date = client.get(url, {"period": ""}).content.decode()
+    assert "Предстоящих броней кабинетов нет." not in every_date
+
+
+def test_a_saved_all_dates_view_keeps_its_empty_period(world, client):
+    client.force_login(world["manager"])
+    url = reverse("schedule:booking_list")
+    every_date = client.get(url, {"period": ""}).context["saved_views"]
+    assert every_date["action_url"] == f"{url}?period="
+    assert client.get(url).context["saved_views"]["action_url"] == url
+

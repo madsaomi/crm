@@ -227,6 +227,40 @@ class BookingListView(BookingSection, ArchivableListView):
     )
     empty_text = _("No room bookings yet.")
 
+    # Bookings are listed oldest first and a new one is never in the past, so
+    # with no date filter page 1 fills up with history. The bare URL (the
+    # sidebar link) therefore lists from today on; «All» sends ``period=``
+    # (present but empty), which still lists every date.
+    DEFAULT_PERIOD = "upcoming"
+
+    def uses_default_period(self) -> bool:
+        return "period" not in self.request.GET
+
+    def get_queryset(self) -> QuerySet:
+        queryset = super().get_queryset()
+        if self.uses_default_period():
+            queryset = queryset.filter(_period_condition(self.DEFAULT_PERIOD))
+        return queryset
+
+    def get_saved_view_extra_params(self) -> dict[str, str]:
+        # A saved «All» must keep its empty ``period``, or it would reopen on
+        # the default (saved views drop empty values).
+        extra = super().get_saved_view_extra_params()
+        if not self.uses_default_period() and not self.request.GET.get("period"):
+            extra = {**extra, "period": ""}
+        return extra
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        if self.uses_default_period():
+            # The select shows the default it applies; «Reset» stays hidden.
+            context["filters"] = [
+                (f, options, self.DEFAULT_PERIOD if f.param == "period" else current)
+                for f, options, current in context["filters"]
+            ]
+            context["empty_text"] = _("No upcoming room bookings.")
+        return context
+
 
 class BookingDetailView(BookingSection, ArchivableDetailView):
     template_name = "schedule/booking_detail.html"
