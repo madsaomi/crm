@@ -87,7 +87,14 @@ def _yes_no_choices(user):
     return [("1", _("Yes")), ("0", _("No"))]
 
 
-CONTACTS_COLUMN = Column(label=_("Primary contact"), value=_primary_contact_summary, nowrap=True)
+# The cell links the number (tap-to-call on a phone); ``value`` stays the plain
+# text the Excel export writes.
+CONTACTS_COLUMN = Column(
+    label=_("Primary contact"),
+    value=_primary_contact_summary,
+    nowrap=True,
+    template_name="students/contact_cell.html",
+)
 
 
 class StudentListView(ExcelExportMixin, StudentSection, ArchivableListView):

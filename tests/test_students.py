@@ -695,8 +695,42 @@ def test_student_list_teacher_does_not_see_phones_or_other_groups(client, make_u
 
     assert "93 485 60 80" not in content
     assert "934856080" not in content
+    assert "tel:" not in content
     assert "Kids 5-6 · MWF 09:00" in content
     assert "Kids 7-8 · TTS 14:00" not in content
+
+
+@pytest.mark.django_db
+def test_student_list_links_the_primary_contact_to_call(client, make_user):
+    """On a phone the number in the list is tap-to-call, as on the card."""
+    add_contact(make_student(), "934856080", kind=ContactKind.MOTHER)
+    make_student("Петров")  # no contacts: a dash, not an empty link
+
+    client.force_login(make_user("mgr", Role.MANAGER))
+    content = client.get(reverse("students:student_list")).content.decode()
+
+    assert '<a href="tel:+998934856080" class="link whitespace-nowrap tabular-nums">' in content
+    assert "93 485 60 80</a>" in content
+    assert 'href="tel:"' not in content
+
+
+@pytest.mark.django_db
+def test_student_export_keeps_the_primary_contact_as_text(client, make_user):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    add_contact(make_student(), "934856080", kind=ContactKind.MOTHER)
+    client.force_login(make_user("boss", Role.ADMIN))
+
+    response = client.get(reverse("students:student_export"))
+
+    assert response.status_code == 200
+    book = load_workbook(BytesIO(b"".join(response.streaming_content)), read_only=True)
+    cells = [str(value) for row in book.active.values for value in row if value is not None]
+    book.close()
+    assert any(cell.endswith(": 93 485 60 80") for cell in cells)
+    assert not any("tel:" in cell or "<a" in cell for cell in cells)
 
 
 @pytest.mark.django_db

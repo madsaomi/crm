@@ -35,7 +35,7 @@ from apps.core.versions import record_version
 from apps.groups.models import Group
 from apps.groups.services import enroll, leave, save_group, transfer
 from apps.groups.weekdays import MWF, TTS
-from apps.students.models import Family, Student
+from apps.students.models import Contact, ContactKind, Family, Student
 from apps.ui.history import history_entries
 
 D = datetime.date
@@ -1081,6 +1081,13 @@ def _debtor(world, last, *, group=None, paid=0):
     return pupil
 
 
+def _with_contacts(pupil):
+    """Two numbers, so the list has to pick (and prefetch) the one to call."""
+    Contact.objects.create(student=pupil, kind=ContactKind.FATHER, phone="901112233")
+    Contact.objects.create(student=pupil, kind=ContactKind.MOTHER, phone="934856080")
+    return pupil
+
+
 def _debtor_names(client, query=""):
     response = client.get(reverse("billing:debtor_list") + query)
     assert response.status_code == 200
@@ -1107,6 +1114,36 @@ def test_debtors_list_highlights_the_numeric_debt(client, world):
         f'<td class="sheet-num whitespace-nowrap"><span class="text-danger">'
         f"{format_sum(PRICE)}</span>" in html
     )
+
+
+def test_debtors_list_links_the_number_to_call(client, world):
+    """Collection calls start from the list: mother before father, tap-to-call."""
+    client.force_login(world["manager"])
+    _with_contacts(_debtor(world, "Много"))
+    _debtor(world, "Безномера")
+
+    html = client.get(reverse("billing:debtor_list")).content.decode()
+    assert '<a href="tel:+998934856080" class="link whitespace-nowrap tabular-nums">' in html
+    assert "93 485 60 80</a>" in html
+    assert "90 111 22 33" not in html  # only the first number to call
+
+
+def test_debtors_export_writes_the_contact_as_text(client, world):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    _with_contacts(_debtor(world, "Много"))
+    client.force_login(world["admin"])
+
+    response = client.get(reverse("billing:debtor_export"))
+
+    assert response.status_code == 200
+    book = load_workbook(BytesIO(b"".join(response.streaming_content)), read_only=True)
+    cells = [str(value) for row in book.active.values for value in row if value is not None]
+    book.close()
+    assert any(cell.endswith(": 93 485 60 80") for cell in cells)
+    assert not any("tel:" in cell for cell in cells)
 
 
 def test_payments_list_formats_date_and_aligns_amount(client, world):
@@ -1197,11 +1234,11 @@ def test_debtors_query_count_does_not_grow(client, world):
             assert client.get(reverse("billing:debtor_list")).status_code == 200
         return len(queries)
 
-    _debtor(world, "Один")
-    _debtor(world, "Два", group=other)
+    _with_contacts(_debtor(world, "Один"))
+    _with_contacts(_debtor(world, "Два", group=other))
     few = count()
     for index in range(6):
-        _debtor(world, f"Ещё{index}", group=other if index % 2 else None)
+        _with_contacts(_debtor(world, f"Ещё{index}", group=other if index % 2 else None))
     assert count() == few
 
 
@@ -1692,7 +1729,7 @@ def test_debtors_query_count_with_an_archived_debtor(client, world):
             assert client.get(reverse("billing:debtor_list")).status_code == 200
         return len(queries)
 
-    _debtor(world, "Один")
+    _with_contacts(_debtor(world, "Один"))
     _debtor(world, "Архивный").archive(by=manager)
     few = count()
     for index in range(4):
@@ -2116,8 +2153,9 @@ def test_debtors_list_totals_everyone_the_filters_chose(client, billed):
     debt = -student_balance(billed["pupil"]).amount
     response = client.get(reverse("billing:debtor_list"))
     page = response.content.decode()
-    headers = len(response.context["headers"])
-    assert f'colspan="{headers - 1}">Итого: 1 должник</th>' in page
+    # The label spans Student and Groups; the contact column after Debt stays empty.
+    assert 'colspan="2">Итого: 1 должник</th>' in page
+    assert response.context["list_total"]["after"] == 1
     assert format_sum(debt) in page.split("<tfoot>")[1]
 
 
