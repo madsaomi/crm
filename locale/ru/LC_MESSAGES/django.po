@@ -4774,3 +4774,12 @@ msgstr "Зачисление: %(student)s"
 
 msgid "No group has a free seat right now."
 msgstr "Сейчас нет групп со свободными местами."
+
+msgid "Not marked yet"
+msgstr "Не отмечены"
+
+msgid "Schedule %(n)s absence"
+msgid_plural "Schedule %(n)s absences"
+msgstr[0] "Отработка: %(n)s пропуск"
+msgstr[1] "Отработка: %(n)s пропуска"
+msgstr[2] "Отработка: %(n)s пропусков"

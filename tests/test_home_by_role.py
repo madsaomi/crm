@@ -6,7 +6,8 @@ from django.urls import reverse
 from apps.attendance import services as attendance_services
 from apps.attendance.home import teacher_home_panel
 from apps.attendance.models import AttendanceStatus
-from apps.catchups.home import supporter_home_panel
+from apps.catchups import links
+from apps.catchups.home import OVERDUE_DAYS, supporter_home_panel
 from apps.ui.home import panels_for, stats_for
 from tests import test_catchups as tc
 
@@ -53,7 +54,58 @@ def test_supporter_panel_puts_own_catchups_first(world):
         supporter=world["supporter"],
     )
     panel = supporter_home_panel(world["supporter"], day)
-    assert [catchup.pk for catchup in panel["catchups"]] == [mine.pk, theirs.pk]
+    assert [row["catchup"].pk for row in panel["catchups"]] == [mine.pk, theirs.pk]
+
+
+def test_supporter_panel_rows_carry_only_done_and_no_show(world):
+    day = tc._next_mwf(tc.timezone.localdate())
+    catchup = tc.schedule(world, date=day)
+    (row,) = supporter_home_panel(world["supporter"], day)["catchups"]
+    assert [url for _action, url in row["actions"]] == [
+        links.mark_done_url(catchup.pk),
+        links.mark_no_show_url(catchup.pk),
+    ]
+    # A manager only reads catch-ups: no buttons even if the panel were built for them.
+    (row,) = supporter_home_panel(world["manager"], day)["catchups"]
+    assert row["actions"] == []
+
+
+def test_supporter_panel_lists_past_unmarked_catchups(world):
+    day = tc._next_mwf(tc.timezone.localdate())
+    catchup = tc.schedule(world, date=day)
+    two_days_later = day + tc.datetime.timedelta(days=2)
+    later = supporter_home_panel(world["supporter"], two_days_later)
+    assert later["catchups"] == []
+    assert [row["catchup"].pk for row in later["overdue"]] == [catchup.pk]
+    # Only the last two weeks: older ones are left to the catch-up list.
+    too_late = day + tc.datetime.timedelta(days=OVERDUE_DAYS + 1)
+    assert supporter_home_panel(world["supporter"], too_late)["overdue"] == []
+    tc.services.mark_catchup(catchup, status=tc.CatchUpStatus.DONE, by=world["supporter"])
+    assert supporter_home_panel(world["supporter"], two_days_later)["overdue"] == []
+
+
+def test_home_page_marks_a_past_catchup_done(client, world):
+    catchup = tc.schedule(world)
+    # Moved into the past directly: the service would refuse a past slot.
+    past = tc.timezone.localdate() - tc.datetime.timedelta(days=2)
+    tc.CatchUp.objects.filter(pk=catchup.pk).update(date=past)
+    catchup.refresh_from_db()
+    client.force_login(world["supporter"])
+    home = reverse("dashboard:home")
+    content = client.get(home, HTTP_ACCEPT_LANGUAGE="ru").content.decode()
+    assert f'action="{links.mark_done_url(catchup.pk)}"' in content
+    assert f'action="{links.mark_no_show_url(catchup.pk)}"' in content
+    assert f'name="next" value="{home}"' in content
+    assert past.strftime("%d.%m.%Y") in content
+
+    response = client.post(
+        links.mark_done_url(catchup.pk),
+        {"record_version": tc.record_version(catchup), "next": home},
+        HTTP_HX_REQUEST="true",
+    )
+    assert response["HX-Redirect"] == home
+    catchup.refresh_from_db()
+    assert catchup.status == tc.CatchUpStatus.DONE
 
 
 def test_stats_follow_the_roles(world):

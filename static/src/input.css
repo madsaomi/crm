@@ -383,6 +383,10 @@
   .roster .roster-split > th {
     @apply border-t-2 border-line-strong bg-sheet-head py-1 text-xs font-semibold text-ink-soft;
   }
+  /* The same divider row in any short sheet (the home catch-ups: «Not marked yet» / «Today»). */
+  .sheet .sheet-split > th {
+    @apply border-t-2 border-line-strong bg-sheet-head py-1 text-left text-xs font-semibold text-ink-soft;
+  }
   /* A folded card section (the long change history of a group). */
   .history-fold-summary {
     @apply flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden;

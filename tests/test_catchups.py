@@ -12,12 +12,13 @@ from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.accounts.roles import Role
 from apps.attendance import services as attendance_services
 from apps.attendance.models import Attendance, AttendanceStatus, Lesson
 from apps.catalog.models import Branch, Direction, Level, Room
-from apps.catchups import queue, services
+from apps.catchups import links, queue, services
 from apps.catchups.card_regions import student_catchups_region
 from apps.catchups.models import CatchUp, CatchUpStatus
 from apps.catchups.realtime import LIST_TOPIC, QUEUE_TOPIC, student_topic
@@ -519,6 +520,45 @@ def test_assign_requires_one_student(world, client):
     response = client.post(url("assign"), {"missed": [m.pk for m in marks]})
     assert response.status_code == 302
     assert "student=" not in response["Location"]  # refused: two students
+
+
+def test_queue_links_all_absences_of_a_student(world, client):
+    lessons = open_september(world)
+    other = Student.objects.create(last_name="Петров", first_name="Пётр")
+    other_enrollment = enroll(
+        other,
+        world["group"],
+        contract_number="LS5-8",
+        start_date=D(2026, 9, 1),
+        by=world["manager"],
+    )
+
+    def absent(lesson, enrollment):
+        return attendance_services.set_attendance(
+            lesson, enrollment, status=AttendanceStatus.ABSENT, by=world["manager"]
+        )
+
+    first = absent(lessons[0], world["enrollment"])
+    theirs = absent(lessons[1], other_enrollment)
+    second = absent(lessons[2], world["enrollment"])
+    both = links.create_url(
+        world["student"].pk, missed=[first.pk, second.pk], next_url=links.queue_url()
+    )
+    single = links.create_url(other.pk, missed=[theirs.pk], next_url=links.queue_url())
+
+    client.force_login(world["supporter"])
+    response = client.get(url("queue"))
+    content = response.content.decode()
+    assert escape(both) in content and escape(single) in content
+    # One button per student, on their first row only.
+    assert [row.get("count") for row in response.context["rows"]] == [2, 1, None]
+
+    form = client.get(both).context["form"]
+    assert form.initial["missed"] == [str(first.pk), str(second.pk)]
+
+    client.force_login(world["manager"])  # reads the queue, schedules nothing
+    content = client.get(url("queue")).content.decode()
+    assert escape(both) not in content and escape(single) not in content
 
 
 # --- the card region -----------------------------------------------------------

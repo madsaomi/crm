@@ -1,5 +1,5 @@
 {% load i18n %}
-{# Home page panel registered by apps.catchups for supporters (and administrators): today's planned catch-ups, the user's own first, and the queue. Context: panel.today, panel.catchups, panel.queue_count, panel.queue_url, panel.list_url, panel.new_url. #}
+{# Home page panel registered by apps.catchups for supporters (and administrators): today's planned catch-ups, the user's own first, with «Done» / «No-show» buttons; past ones still unmarked above them; and the queue. Context: panel.today, panel.catchups and panel.overdue (rows: catchup, actions), panel.home_url, panel.queue_count, panel.queue_url, panel.list_url, panel.new_url. #}
 <section class="card card-padded mb-6" aria-labelledby="catchups-today-title">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     <h2 id="catchups-today-title" class="text-lg font-semibold">{% translate "Catch-ups today" %}</h2>
@@ -8,7 +8,7 @@
       <a href="{{ panel.new_url }}" class="btn btn-primary btn-sm">{% translate "Assign a catch-up" %}</a>
     </div>
   </div>
-  {% if panel.catchups %}
+  {% if panel.catchups or panel.overdue %}
     <div class="sheet-boxed">
       <table class="sheet">
         <thead>
@@ -17,20 +17,33 @@
             <th scope="col">{% translate "Student" %}</th>
             <th scope="col">{% translate "Room" %}</th>
             <th scope="col">{% translate "Supporter" %}</th>
+            <th scope="col" class="w-px"><span class="sr-only">{% translate "Actions" %}</span></th>
           </tr>
         </thead>
         <tbody>
-          {% for catchup in panel.catchups %}
-            <tr>
-              <td class="whitespace-nowrap">{{ catchup.start_time|time:"H:i" }}</td>
-              <td><a href="{{ catchup.student.get_absolute_url }}#student-catchups" class="link">{{ catchup.student }}</a></td>
-              <td>{{ catchup.room.name }}</td>
-              <td>{{ catchup.supporter }}{% if catchup.supporter_id == user.pk %} <span class="badge ml-1">{% translate "you" %}</span>{% endif %}</td>
+          {% if panel.overdue %}
+            {# Past catch-ups still «Planned»: amber, they need a result. #}
+            <tr class="sheet-split">
+              <th scope="rowgroup" colspan="5">{% translate "Not marked yet" %}</th>
             </tr>
+            {% for row in panel.overdue %}
+              {% include "catchups/home_panel_row.html" with past=True %}
+            {% endfor %}
+            {% if panel.catchups %}
+              <tr class="sheet-split">
+                <th scope="rowgroup" colspan="5">{% translate "Today" %}</th>
+              </tr>
+            {% endif %}
+          {% endif %}
+          {% for row in panel.catchups %}
+            {% include "catchups/home_panel_row.html" with past=False %}
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% if not panel.catchups %}
+      <p class="mt-3 text-sm text-muted">{% translate "No catch-ups planned for today." %}</p>
+    {% endif %}
   {% else %}
     {% translate "No catch-ups planned for today." as empty %}
     {% translate "All catch-ups" as list_label %}
