@@ -30,12 +30,6 @@ def xlsx(rows, header=HEADER, name="ученики.xlsx"):
     return SimpleUploadedFile(name, buffer.getvalue())
 
 
-@pytest.fixture
-def admin_client(client, make_user):
-    client.force_login(make_user("admin", Role.ADMIN))
-    return client
-
-
 def upload(client, rows, **kwargs):
     response = client.post(reverse("students:student_import"), {"file": xlsx(rows, **kwargs)})
     assert response.status_code == 302, response.content.decode()[:2000]

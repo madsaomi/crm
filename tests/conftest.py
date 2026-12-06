@@ -65,3 +65,10 @@ def admin_client_factory(client, make_user):
         return client
 
     return _make
+
+
+@pytest.fixture
+def admin_client(client, make_user):
+    """A test client signed in as a CRM administrator (not a Django superuser)."""
+    client.force_login(make_user("admin", Role.ADMIN))
+    return client

@@ -19,12 +19,6 @@ LIST_URLS = [
 
 
 @pytest.fixture
-def admin_client(client, make_user):
-    client.force_login(make_user("boss", Role.ADMIN))
-    return client
-
-
-@pytest.fixture
 def teacher_client(client, make_user):
     client.force_login(make_user("teacher", Role.TEACHER))
     return client
