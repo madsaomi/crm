@@ -6,8 +6,9 @@
 {% translate "New application" as add_label %}
 {% include "components/page_header.html" with title=page_title add_url=create_url add_label=add_label %}
 {% include "components/messages.html" %}
-<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4" role="search">
-  <div class="w-full sm:w-auto min-w-0">
+{% url 'waitlist:application_board' as reset_url %}
+<form method="get" class="filter-form" role="search">
+  <div class="filter-field">
     <label for="board-direction" class="field-label">{% translate "Direction" %}</label>
     <select id="board-direction" name="direction" class="input">
       <option value="">{% translate "All" %}</option>
@@ -16,7 +17,7 @@
       {% endfor %}
     </select>
   </div>
-  <div class="w-full sm:w-auto min-w-0">
+  <div class="filter-field">
     <label for="board-branch" class="field-label">{% translate "Branch" %}</label>
     <select id="board-branch" name="branch" class="input">
       <option value="">{% translate "All" %}</option>
@@ -25,10 +26,7 @@
       {% endfor %}
     </select>
   </div>
-  <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-    <button type="submit" class="btn">{% translate "Apply" %}</button>
-    {% if is_filtered %}<a href="{% url 'waitlist:application_board' %}" class="btn">{% translate "Reset" %}</a>{% endif %}
-  </div>
+  {% include "components/filter_actions.html" %}
 </form>
 {% if can_move %}<p class="mb-3 text-sm text-muted">{% translate "Drag a card to another column, or use its «⋯» menu. A refusal or a postponement asks for the reason." %}</p>{% endif %}
 {% include "waitlist/board_columns.html" %}

@@ -8,12 +8,12 @@
 {% include "ui/presence.html" %}
 {% include "components/messages.html" %}
 
-<form method="get" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4 print:hidden" role="search">
+<form method="get" class="filter-form print:hidden" role="search">
   <input type="hidden" name="mode" value="{{ selection.mode }}">
   <input type="hidden" name="days" value="{{ selection.day_set.value }}">
   <input type="hidden" name="layout" value="{{ selection.layout }}">
   {% if branches %}
-    <div class="w-full sm:w-auto min-w-0">
+    <div class="filter-field">
       <label for="schedule-branch" class="field-label">{% translate "Branch" %}</label>
       <select id="schedule-branch" name="branch" class="input">
         {% for branch in branches %}
@@ -22,7 +22,7 @@
       </select>
     </div>
   {% endif %}
-  <div class="w-full sm:w-auto min-w-0">
+  <div class="filter-field">
     <label for="schedule-date" class="field-label">{% translate "Date" %}</label>
     <input id="schedule-date" type="date" name="date" value="{{ selection.date|date:'Y-m-d' }}" class="input">
   </div>
@@ -32,10 +32,7 @@
       {% translate "Only my groups" %}
     </label>
   {% endif %}
-  <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-    <button type="submit" class="btn">{% translate "Apply" %}</button>
-    {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
-  </div>
+  {% include "components/filter_actions.html" with reset_url=list_url %}
 </form>
 
 <div class="mb-4 flex flex-wrap items-center gap-3 sm:gap-4 text-sm">

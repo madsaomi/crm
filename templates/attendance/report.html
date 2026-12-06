@@ -7,13 +7,13 @@
 
 <div class="mb-4">{% include "components/month_navigation.html" with title_detail=month|date:"m.Y" %}</div>
 
-<form method="get" role="search" class="mb-4 flex flex-wrap items-end gap-3 sm:gap-4" aria-label="{% translate 'Filters' %}">
-  <div class="w-full min-w-0 sm:w-auto">
+<form method="get" role="search" class="filter-form" aria-label="{% translate 'Filters' %}">
+  <div class="filter-field">
     <label for="report-month" class="field-label">{% translate "Month" %}</label>
     <input id="report-month" type="month" name="month" value="{{ month|date:'Y-m' }}" class="input">
   </div>
   {% for field, options, current in filters %}
-    <div class="w-full min-w-0 sm:w-auto">
+    <div class="filter-field">
       <label for="report-{{ field.param }}" class="field-label">{{ field.label }}</label>
       <select id="report-{{ field.param }}" name="{{ field.param }}" class="input">
         <option value="">{% translate "All" %}</option>
@@ -24,10 +24,7 @@
     </div>
   {% endfor %}
   <input type="hidden" name="sort" value="{{ sort }}">
-  <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-    <button type="submit" class="btn">{% translate "Apply" %}</button>
-    {% if is_filtered %}<a href="{{ list_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
-  </div>
+  {% include "components/filter_actions.html" with reset_url=list_url %}
 </form>
 
 <div class="stat-grid mb-4">

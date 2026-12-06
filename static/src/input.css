@@ -226,6 +226,17 @@
   .filter-dot {
     @apply ml-1 inline-block size-2 rounded-full bg-accent;
   }
+  /* A page's filter row (components/filter_actions.html): the fields wrap, and
+     on a phone each one takes the whole width. */
+  .filter-form {
+    @apply mb-4 flex flex-wrap items-end gap-3 sm:gap-4;
+  }
+  .filter-field {
+    @apply w-full min-w-0 sm:w-auto;
+  }
+  .filter-actions {
+    @apply flex w-full flex-wrap items-center gap-2 sm:w-auto;
+  }
   .form-errors {
     @apply flex items-start gap-2.5 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger;
   }

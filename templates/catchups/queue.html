@@ -10,8 +10,8 @@
 {% endif %}
 {% include "components/messages.html" %}
 
-<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
-  <div>
+<form method="get" class="filter-form" role="search">
+  <div class="filter-field">
     <label for="filter-branch" class="field-label">{% translate "Branch" %}</label>
     <select id="filter-branch" name="branch" class="input">
       <option value="">{% translate "All" %}</option>
@@ -20,7 +20,7 @@
       {% endfor %}
     </select>
   </div>
-  <div>
+  <div class="filter-field">
     <label for="filter-group" class="field-label">{% translate "Group" %}</label>
     <select id="filter-group" name="group" class="input">
       <option value="">{% translate "All" %}</option>
@@ -29,8 +29,7 @@
       {% endfor %}
     </select>
   </div>
-  <button type="submit" class="btn">{% translate "Apply" %}</button>
-  {% if is_filtered %}<a href="{{ reset_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+  {% include "components/filter_actions.html" %}
 </form>
 
 {% include "catchups/queue_fragment.html" %}

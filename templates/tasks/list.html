@@ -10,9 +10,9 @@
     <a href="{% querystring tab=key page=None %}" class="tab {% if key == tab %}tab-current{% endif %} {% if key == 'overdue' %}text-danger{% endif %}" {% if key == tab %}aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
-<form method="get" class="mb-4 flex flex-wrap items-end gap-4" role="search">
+<form method="get" class="filter-form" role="search">
   <input type="hidden" name="tab" value="{{ tab }}">
-  <div>
+  <div class="filter-field">
     <label for="task-assignee" class="field-label">{% translate "Assignee" %}</label>
     <select id="task-assignee" class="input" name="assignee">
       {% for value, label in assignee_options %}
@@ -24,8 +24,7 @@
     <input type="checkbox" name="archived" value="1" {% if show_archived %}checked{% endif %}>
     {% translate "Show archive" %}
   </label>
-  <button type="submit" class="btn">{% translate "Apply" %}</button>
-  {% if is_filtered %}<a href="{{ list_url }}?tab={{ tab }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+  {% include "components/filter_actions.html" with reset_url=list_url|add:"?tab="|add:tab %}
 </form>
 {% include "ui/list_rows.html" %}
 {% endblock %}

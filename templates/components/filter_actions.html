@@ -1,0 +1,6 @@
+{% load i18n %}
+{# The Apply / Reset buttons of a filter row (inside .filter-form). Pass ``reset_url``: the page without filters, shown when ``is_filtered``. #}
+<div class="filter-actions">
+  <button type="submit" class="btn">{% translate "Apply" %}</button>
+  {% if is_filtered %}<a href="{{ reset_url }}" class="btn">{% translate "Reset" %}</a>{% endif %}
+</div>
