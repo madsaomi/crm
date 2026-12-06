@@ -4783,3 +4783,15 @@ msgid_plural "Schedule %(n)s absences"
 msgstr[0] "Отработка: %(n)s пропуск"
 msgstr[1] "Отработка: %(n)s пропуска"
 msgstr[2] "Отработка: %(n)s пропусков"
+
+msgid "No connection to the server. Nothing was saved — check the network and try again."
+msgstr "Нет связи с сервером. Ничего не сохранено — проверьте сеть и повторите."
+
+msgid "Could not save: the server answered with an error. Refresh the page and try again."
+msgstr "Не удалось сохранить: сервер ответил ошибкой. Обновите страницу и повторите."
+
+msgid "You do not have access to this action."
+msgstr "У вас нет доступа к этому действию."
+
+msgid "Could not load the data. Check the network and refresh the page."
+msgstr "Не удалось загрузить данные. Проверьте сеть и обновите страницу."

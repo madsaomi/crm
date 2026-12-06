@@ -3,7 +3,8 @@
 //   (shown only after 150 ms, so quick answers do not flash it);
 // - a form that is being sent cannot be sent a second time (no double payments
 //   or duplicate records after an impatient second click);
-// - success messages fade out by themselves (errors and warnings stay).
+// - success messages fade out by themselves (errors and warnings stay);
+// - an htmx action that failed (server error, no network) shows a notice.
 (function () {
   "use strict";
 
@@ -141,9 +142,60 @@
     focusFirstError(event.target);
   });
 
-  // The close button on any message.
+  // A failed in-place action. htmx swaps nothing on a 4xx/5xx and nothing when the
+  // network is down, so without this the old value stays and looks saved.
+  // Errors stay until closed, like error messages. Live refreshes (realtime.js)
+  // are left out: they retry on the next notice and nobody asked for them.
+  function requestError(event, offline) {
+    const region = document.getElementById("request-error");
+    if (!region) return;
+    const detail = event.detail || {};
+    const config = detail.requestConfig || {};
+    const elt = config.elt || event.target;
+    if (elt instanceof Element && elt.matches("[data-live-topics]")) return;
+    // Other regions refreshed by a realtime notice (the student timeline) count as live too.
+    if (String(config.triggeringEvent?.type || "").startsWith("realtime")) return;
+    const status = detail.xhr ? detail.xhr.status : 0;
+    // A refused form in the modal opens as its own page (modal.js).
+    if (!offline && detail.target?.id === "modal-body") return;
+    const saving = (config.verb || "get").toLowerCase() !== "get";
+    let text;
+    if (!offline && status === 403) text = region.dataset.denied;
+    else if (!saving) text = region.dataset.loadFailed;
+    else text = offline ? region.dataset.offline : region.dataset.failed;
+    // Shown again, so it rises above a modal window opened since. An open modal
+    // makes the rest of the page inert, so the notice moves into it (the close
+    // button must still work); the popover draws it on top either way.
+    if (region.hidePopover && region.matches(":popover-open")) region.hidePopover();
+    const host = document.querySelector("dialog#modal[open]") || document.body;
+    if (region.parentElement !== host) host.append(region);
+    region.hidden = false;
+    region.showPopover?.();
+    const holder = region.querySelector("[data-request-error-text]");
+    holder.textContent = "";
+    // Set after showing, so screen readers announce it (also a repeat of the same text).
+    window.setTimeout(function () {
+      holder.textContent = text;
+    }, 50);
+  }
+  document.addEventListener("htmx:responseError", function (event) {
+    requestError(event, false);
+  });
+  document.addEventListener("htmx:sendError", function (event) {
+    requestError(event, true);
+  });
+  document.addEventListener("htmx:timeout", function (event) {
+    requestError(event, true);
+  });
+
+  // The close button on any message; the error notice is kept for the next failure.
   document.addEventListener("click", function (event) {
     const button = event.target.closest("[data-message-close]");
     if (button) button.closest("li")?.remove();
+    if (event.target.closest("[data-request-error-close]")) {
+      const region = document.getElementById("request-error");
+      if (region.hidePopover && region.matches(":popover-open")) region.hidePopover();
+      region.hidden = true;
+    }
   });
 })();

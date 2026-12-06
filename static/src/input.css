@@ -216,6 +216,11 @@
   .message-close {
     @apply -my-0.5 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded opacity-60 hover:bg-black/5 hover:opacity-100;
   }
+  /* A failed htmx action (base.html #request-error): bottom right, above the page and
+     the modal (a manual popover); the popover's own frame and centring are undone. */
+  .request-error {
+    @apply fixed inset-auto right-4 bottom-4 left-4 z-50 m-0 ml-auto max-w-sm overflow-visible border-0 bg-transparent p-0 shadow-lg sm:left-auto;
+  }
   /* A list's filters: on a phone they open from «Filters»; from 640px they sit in the row. */
   .list-filters-more {
     @apply hidden w-full flex-wrap items-end gap-3 sm:contents;
