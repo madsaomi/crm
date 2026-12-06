@@ -13,7 +13,7 @@
           <tr>
             <td><a class="link" href="{{ task.get_absolute_url }}">{{ task.title }}</a></td>
             <td {% if task.due_date < panel.today %}class="text-danger"{% endif %}>{% include "tasks/due.html" with value=task %}</td>
-            <td><a class="btn btn-sm" href="{% url 'tasks:task_close' task.pk %}?next={% url 'dashboard:home' %}">{% translate "Mark done" %}</a></td>
+            <td><a class="btn btn-sm" href="{% url 'tasks:task_close' task.pk %}?next={% url 'dashboard:home' %}" data-modal>{% translate "Mark done" %}</a></td>
           </tr>
         {% endfor %}</tbody>
       </table>

@@ -185,3 +185,82 @@ def test_list_queries_do_not_grow(client, world):
     for i in range(6):
         new_task(world, title=f"Ещё {i}", student=world["student"])
     assert count() == before
+
+
+# --- «Mark done» in the modal, back to where it was opened -----------------------
+
+MODAL = {"HTTP_X_CRM_MODAL": "1", "HTTP_HX_REQUEST": "true"}
+
+
+def _opening_tag(html, href):
+    start = html.index(f'href="{href}"')
+    return html[html.rindex("<", 0, start) : html.index(">", start)]
+
+
+def test_list_closes_in_the_modal_and_comes_back_to_the_same_view(client, world):
+    task = new_task(world, title="Закрыть из списка")
+    client.force_login(world["manager"])
+    list_url = reverse("tasks:task_list")
+    # The page number is dropped: the last page may be gone after closing.
+    html = client.get(list_url, {"tab": "today", "assignee": "all", "page": "1"}).content.decode()
+    back = f"{list_url}?tab=today&assignee=all"
+    close = reverse("tasks:task_close", args=[task.pk], query={"next": back})
+    assert "data-modal" in _opening_tag(html, close)
+
+    response = client.get(close, **MODAL)
+    assert response.status_code == 200 and "<html" not in response.content.decode()
+    response = client.post(
+        close, {"result": "Перезвонил", "record_version": record_version(task)}, **MODAL
+    )
+    assert response.status_code == 200
+    assert response["HX-Redirect"] == back
+    assert Task.objects.get(pk=task.pk).status == TaskStatus.DONE
+
+
+def test_home_and_card_open_mark_done_in_the_modal(client, world):
+    task = new_task(world, title="Закрыть с главной", by=world["teacher"])
+    client.force_login(world["teacher"])
+    home = client.get(reverse("dashboard:home")).content.decode()
+    close = reverse("tasks:task_close", args=[task.pk])
+    assert "data-modal" in _opening_tag(home, f"{close}?next={reverse('dashboard:home')}")
+    card = client.get(task.get_absolute_url()).content.decode()
+    assert "data-modal" in _opening_tag(card, close)
+
+
+# --- Tab counts --------------------------------------------------------------------
+
+
+def _tabs(client, **params):
+    response = client.get(reverse("tasks:task_list"), params)
+    counts = {key: count for key, _label, count in response.context["tabs"]}
+    return counts, response.content.decode()
+
+
+def test_tabs_count_open_tasks_and_overdue_is_red_only_when_there_are_any(client, world):
+    overdue = [new_task(world, title=f"Просрочена {i}", due=TODAY - DAY) for i in range(2)]
+    new_task(world, title="Сегодня")
+    for i in range(3):
+        new_task(world, title=f"Скоро {i}", due=TODAY + (i + 1) * DAY)
+    new_task(world, title="Чужая", due=TODAY - DAY, by=world["manager"], assignee=world["teacher"])
+    services.close_task(new_task(world, title="Готова"), by=world["manager"], result="Да")
+    client.force_login(world["manager"])
+
+    counts, html = _tabs(client)
+    assert counts == {"overdue": 2, "today": 1, "soon": 3, "done": None}
+    assert "text-danger" in _opening_tag(html, "?tab=overdue")
+
+    # The counts follow the assignee filter.
+    counts, _html = _tabs(client, assignee="all")
+    assert counts["overdue"] == 3
+
+    # A teacher's "All" counts only the tasks the teacher may see.
+    client.force_login(world["teacher"])
+    counts, _html = _tabs(client, assignee="all")
+    assert counts["overdue"] == 1
+    client.force_login(world["manager"])
+
+    for task in overdue:
+        services.close_task(task, by=world["manager"], result="Сделано")
+    counts, html = _tabs(client)
+    assert counts["overdue"] == 0
+    assert "text-danger" not in _opening_tag(html, "?tab=overdue")

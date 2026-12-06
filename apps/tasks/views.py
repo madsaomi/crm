@@ -4,8 +4,10 @@ from functools import cached_property
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
@@ -99,17 +101,39 @@ class TaskListView(TaskSection, ArchivableListView):
     def get_saved_view_extra_params(self):
         return {**super().get_saved_view_extra_params(), "tab": self.tab, "assignee": self.assignee}
 
-    def get_base_queryset(self):
+    @cached_property
+    def today(self):
+        # One date for the rows and the tab counts, so they never disagree at midnight.
+        return timezone.localdate()
+
+    def assigned_tasks(self):
+        """The chosen assignee's tasks (archive toggle included), any period, not yet scoped."""
         tasks = super().get_base_queryset()
         if self.assignee != "all":
             tasks = tasks.filter(
                 assignee_id=(self.request.user.pk if self.assignee == "mine" else self.assignee)
             )
-        tasks = with_related_records(tasks, self.request.user)
+        return tasks
+
+    @cached_property
+    def tab_counts(self):
+        # "Completed" gets no count: it only ever grows and says nothing about the day.
+        # The rows are scoped later, in get_queryset(); the counts must be scoped too,
+        # or "All" would count tasks a teacher may not see.
+        open_tasks = Q(status=TaskStatus.OPEN)
+        tasks = self.scope_queryset(self.assigned_tasks(), self.request.user)
+        return tasks.aggregate(
+            overdue=Count("pk", filter=open_tasks & Q(due_date__lt=self.today)),
+            today=Count("pk", filter=open_tasks & Q(due_date=self.today)),
+            soon=Count("pk", filter=open_tasks & Q(due_date__gt=self.today)),
+        )
+
+    def get_base_queryset(self):
+        tasks = with_related_records(self.assigned_tasks(), self.request.user)
         if self.tab == "done":
             return tasks.filter(status=TaskStatus.DONE).order_by("-done_at", "-pk")
         lookup = {"overdue": "due_date__lt", "today": "due_date", "soon": "due_date__gt"}[self.tab]
-        return tasks.filter(status=TaskStatus.OPEN, **{lookup: timezone.localdate()}).order_by(
+        return tasks.filter(status=TaskStatus.OPEN, **{lookup: self.today}).order_by(
             "due_date", "due_time", "pk"
         )
 
@@ -134,10 +158,18 @@ class TaskListView(TaskSection, ArchivableListView):
         )
 
     def get_row_actions(self):
+        # Close in the modal and come back to this tab, assignee and sort. The page
+        # is dropped: closing the last task on the last page would leave it empty (404).
+        query = self.request.GET.copy()
+        query.pop("page", None)
+        back = f"{self.request.path}?{query.urlencode()}" if query else self.request.path
         return (
             RowAction(
                 label=_("Mark done"),
-                url_name=self.url_name("close"),
+                url_for=lambda task: reverse(
+                    self.url_name("close"), args=[task.pk], query={"next": back}
+                ),
+                modal=True,
                 visible=lambda task, user: not task.is_archived and task.status == TaskStatus.OPEN,
             ),
             RowAction(
@@ -158,7 +190,7 @@ class TaskListView(TaskSection, ArchivableListView):
         return {
             **context,
             "realtime_list_topic": realtime.list_topic(self.request.user),
-            "tabs": TABS,
+            "tabs": [(key, label, self.tab_counts.get(key)) for key, label in TABS],
             "tab": self.tab,
             "assignee": self.assignee,
             "assignee_options": self.assignee_options,
