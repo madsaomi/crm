@@ -4765,3 +4765,12 @@ msgstr "Посещаемость и оплаты"
 
 msgid "No upcoming room bookings."
 msgstr "Предстоящих броней кабинетов нет."
+
+msgid "Enroll in a group"
+msgstr "Зачислить в группу"
+
+msgid "Enroll: %(student)s"
+msgstr "Зачисление: %(student)s"
+
+msgid "No group has a free seat right now."
+msgstr "Сейчас нет групп со свободными местами."

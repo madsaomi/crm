@@ -1,8 +1,11 @@
 {% load i18n %}
-{# The «Groups» region of the student card, registered by apps.groups (apps.ui.card_regions). Param: region.table. #}
+{# The «Groups» region of the student card, registered by apps.groups (apps.ui.card_regions). Params: region.table; region.enroll_url (who may change groups, a student not in the archive). #}
 <section id="student-groups" class="card card-padded" aria-labelledby="student-groups-title"
          {% include "ui/live_attrs.html" with fragment="student-groups" topic=realtime_topic other_topic=student_money_topic %}>
   {% include "ui/live_notice.html" %}
-  <h2 id="student-groups-title" class="text-lg font-semibold">{% translate "Groups" %}</h2>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="student-groups-title" class="text-lg font-semibold">{% translate "Groups" %}</h2>
+    {% if region.enroll_url %}<a href="{{ region.enroll_url }}" class="btn btn-sm print:hidden">{% translate "Enroll in a group" %}</a>{% endif %}
+  </div>
   {% include "groups/enrollments_table.html" with table=region.table %}
 </section>
