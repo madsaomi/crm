@@ -448,9 +448,17 @@
   .badge {
     @apply inline-flex items-center rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-soft;
   }
-  /* A pill that asks for attention without muting the row (a full group, an overlap). */
+  /* A red pill for alarm or debt (a full group, an overlap, debtors). */
   .badge-alert {
     @apply border-danger-pill bg-danger-pill text-danger-ink;
+  }
+  /* An amber pill for «needs action» that is not an alarm (a month not opened). */
+  .badge-warning {
+    @apply border-warning-soft bg-warning-soft text-warning;
+  }
+  /* A badge that is a link (home «My groups»): the underline on hover says so. */
+  a.badge:hover {
+    @apply underline;
   }
   /* Initials in a coloured circle; colour from .tint-N. */
   .avatar {

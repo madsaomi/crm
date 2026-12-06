@@ -1,5 +1,5 @@
 {% load i18n %}
-{# Home page panel registered by apps.attendance for teachers (and administrators): today's lessons with their marks, then the teacher's own groups. Context: panel.today, panel.rows, panel.own_groups. #}
+{# Home page panel registered by apps.attendance for teachers (and administrators): today's lessons with their marks, then the lessons of the last two weeks still missing marks, then the teacher's own groups. Context: panel.today, panel.rows, panel.unmarked, panel.own_groups. #}
 <section class="card card-padded mb-6" aria-labelledby="lessons-today-title">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     <h2 id="lessons-today-title" class="text-lg font-semibold">{% translate "Lessons today" %}</h2>
@@ -33,6 +33,32 @@
   {% else %}
     {% translate "No lessons today." as empty %}
     {% include "components/empty_state.html" with text=empty icon="calendar-event" nested=True only %}
+  {% endif %}
+  {% if panel.unmarked %}
+    {# Past lessons with missing marks: amber «needs action», no second primary button. #}
+    <h3 id="unmarked-title" class="mt-6 mb-3 text-sm font-semibold">{% translate "Not fully marked" %}</h3>
+    <div class="sheet-boxed">
+      <table class="sheet" aria-labelledby="unmarked-title">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Date" %}</th>
+            <th scope="col">{% translate "Group" %}</th>
+            <th scope="col">{% translate "Marked" %}</th>
+            <th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in panel.unmarked %}
+            <tr>
+              <td class="whitespace-nowrap">{{ row.lesson.effective_date|date:"d.m.Y" }}</td>
+              <td>{{ row.group }}</td>
+              <td class="whitespace-nowrap text-warning">{{ row.marks }} / {{ row.students }}</td>
+              <td class="w-px whitespace-nowrap"><a href="{{ row.sheet_url }}" class="btn btn-sm">{% translate "Mark attendance" %}</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% endif %}
 </section>
 

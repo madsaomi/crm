@@ -4804,3 +4804,6 @@ msgstr "Это другой ученик, всё равно сохранить"
 
 msgid "Add a brother or sister"
 msgstr "Добавить брата или сестру"
+
+msgid "Not fully marked"
+msgstr "Не до конца отмечены"

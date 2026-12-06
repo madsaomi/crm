@@ -1,5 +1,5 @@
 {% load i18n %}
-{# «My groups» home panel: params rows, everyone, can_toggle, title (apps.manager_home.my_groups). Managers and administrators handle money, so the debtors column is always shown. #}
+{# «My groups» home panel: params rows, everyone, can_toggle, title (apps.manager_home.my_groups). Managers and administrators handle money, so the debtors column is always shown. A badge links to where its problem is fixed (debtors filtered to the group; the sheet, which opens the month); red for debt and absences, amber for what is simply still to do. Unsigned contracts have no list to go to, so that badge stays a plain pill. #}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
   <h2 id="my-groups-title" class="text-xl font-semibold">{{ panel.title }}</h2>
   {% if panel.can_toggle %}
@@ -25,10 +25,10 @@
         <tr>
           <td><a href="{{ row.group.get_absolute_url }}" class="link">{{ row.group.name }}</a></td>
           <td>{{ row.seats }}{% if row.is_full %} <span class="badge badge-alert ml-2">{% translate "No seats" %}</span>{% endif %}</td>
-          <td class="sheet-num">{% if row.debtors %}<span class="badge badge-alert">{{ row.debtors }}</span>{% else %}—{% endif %}</td>
-          <td class="sheet-num">{% if row.absences_in_a_row_count %}<span class="badge badge-alert">{{ row.absences_in_a_row_count }}</span>{% else %}—{% endif %}</td>
-          <td>{% if row.month_unopened %}<span class="badge badge-alert">{% translate "Not opened" %}</span>{% else %}—{% endif %}</td>
-          <td class="sheet-num">{% if row.unsigned_contracts %}<span class="badge badge-alert">{{ row.unsigned_contracts }}</span>{% else %}—{% endif %}</td>
+          <td class="sheet-num">{% if row.debtors %}<a href="{% url 'billing:debtor_list' %}?group={{ row.group.pk }}" class="badge badge-alert">{{ row.debtors }}</a>{% else %}—{% endif %}</td>
+          <td class="sheet-num">{% if row.absences_in_a_row_count %}<a href="{% url 'attendance:group_attendance' row.group.pk %}" class="badge badge-alert">{{ row.absences_in_a_row_count }}</a>{% else %}—{% endif %}</td>
+          <td>{% if row.month_unopened %}<a href="{% url 'attendance:group_attendance' row.group.pk %}" class="badge badge-warning">{% translate "Not opened" %}</a>{% else %}—{% endif %}</td>
+          <td class="sheet-num">{% if row.unsigned_contracts %}<span class="badge badge-warning">{{ row.unsigned_contracts }}</span>{% else %}—{% endif %}</td>
         </tr>
       {% endfor %}
     </tbody>

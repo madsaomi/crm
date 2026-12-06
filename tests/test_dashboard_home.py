@@ -449,3 +449,19 @@ def test_contracts_column_counts_unsigned_enrollments_S7b_06(client, world):
     content = client.get(reverse("dashboard:home")).content.decode()
     assert "Договоры без подписи" in content
     assert "Появится с договорами" not in content
+
+
+def test_badges_link_to_where_the_problem_is_fixed_and_needs_action_is_amber(client, world):
+    grp = world["group"]()
+    world["charge"](world["enrol"](grp))
+    unopened = world["group"](hour=11, open_month=False)
+    client.force_login(world["manager"])
+    content = client.get(reverse("dashboard:home")).content.decode()
+    # Debt stays red and opens the debtors list filtered to the group.
+    debtors = reverse("billing:debtor_list", query={"group": grp.pk})
+    assert f'href="{debtors}" class="badge badge-alert">1</a>' in content
+    # «Not opened» is something to do, not an alarm: amber, to the sheet that opens it.
+    sheet = reverse("attendance:group_attendance", args=[unopened.pk])
+    assert f'href="{sheet}" class="badge badge-warning">' in content
+    # No contracts list to send the manager to: an amber pill, not a link.
+    assert '<span class="badge badge-warning">1</span>' in content
