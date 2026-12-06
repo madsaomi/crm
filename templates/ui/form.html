@@ -21,6 +21,8 @@
     {% for error in form.non_field_errors %}
       <p class="text-sm text-danger" role="alert">{{ error }}</p>
     {% endfor %}
+    {# Inside the form, above the fields: a notice whose controls post with the form (students: possible duplicates). #}
+    {% block form_top %}{% endblock %}
     {% if form.reload_required %}
       <a class="btn btn-sm" href="{{ request.get_full_path }}">{% translate "Refresh" %}</a>
     {% endif %}

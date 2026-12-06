@@ -4795,3 +4795,12 @@ msgstr "У вас нет доступа к этому действию."
 
 msgid "Could not load the data. Check the network and refresh the page."
 msgstr "Не удалось загрузить данные. Проверьте сеть и обновите страницу."
+
+msgid "This student may already be in the CRM"
+msgstr "Возможно, этот ученик уже есть в CRM"
+
+msgid "This is a different student, save anyway"
+msgstr "Это другой ученик, всё равно сохранить"
+
+msgid "Add a brother or sister"
+msgstr "Добавить брата или сестру"

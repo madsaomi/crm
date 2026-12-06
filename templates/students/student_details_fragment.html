@@ -34,6 +34,10 @@
               {% endfor %}
             </ul>
           {% endif %}
+          {# edit_url: only who may add students (not teachers or supporters). #}
+          {% if edit_url %}
+            <a href="{% url 'students:student_create' %}?family={{ student.family_id }}&amp;next={{ student.get_absolute_url|urlencode }}" class="link mt-1 inline-block text-sm print:hidden">{% translate "Add a brother or sister" %}</a>
+          {% endif %}
         </dd>
       </div>
     {% endif %}

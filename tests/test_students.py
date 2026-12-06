@@ -784,3 +784,201 @@ def test_student_list_queries_stay_constant(client, make_user):
         assert client.get(url).status_code == 200
 
     assert len(many_students) == len(one_student)
+
+
+# --- possible duplicate on «New student» ----------------------------------------
+
+
+def new_student_data(last_name="Каримов", first_name="Азиз", phone="", **extra) -> dict:
+    data = {
+        "last_name": last_name,
+        "first_name": first_name,
+        "occupation_type": "school",
+        **management(total=1),
+        # The default kind with no phone is an untouched extra row, ignored.
+        "contacts-0-kind": "own",
+        "contacts-0-phone": phone,
+    }
+    data.update(extra)
+    return data
+
+
+@pytest.mark.django_db
+def test_same_name_is_held_once_with_a_link_to_the_existing_card(login):
+    existing = make_student("Каримов", "Азиз")
+    add_contact(existing, "901234567")
+    client = login(Role.MANAGER)
+
+    response = client.post(reverse("students:student_create"), new_student_data("каримов", "азиз"))
+
+    assert response.status_code == 200
+    assert Student.objects.count() == 1
+    content = response.content.decode()
+    assert "Возможно, этот ученик уже есть в CRM" in content
+    assert f'href="{existing.get_absolute_url()}"' in content
+    assert 'name="confirm_new"' in content
+
+
+@pytest.mark.django_db
+def test_ticking_confirm_saves_the_same_name_anyway(login):
+    make_student("Каримов", "Азиз")
+    client = login(Role.MANAGER)
+
+    response = client.post(
+        reverse("students:student_create"),
+        new_student_data("Каримов", "Азиз", confirm_new="1"),
+    )
+
+    assert response.status_code == 302
+    assert Student.objects.filter(last_name="Каримов", first_name="Азиз").count() == 2
+
+
+@pytest.mark.django_db
+def test_archived_namesake_is_listed_with_the_archive_badge(login, make_user):
+    existing = make_student("Каримов", "Азиз")
+    existing.archive(by=make_user("boss", Role.ADMIN))
+    client = login(Role.MANAGER)
+
+    response = client.post(reverse("students:student_create"), new_student_data())
+
+    assert response.status_code == 200
+    assert Student.all_objects.count() == 1
+    content = response.content.decode()
+    assert f'href="{existing.get_absolute_url()}"' in content
+    assert '<span class="badge">В архиве</span>' in content
+
+
+@pytest.mark.django_db
+def test_namesake_told_apart_by_birth_date_or_phones_is_not_held(login):
+    import datetime
+
+    other = make_student("Каримов", "Азиз", birth_date=datetime.date(2010, 5, 1))
+    add_contact(other, "901234567")
+    client = login(Role.MANAGER)
+
+    by_birth = client.post(
+        reverse("students:student_create"),
+        new_student_data(birth_date="2012-03-04", phone="90 555 11 22"),
+    )
+    by_phones = client.post(
+        reverse("students:student_create"),
+        new_student_data(phone="93 485 60 80"),
+    )
+
+    assert by_birth.status_code == 302
+    assert by_phones.status_code == 302
+    assert Student.objects.count() == 3
+
+
+@pytest.mark.django_db
+def test_shared_phone_with_another_name_is_not_held(login):
+    # Brothers and sisters share their parents' phones.
+    brother = make_student("Каримов", "Азиз")
+    add_contact(brother, "901234567")
+    client = login(Role.MANAGER)
+
+    response = client.post(
+        reverse("students:student_create"),
+        new_student_data("Каримова", "Малика", phone="90 123 45 67"),
+    )
+
+    assert response.status_code == 302
+    assert Student.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_editing_is_not_checked_for_namesakes(login):
+    make_student("Каримов", "Азиз")
+    student = make_student("Каримов", "Бобур")
+    client = login(Role.MANAGER)
+    data = new_student_data("Каримов", "Азиз", record_version=record_version(student))
+
+    response = client.post(reverse("students:student_update", args=[student.pk]), data)
+
+    assert response.status_code == 302
+    student.refresh_from_db()
+    assert student.first_name == "Азиз"
+
+
+# --- «Add a brother or sister» from the card ------------------------------------
+
+
+@pytest.mark.django_db
+def test_manager_card_links_to_a_new_sibling_in_the_family(login):
+    family = Family.objects.create(name="Каримовы")
+    student = make_student("Каримов", "Азиз", family=family)
+    client = login(Role.MANAGER)
+
+    content = client.get(student.get_absolute_url()).content.decode()
+
+    create = reverse("students:student_create")
+    assert f'href="{create}?family={family.pk}&amp;next=' in content
+    assert "Добавить брата или сестру" in content
+
+
+@pytest.mark.django_db
+def test_supporter_card_has_no_add_sibling_link(login):
+    family = Family.objects.create(name="Каримовы")
+    student = make_student("Каримов", "Азиз", family=family)
+    client = login(Role.SUPPORTER)
+
+    content = client.get(student.get_absolute_url()).content.decode()
+
+    assert f"?family={family.pk}" not in content
+    assert "Добавить брата или сестру" not in content
+
+
+@pytest.mark.django_db
+def test_new_student_form_starts_in_the_given_family(login):
+    family = Family.objects.create(name="Каримовы")
+    sibling = make_student("Каримов", "Азиз", family=family)
+    client = login(Role.MANAGER)
+
+    response = client.get(
+        reverse("students:student_create"),
+        {"family": family.pk, "next": sibling.get_absolute_url()},
+    )
+
+    assert response.status_code == 200
+    assert response.context["form"].initial["family"] == family.pk
+    assert response.context["form"].initial["last_name"] == "Каримов"
+    assert response.context["cancel_url"] == sibling.get_absolute_url()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("value", ["999999", "abc", "-1"])
+def test_unknown_family_gives_an_empty_form(login, value):
+    client = login(Role.MANAGER)
+
+    response = client.get(reverse("students:student_create"), {"family": value})
+
+    assert response.status_code == 200
+    assert "family" not in response.context["form"].initial
+    assert "last_name" not in response.context["form"].initial
+
+
+@pytest.mark.django_db
+def test_outside_next_is_ignored_for_cancel(login):
+    client = login(Role.MANAGER)
+
+    response = client.get(reverse("students:student_create"), {"next": "https://evil.example/"})
+
+    assert response.context["cancel_url"] == reverse("students:student_list")
+
+
+@pytest.mark.django_db
+def test_sibling_added_from_the_card_joins_the_family(login):
+    family = Family.objects.create(name="Каримовы")
+    aziz = make_student("Каримов", "Азиз", family=family)
+    client = login(Role.MANAGER)
+
+    response = client.post(
+        f"{reverse('students:student_create')}?family={family.pk}",
+        new_student_data("Каримова", "Малика", family=str(family.pk)),
+    )
+
+    assert response.status_code == 302
+    malika = Student.objects.get(first_name="Малика")
+    assert malika.family == family
+    assert list(aziz.siblings()) == [malika]
+    assert list(malika.siblings()) == [aziz]
