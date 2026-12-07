@@ -1185,7 +1185,9 @@
 
 **Проверки:** на SQLite оба теста — skip с причиной; в Docker на PostgreSQL 90 тестов учеников и импорта проходят, ruff/format чистые.
 
-**Не доделано:** на SQLite нестабильны два теста конфликта версий (`test_core.py::test_a_stale_version_names_the_editor_and_time`, `test_tasks.py::test_a_stale_edit_is_refused`): два быстрых сохранения иногда получают одинаковый `updated_at`, и проверка устаревшей версии не срабатывает. На PostgreSQL оба стабильны; SQLite — запасной режим, поэтому дальше не копал.
+Два теста конфликта версий (`test_core.py::test_a_stale_version_names_the_editor_and_time`, `test_tasks.py::test_a_stale_edit_is_refused`) были нестабильны на SQLite: на Windows часы грубые, и два быстрых сохранения попадали в один тик с одинаковым `updated_at`. Теперь тесты после промежуточного сохранения явно сдвигают `updated_at` в базе через `update()` и не зависят от часов. Проверены на SQLite и на PostgreSQL.
+
+**Не доделано:** новых пунктов нет.
 
 ## 2026-12-06 — слияние невлитых worktree-веток (integrate-worktrees)
 

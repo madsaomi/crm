@@ -147,6 +147,10 @@ def test_a_stale_version_names_the_editor_and_time(make_user):
     stale = record_version(note)
     note.text = "second"
     note.save_as(second)
+    # The clock can be coarse (Windows, SQLite): force a later version.
+    Note.objects.filter(pk=note.pk).update(
+        updated_at=note.updated_at + datetime.timedelta(seconds=1)
+    )
 
     with pytest.raises(ValidationError) as caught:
         EditVersion(stale).check(Note.objects.get(pk=note.pk))

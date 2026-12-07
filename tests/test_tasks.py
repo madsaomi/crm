@@ -92,6 +92,10 @@ def test_a_stale_edit_is_refused(world):
     version = EditVersion(record_version(task))
     task.title = "Первое изменение"
     services.save_task(task, by=world["manager"])
+    # The clock can be coarse (Windows, SQLite): force a later version.
+    Task.objects.filter(pk=task.pk).update(
+        updated_at=task.updated_at + datetime.timedelta(seconds=1)
+    )
     stale = Task.objects.get(pk=task.pk)
     stale.title = "Второе изменение"
     with pytest.raises(ValidationError):
