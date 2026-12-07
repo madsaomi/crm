@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from apps.accounts.roles import Role
 from apps.attendance.models import Attendance, AttendanceStatus, Lesson
-from apps.billing.models import Charge, Payment, PaymentMethod
+from apps.billing.models import Charge, Discount, DiscountKind, Payment, PaymentMethod
+from apps.billing.timeline import charge_events, discount_events, payment_events
 from apps.catchups.models import CatchUp
 from apps.comments.models import Comment
 from apps.contracts.models import Contract
@@ -418,3 +419,86 @@ def test_load_more_sends_focus_to_the_first_loaded_day(client, make_user):
     first_page = client.get(url).content.decode()
     assert "Позвонить маме" in first_page
     assert "autofocus" not in first_page
+
+
+# --- billing sources: details, paging and the limit ---------------------------------
+
+
+def test_billing_payment_details_paging_and_limit(world):
+    student = _make_student()
+    manager = world["manager"]
+    day = datetime.date(2026, 9, 1)
+    first = Payment.objects.create(
+        student=student,
+        amount=100_000,
+        paid_on=day,
+        method=PaymentMethod.CASH,
+        received_by=manager,
+    )
+    second = Payment.objects.create(
+        student=student,
+        amount=200_000,
+        paid_on=day + datetime.timedelta(days=1),
+        method=PaymentMethod.CARD,
+        comment="За сентябрь",
+        received_by=manager,
+    )
+    third = Payment.objects.create(
+        student=student,
+        amount=300_000,
+        paid_on=day + datetime.timedelta(days=1),
+        method=PaymentMethod.CASH,
+        received_by=manager,
+    )
+    # Same day: the time of creation decides the order (the clock may be coarse).
+    for payment, hour in ((first, 9), (second, 10), (third, 11)):
+        Payment.objects.filter(pk=payment.pk).update(
+            created_at=datetime.datetime(2026, 9, payment.paid_on.day, hour, tzinfo=datetime.UTC)
+        )
+
+    events = payment_events(student, manager, None, limit=10)
+
+    assert "300 000" in events[0].title
+    assert "200 000" in events[1].title
+    assert "100 000" in events[2].title
+    assert "За сентябрь" in events[1].details
+    assert "За сентябрь" not in events[0].details
+    # Paging stops before the boundary: the payment at ``before`` is not repeated.
+    paged = payment_events(student, manager, events[1].at, limit=10)
+    assert [event.title for event in paged] == [events[2].title]
+    # The limit stops the loop as soon as it is reached.
+    assert len(payment_events(student, manager, None, limit=1)) == 1
+
+
+def test_billing_charge_and_discount_details(world):
+    student = _make_student()
+    group = make_group(world)
+    enrollment = Enrollment.objects.create(
+        student=student, group=group, contract_number="LS-77", start_date=group.start_date
+    )
+    Charge.objects.create(
+        enrollment=enrollment,
+        billing_month=datetime.date(2026, 9, 1),
+        base_price=690_000,
+        lessons=12,
+        discount_kind=DiscountKind.PERCENT,
+        discount_percent=10,
+        calculated_amount=621_000,
+        amount=600_000,
+        reason="Скидка родственнику",
+    )
+
+    [charge] = charge_events(student, world["manager"], None, limit=10)
+
+    assert str(group) in charge.details
+    assert "10%" in charge.details
+    assert "Скидка родственнику" in charge.details
+
+    Discount.objects.create(
+        enrollment=enrollment, kind=DiscountKind.PERCENT, percent=10, reason="Семейная скидка"
+    )
+
+    [discount] = discount_events(student, world["manager"], None, limit=10)
+
+    assert str(group) in discount.details
+    assert "Семейная скидка" in discount.details
