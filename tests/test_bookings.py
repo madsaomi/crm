@@ -523,4 +523,3 @@ def test_a_saved_all_dates_view_keeps_its_empty_period(world, client):
     every_date = client.get(url, {"period": ""}).context["saved_views"]
     assert every_date["action_url"] == f"{url}?period="
     assert client.get(url).context["saved_views"]["action_url"] == url
-

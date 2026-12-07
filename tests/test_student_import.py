@@ -105,7 +105,7 @@ def test_row_without_first_name_is_an_error():
     assert row.status == importing.ERROR
 
 
-def test_duplicates_in_the_crm_and_in_the_file():
+def test_duplicates_in_the_crm_and_in_the_file(unicode_casefold):
     existing = Student.objects.create(last_name="Каримов", first_name="Алишер")
     Contact.objects.create(student=existing, phone="934856080")
     mapping = importing.guess_mapping(HEADER)

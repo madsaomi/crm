@@ -804,7 +804,7 @@ def new_student_data(last_name="Каримов", first_name="Азиз", phone=""
 
 
 @pytest.mark.django_db
-def test_same_name_is_held_once_with_a_link_to_the_existing_card(login):
+def test_same_name_is_held_once_with_a_link_to_the_existing_card(login, unicode_casefold):
     existing = make_student("Каримов", "Азиз")
     add_contact(existing, "901234567")
     client = login(Role.MANAGER)

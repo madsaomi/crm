@@ -1,4 +1,5 @@
 import pytest
+from django.db import connection
 from django.db.models import QuerySet
 
 from apps.accounts.roles import Role
@@ -44,6 +45,18 @@ def locked_models(monkeypatch):
 
     monkeypatch.setattr(QuerySet, "select_for_update", spy)
     return locked
+
+
+@pytest.fixture
+def unicode_casefold():
+    """Needs a database whose ``iexact`` folds non-ASCII case.
+
+    PostgreSQL (the CRM's database) does; SQLite only folds ASCII, so a
+    Cyrillic name lookup like «каримов» vs «Каримов» misses there. The
+    SQLite fallback (``TEST_DATABASE_URL=sqlite:///:memory:``) skips those.
+    """
+    if connection.vendor == "sqlite":
+        pytest.skip("SQLite does not fold Cyrillic case in iexact; run on PostgreSQL")
 
 
 @pytest.fixture
