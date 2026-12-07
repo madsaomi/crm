@@ -339,6 +339,8 @@ class RoomBooking(AuditedModel):
         verbose_name = _("room booking")
         verbose_name_plural = _("room bookings")
         ordering = ["date", "start_time", "pk"]
+        # The grid and the overlap check read a room's bookings for some dates.
+        indexes = [models.Index(fields=["room", "date"], name="roombooking_room_date_idx")]
         constraints = [
             models.CheckConstraint(
                 condition=Q(end_time__gt=F("start_time")), name="room_booking_times_ordered"
