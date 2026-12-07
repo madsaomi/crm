@@ -4807,3 +4807,9 @@ msgstr "Добавить брата или сестру"
 
 msgid "Not fully marked"
 msgstr "Не до конца отмечены"
+
+msgid "Manager home"
+msgstr "Главная менеджера"
+
+msgid "The task is in the archive: restore it first."
+msgstr "Задача в архиве: сначала восстановите её."

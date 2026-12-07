@@ -39,6 +39,12 @@ def test_no_msgstr_is_only_question_marks():
             )
 
 
+def test_no_entry_is_fuzzy():
+    """A fuzzy entry is ignored and its English text is shown instead."""
+    fuzzy = [entry for entry in _po_entries() if "#, fuzzy" in entry]
+    assert not fuzzy, [re.search(r'^msgid "(.*)"', entry, re.M).group(1) for entry in fuzzy]
+
+
 def test_queue_screen_renders_russian_title(client, make_user):
     """The absence queue, under ``ru``, shows «Очередь пропусков»."""
     client.force_login(make_user("sup", Role.SUPPORTER))
