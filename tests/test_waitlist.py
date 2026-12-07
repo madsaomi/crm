@@ -860,6 +860,20 @@ def test_an_enrolled_application_keeps_its_status_and_link(world, client):
 # --- list and queries --------------------------------------------------------------
 
 
+def test_link_helpers_build_the_screen_addresses(world):
+    application = ready_application(world)
+
+    assert links.update_url(application.pk) == reverse(
+        "waitlist:application_update", args=[application.pk]
+    )
+    assert links.archive_url(application.pk) == reverse(
+        "waitlist:application_archive", args=[application.pk]
+    )
+    assert links.restore_url(application.pk) == reverse(
+        "waitlist:application_restore", args=[application.pk]
+    )
+
+
 def test_the_list_shows_active_applications_by_default(world, client):
     active = ready_application(world)
     declined = world["application"](

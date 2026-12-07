@@ -30,7 +30,10 @@ from apps.students.timeline import (
     timeline_page,
     unregister_timeline_source,
 )
-from apps.tasks.models import Interaction, InteractionDirection, InteractionKind
+from apps.tasks.models import Interaction, InteractionDirection, InteractionKind, Task, TaskStatus
+from apps.tasks.timeline import interaction_events, task_events
+from apps.waitlist.models import Application
+from apps.waitlist.timeline import application_events
 from tests import test_groups
 
 pytestmark = pytest.mark.django_db
@@ -468,6 +471,84 @@ def test_billing_payment_details_paging_and_limit(world):
     assert [event.title for event in paged] == [events[2].title]
     # The limit stops the loop as soon as it is reached.
     assert len(payment_events(student, manager, None, limit=1)) == 1
+
+
+def test_interaction_timeline_names_the_next_step(world):
+    student = _make_student()
+    manager = world["manager"]
+    Interaction.objects.create(
+        student=student,
+        kind=InteractionKind.CALL,
+        direction=InteractionDirection.OUT,
+        summary="Позвонили родителям",
+        next_step="Передать преподавателю",
+        author=manager,
+    )
+
+    [event] = interaction_events(student, manager, None, limit=10)
+
+    assert event.details == "Позвонили родителям · Передать преподавателю"
+    assert event.archive_url  # a manager may archive it
+
+
+def test_task_timeline_shows_the_result_or_the_due_date(world):
+    student = _make_student()
+    manager = world["manager"]
+    open_task = Task.objects.create(
+        title="Позвонить",
+        assignee=manager,
+        created_by=manager,
+        due_date=datetime.date(2026, 9, 10),
+        student=student,
+    )
+    done = Task.objects.create(
+        title="Проверить",
+        assignee=manager,
+        created_by=manager,
+        due_date=datetime.date(2026, 9, 11),
+        status=TaskStatus.DONE,
+        result="Всё сделано",
+        done_by=manager,
+        student=student,
+    )
+    Task.objects.filter(pk=done.pk).update(
+        done_at=datetime.datetime(2026, 9, 11, 10, tzinfo=datetime.UTC)
+    )
+    Task.objects.filter(pk=open_task.pk).update(
+        created_at=datetime.datetime(2026, 9, 1, 9, tzinfo=datetime.UTC)
+    )
+
+    events = task_events(student, manager, None, limit=10)
+
+    details = {event.details for event in events}
+    assert details == {"Всё сделано", "10.09.2026"}
+    assert all(event.url for event in events)
+
+
+def test_application_timeline_lists_level_branch_and_reason(world):
+    student = _make_student()
+    application = Application.objects.create(
+        student=student,
+        direction=world["kids"],
+        level=world["kids56"],
+        branch=world["saraev"],
+        status_reason="Не пришёл",
+    )
+    other = Application.objects.create(
+        student=student,
+        direction=world["ielts"],
+        constraints="Только вечером",
+    )
+
+    events = application_events(student, world["manager"], None, limit=10)
+
+    by_url = {event.url: event for event in events}
+    first = by_url[application.get_absolute_url()]
+    assert str(world["kids56"]) in first.details
+    assert str(world["saraev"]) in first.details
+    assert "Не пришёл" in first.details
+    # Without a status reason the constraints take its place.
+    assert "Только вечером" in by_url[other.get_absolute_url()].details
 
 
 def test_billing_charge_and_discount_details(world):
