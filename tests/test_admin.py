@@ -1,8 +1,16 @@
+import datetime
+from types import SimpleNamespace
+
 import pytest
 from django.contrib.admin import helpers
+from django.contrib.admin.sites import AdminSite
 from django.urls import reverse
 
 from apps.accounts.roles import Role
+from apps.groups.admin import GroupAdmin, RoomBookingAdmin
+from apps.groups.models import Group, RoomBooking
+from tests.test_groups import make_group
+from tests.test_groups import world as groups_world  # noqa: F401
 from tests.testapp.models import Note
 
 pytestmark = pytest.mark.django_db
@@ -72,3 +80,41 @@ def test_delete_view_archives_instead_of_deleting(superuser_client):
     superuser_client.post(reverse("admin:testapp_note_delete", args=[note.pk]), {"post": "yes"})
 
     assert Note.all_objects.get(pk=note.pk).is_archived
+
+
+def test_group_admin_delegates_to_services(groups_world):  # noqa: F811
+    world = groups_world
+    group = make_group(world)
+    admin = GroupAdmin(Group, AdminSite())
+    request = SimpleNamespace(user=world["manager"])
+
+    group.capacity = 10
+    admin.save_model(request, group, form=None, change=True)
+    assert Group.objects.get(pk=group.pk).capacity == 10
+
+    assert admin._archive_one(group, world["manager"])
+    assert Group.all_objects.get(pk=group.pk).is_archived
+    assert admin._restore_one(group, world["manager"])
+    assert not Group.all_objects.get(pk=group.pk).is_archived
+
+
+def test_room_booking_admin_delegates_to_services(groups_world):  # noqa: F811
+    world = groups_world
+    booking = RoomBooking.objects.create(
+        room=world["room"],
+        date=datetime.date(2026, 12, 20),
+        start_time=datetime.time(14, 0),
+        end_time=datetime.time(15, 0),
+        reason="Собрание",
+    )
+    admin = RoomBookingAdmin(RoomBooking, AdminSite())
+    request = SimpleNamespace(user=world["manager"])
+
+    booking.reason = "Родительское собрание"
+    admin.save_model(request, booking, form=None, change=True)
+    assert RoomBooking.objects.get(pk=booking.pk).reason == "Родительское собрание"
+
+    assert admin._archive_one(booking, world["manager"])
+    assert RoomBooking.all_objects.get(pk=booking.pk).is_archived
+    assert admin._restore_one(booking, world["manager"])
+    assert not RoomBooking.all_objects.get(pk=booking.pk).is_archived

@@ -8,6 +8,7 @@ from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.conf import settings
+from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY
 from django.db import transaction
 from django.test import Client
 from django.urls import reverse
@@ -163,6 +164,95 @@ def test_presence_heartbeat_extends_expiration(monkeypatch):
     assert update_room("test.room") == [{"name": "Aysulu"}]
     now += 1
     assert update_room("test.room") == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_malformed_and_unknown_messages_are_ignored(billing_world):
+    topic = attendance_topic(billing_world["group"])
+    client = signed_in(billing_world["teacher"])
+
+    async def scenario():
+        async with socket(topic, client=client) as (peer, connected):
+            assert connected
+            await peer.send_json_to("just a string")
+            await peer.send_json_to({"action": "bogus"})
+            assert await peer.receive_nothing(timeout=0.1)
+
+    async_to_sync(scenario)()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ping_keeps_the_seat_and_answers_presence(billing_world):
+    topic = attendance_topic(billing_world["group"])
+    client = signed_in(billing_world["teacher"])
+
+    async def scenario():
+        async with socket(topic, client=client) as (peer, connected):
+            assert connected
+            # No seat yet: a ping only raises the subscription and stays quiet.
+            await peer.send_json_to({"action": "ping"})
+            assert await peer.receive_nothing(timeout=0.1)
+            await peer.send_json_to({"action": "join"})
+            assert await peer.receive_json_from() == {"type": "presence", "people": []}
+            # With a seat, a ping answers the roster again.
+            await peer.send_json_to({"action": "ping"})
+            assert await peer.receive_json_from() == {"type": "presence", "people": []}
+
+    async_to_sync(scenario)()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_tampered_session_closes_the_socket(billing_world):
+    topic = attendance_topic(billing_world["group"])
+
+    @database_sync_to_async
+    def tamper(client, key, value):
+        session = client.session
+        session[key] = value
+        session.save()
+
+    clients = {key: signed_in(billing_world["teacher"]) for key in (SESSION_KEY, HASH_SESSION_KEY)}
+
+    async def refused(client, key):
+        async with socket(topic, client=client) as (peer, connected):
+            assert connected
+            await tamper(client, key, "tampered")
+            await peer.send_json_to({"action": "join"})
+            return await peer.receive_output()
+
+    async def scenario():
+        for key, client in clients.items():
+            assert await refused(client, key) == {"type": "websocket.close", "code": 4403}
+
+    async_to_sync(scenario)()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_presence_changed_without_a_seat_is_quiet_and_a_lost_user_closes(billing_world):
+    world = billing_world
+    topic = attendance_topic(world["group"])
+    client = signed_in(world["teacher"])
+    layer = publish.get_channel_layer()
+
+    @database_sync_to_async
+    def tamper():
+        session = client.session
+        session[HASH_SESSION_KEY] = "tampered"
+        session.save()
+
+    async def scenario():
+        async with socket(topic, client=client) as (peer, connected):
+            assert connected
+            # No seat yet: the notice finds nothing to send.
+            await layer.group_send(topic, {"type": "presence.changed"})
+            assert await peer.receive_nothing(timeout=0.1)
+            await peer.send_json_to({"action": "join"})
+            assert await peer.receive_json_from() == {"type": "presence", "people": []}
+            await tamper()
+            await layer.group_send(topic, {"type": "presence.changed"})
+            assert await peer.receive_output() == {"type": "websocket.close", "code": 4403}
+
+    async_to_sync(scenario)()
 
 
 @pytest.mark.django_db(transaction=True)
